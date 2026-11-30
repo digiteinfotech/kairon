@@ -91,6 +91,7 @@ class CallbackUtility:
         predefined_objects['delete_data_analytics'] = partial(CallbackScriptUtility.delete_data_analytics, bot=bot)
         predefined_objects['update_data_analytics'] = partial(CallbackScriptUtility.update_data_analytics, bot=bot)
         predefined_objects['get_decision'] = partial(CallbackScriptUtility.get_decision, bot=bot)
+        predefined_objects['set_store_branch_status'] = partial(CallbackScriptUtility.set_store_branch_status, bot=bot)
         predefined_objects["invoke_agentic_flow"] = partial(CallbackScriptUtility.invoke_agentic_flow,
                                                             bot=bot,
                                                             sender_id=sender_id,

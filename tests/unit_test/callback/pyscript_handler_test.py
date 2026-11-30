@@ -4990,6 +4990,102 @@ def test_get_decision_missing_user_and_invocation():
     }
 
 
+class TestSetStoreBranchStatus:
+    BOT = "branch_status_bot"
+    OTHER_BOT = "branch_status_other_bot"
+
+    def setup_method(self):
+        from kairon.shared.data.data_objects import StorePageMetadata
+        StorePageMetadata.objects(bot__in=[self.BOT, self.OTHER_BOT]).delete()
+
+    def teardown_method(self):
+        from kairon.shared.data.data_objects import StorePageMetadata
+        StorePageMetadata.objects(bot__in=[self.BOT, self.OTHER_BOT]).delete()
+
+    @staticmethod
+    def _save(bot, config):
+        from kairon.shared.data.data_objects import StorePageMetadata
+        StorePageMetadata(bot=bot, user="u", config=config).save()
+
+    @staticmethod
+    def _get(bot):
+        from kairon.shared.data.data_objects import StorePageMetadata
+        return StorePageMetadata.objects(bot=bot).get()
+
+    def test_updates_only_matching_branch_status(self):
+        self._save(self.BOT, {"currency": "INR", "branches": [
+            {"id": "b1", "name": "A", "status": True},
+            {"id": "b2", "name": "B", "status": True}]})
+
+        result = CallbackScriptUtility.set_store_branch_status("b1", False, bot=self.BOT)
+
+        assert result == "Status updated for branch b1"
+        cfg = self._get(self.BOT).config
+        assert cfg["branches"] == [{"id": "b1", "name": "A", "status": False},
+                                   {"id": "b2", "name": "B", "status": True}]
+        assert cfg["currency"] == "INR"
+
+    def test_enable_branch(self):
+        self._save(self.BOT, {"branches": [{"id": "b1", "status": False}]})
+        CallbackScriptUtility.set_store_branch_status("b1", True, bot=self.BOT)
+        assert self._get(self.BOT).config["branches"][0]["status"] is True
+
+    def test_updates_timestamp(self):
+        self._save(self.BOT, {"branches": [{"id": "b1", "status": True}]})
+        before = self._get(self.BOT).timestamp
+        CallbackScriptUtility.set_store_branch_status("b1", False, bot=self.BOT)
+        assert self._get(self.BOT).timestamp >= before
+
+    def test_other_bot_untouched(self):
+        self._save(self.BOT, {"branches": [{"id": "b1", "status": True}]})
+        self._save(self.OTHER_BOT, {"branches": [{"id": "b1", "status": True}]})
+
+        CallbackScriptUtility.set_store_branch_status("b1", False, bot=self.BOT)
+
+        assert self._get(self.BOT).config["branches"][0]["status"] is False
+        assert self._get(self.OTHER_BOT).config["branches"][0]["status"] is True
+
+    def test_branch_not_found(self):
+        self._save(self.BOT, {"branches": [{"id": "b1", "status": True}]})
+        with pytest.raises(AppException, match="Branch 'zzz' not found"):
+            CallbackScriptUtility.set_store_branch_status("zzz", False, bot=self.BOT)
+        assert self._get(self.BOT).config["branches"][0]["status"] is True
+
+    def test_no_branches_key(self):
+        self._save(self.BOT, {"currency": "INR"})
+        with pytest.raises(AppException, match="not found in store page metadata"):
+            CallbackScriptUtility.set_store_branch_status("b1", False, bot=self.BOT)
+
+    def test_metadata_not_found(self):
+        with pytest.raises(AppException, match="Store page metadata not found"):
+            CallbackScriptUtility.set_store_branch_status("b1", False, bot=self.BOT)
+
+    def test_missing_bot(self):
+        with pytest.raises(AppException, match="Missing bot id"):
+            CallbackScriptUtility.set_store_branch_status("b1", True)
+
+    @pytest.mark.parametrize("branch_id", [None, "", "   "])
+    def test_invalid_branch_id(self, branch_id):
+        with pytest.raises(AppException, match="branch_id is required"):
+            CallbackScriptUtility.set_store_branch_status(branch_id, True, bot=self.BOT)
+
+    @pytest.mark.parametrize("status", ["True", 1, 0, None])
+    def test_invalid_status(self, status):
+        self._save(self.BOT, {"branches": [{"id": "b1", "status": True}]})
+        with pytest.raises(AppException, match="status must be a boolean"):
+            CallbackScriptUtility.set_store_branch_status("b1", status, bot=self.BOT)
+        assert self._get(self.BOT).config["branches"][0]["status"] is True
+
+    def test_registered_in_callback_and_bound_to_bot(self):
+        self._save(self.BOT, {"branches": [{"id": "b1", "status": True}]})
+        with patch("kairon.async_callback.utils.ActorOrchestrator.run", return_value={}) as run:
+            CallbackUtility.execute_script("x = 1", {"bot": self.BOT})
+
+        fn = run.call_args.kwargs["predefined_objects"]["set_store_branch_status"]
+        assert fn("b1", False) == "Status updated for branch b1"
+        assert self._get(self.BOT).config["branches"][0]["status"] is False
+
+
 class TestGetOrderDetails:
 
     def test_get_order_details_success(self):

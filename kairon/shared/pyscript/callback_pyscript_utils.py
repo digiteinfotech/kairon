@@ -694,3 +694,26 @@ class CallbackScriptUtility:
         response.raise_for_status()
 
         return response.json()
+
+    @staticmethod
+    def set_store_branch_status(branch_id: str, status: bool, bot: str = None):
+        from kairon.shared.data.data_objects import StorePageMetadata
+
+        if not bot:
+            raise AppException("Missing bot id")
+        if branch_id is None or (isinstance(branch_id, str) and not branch_id.strip()):
+            raise AppException("branch_id is required")
+        if not isinstance(status, bool):
+            raise AppException("status must be a boolean")
+
+        result = StorePageMetadata._get_collection().update_one(
+            {"bot": bot, "config.branches.id": branch_id},
+            {"$set": {"config.branches.$.status": status,
+                      "timestamp": datetime.utcnow()}},
+        )
+        if result.matched_count == 0:
+            if not StorePageMetadata.objects(bot=bot).first():
+                raise AppException("Store page metadata not found for this bot.")
+            raise AppException(f"Branch '{branch_id}' not found in store page metadata for this bot.")
+
+        return f"Status updated for branch {branch_id}"
