@@ -49,7 +49,8 @@ async def change_kms_config(
 @router.delete("/config", response_model=Response)
 async def remove_kms_config(current_user: User = Depends(Authentication.get_current_user)):
     """
-    Remove the customer-owned KMS key configuration (account admin only)
+    Start removal of the customer-owned KMS key configuration (account admin only).
+    The configuration is removed at once when no secret depends on it, otherwise it drains.
     """
-    CustomerKmsProcessor.remove_config(current_user.account, current_user.get_user())
-    return Response(message="Key configuration removed")
+    result = CustomerKmsProcessor.remove_config(current_user.account, current_user.get_user())
+    return Response(data=result, message="Key configuration removed" if result["state"] == "removed" else "Key configuration is draining")

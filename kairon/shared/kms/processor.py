@@ -6,7 +6,7 @@ from mongoengine import NotUniqueError, DoesNotExist
 
 from kairon.exceptions import AppException
 from kairon.shared.account.data_objects import Account, Bot
-from kairon.shared.kms.constants import KmsProvider, KmsErrorCategory
+from kairon.shared.kms.constants import KmsProvider, KmsErrorCategory, KmsConfigState
 from kairon.shared.kms.data_objects import CustomerKmsConfig
 from kairon.shared.kms.exceptions import CustomerKeyError
 from kairon.shared.kms.provider import build_remote_aead
@@ -127,6 +127,13 @@ class CustomerKmsProcessor:
         new_key = key_identifier or config.key_identifier
         new_identity = customer_identity.strip() if customer_identity else config.customer_identity
         CustomerKmsProcessor.validate_provider_and_key(new_provider, new_key)
+        if new_provider != config.provider or new_key != config.key_identifier:
+            dependents = CustomerKmsProcessor.count_dependents(config)
+            if dependents:
+                raise AppException(
+                    f"Provider and key identifier cannot change while {dependents} secret(s) "
+                    "are encrypted under this key"
+                )
         CustomerKmsProcessor.check_key_access(new_provider, new_key, new_identity)
         config.provider = new_provider
         config.key_identifier = new_key
@@ -136,9 +143,40 @@ class CustomerKmsProcessor:
         return config
 
     @staticmethod
-    def remove_config(account: int, user: Text):
+    def count_dependents(config: CustomerKmsConfig) -> int:
+        from kairon.shared.kms import dependents
+
+        return dependents.count_dependents(config)
+
+    @staticmethod
+    def remove_config(account: int, user: Text) -> dict:
+        """
+        Start removal. With no dependent secrets the configuration is removed at once; with
+        dependents it enters draining (reads still work, writes go to legacy) until the count is zero.
+        """
         CustomerKmsProcessor.assert_account_admin(account, user)
         config = CustomerKmsProcessor.get_config(account)
         if config is None:
             raise AppException("No key configuration exists for this account")
-        config.delete(user=user)
+        dependents = CustomerKmsProcessor.count_dependents(config)
+        if dependents == 0:
+            config.delete(user=user)
+            return {"state": "removed", "dependent_secrets": 0}
+        if config.state != KmsConfigState.draining.value:
+            config.state = KmsConfigState.draining.value
+            config.user = user
+            config.save()
+        return {"state": KmsConfigState.draining.value, "dependent_secrets": dependents}
+
+    @staticmethod
+    def finish_removal_if_drained(account: int) -> bool:
+        """Complete removal once a draining configuration has no dependent secrets left."""
+        config = CustomerKmsProcessor.get_config(account)
+        if (
+            config is None
+            or config.state != KmsConfigState.draining.value
+            or CustomerKmsProcessor.count_dependents(config)
+        ):
+            return False
+        config.delete(user="system")
+        return True
