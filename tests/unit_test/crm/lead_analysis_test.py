@@ -3,7 +3,6 @@ Lead analysis: the dispatcher, the per-bot task, delivery to the CRM and where t
 The LLM, the CRM connector, the event server, AWS and the conversation store are mocked.
 """
 import json
-import os
 import pathlib
 import time
 from datetime import datetime, timedelta
@@ -14,9 +13,6 @@ import pytest
 from mongoengine import connect, disconnect
 
 from kairon import Utility
-
-os.environ["system_file"] = "./tests/testing_data/system.yaml"
-Utility.load_environment()
 
 from kairon.events.definitions.crm_lead_analysis import CRMLeadAnalysisEvent
 from kairon.events.definitions.crm_lead_dispatch import CRMLeadDispatchEvent

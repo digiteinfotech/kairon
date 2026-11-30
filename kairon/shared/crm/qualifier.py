@@ -104,15 +104,15 @@ def parse_result(raw: Any) -> QualificationResult:
                 text = text[4:].strip()
         try:
             data = json.loads(text)
-        except ValueError:
-            raise AppException("LLM response was not valid JSON.")
+        except ValueError as e:
+            raise AppException("LLM response was not valid JSON.") from e
     if not isinstance(data, dict):
         raise AppException("LLM response was not a JSON object.")
     try:
         return QualificationResult(**data)
     except ValidationError as e:
         fields = ", ".join(sorted({".".join(str(p) for p in err["loc"]) for err in e.errors()}))
-        raise AppException(f"LLM response failed validation ({fields}).")
+        raise AppException(f"LLM response failed validation ({fields}).") from e
 
 
 def verify_against_transcript(result: QualificationResult, user_texts: List[Text]) -> LeadFields:
@@ -151,7 +151,7 @@ def invoke_llm(bot: Text, user: Text, user_content: Text) -> Any:
             system_prompt=SYSTEM_PROMPT, timeout=int(config["llm_timeout_seconds"]), log_response=False)
     except Exception as e:
         # The message can echo the request; keep only the class.
-        raise AppException(f"LLM request failed: {type(e).__name__}")
+        raise AppException(f"LLM request failed: {type(e).__name__}") from e
 
 
 def qualify(bot: Text, user: Text, criteria: Text, turns: List[Dict[Text, Any]]):

@@ -179,13 +179,30 @@ class LeadAnalysisProcessor:
         state = CRMLeadAnalysisState.objects(bot=bot).first()
         until = now - lead_config("idle_seconds")
         watermark = state.watermark or (now - lead_config("initial_backfill_seconds"))
-        after = self._window_start(state)
+        started = time.monotonic()
+
+        def out_of_time() -> bool:
+            return time.monotonic() - started > lead_config("task_timeout_seconds")
+
+        seen, last_done_ts, exhausted = self._analyse_new_senders(
+            bot, self._window_start(state), until, config, tenant, stats, out_of_time)
+        self._retry_due(bot, seen, until, config, tenant, stats, out_of_time)
+        new_mark = until if exhausted else (last_done_ts or watermark)
+        return max(watermark, new_mark)
+
+    def _analyse_new_senders(self, bot, after, until, config, tenant, stats, out_of_time):
+        """
+        Pages through the senders with new messages. Returns (senders seen, time of the last one handled, whether
+        every sender in the window was reached).
+        """
         batch = lead_config("batch_size")
         page_size = max(batch * 2, 100)
-        cursor, seen, work, last_done_ts, exhausted = after, set(), 0, None, False
-        started = time.monotonic()
-        out_of_time = lambda: time.monotonic() - started > lead_config("task_timeout_seconds")  # noqa: E731
-        while work < batch and not out_of_time():
+        cursor, seen, work, last_done_ts = after, set(), 0, None
+
+        def done() -> bool:
+            return work >= batch or out_of_time()
+
+        while not done():
             page = ConversationSource.changed_senders(bot, cursor, until, page_size, inclusive=cursor != after)
             fresh = [(sid, ts) for sid, ts in page if sid not in seen]
             records = {r.sender_id: r for r in CRMLeadAnalysisRecord.objects(
@@ -196,21 +213,21 @@ class LeadAnalysisProcessor:
                 if self._process_sender(bot, sender_id, last_ts, until, config, tenant, stats, records.get(sender_id)):
                     work += 1
                 last_done_ts = last_ts
-                if work >= batch or out_of_time():
+                if done():
                     break
-            if work >= batch or out_of_time():
+            if done():
                 break
             if len(page) < page_size:
-                exhausted = True
-                break
+                return seen, last_done_ts, True
             # a full page of senders already seen would never advance: step past the shared timestamp
             cursor = page[-1][1] if fresh else page[-1][1] + 1e-6
+        return seen, last_done_ts, False
+
+    def _retry_due(self, bot, seen, until, config, tenant, stats, out_of_time):
         for record in ([] if out_of_time() else self._due_retries(bot, seen)):
             if out_of_time():
                 break
             self._process_sender(bot, record.sender_id, record.last_message_ts, until, config, tenant, stats, record)
-        new_mark = until if exhausted else (last_done_ts or watermark)
-        return max(watermark, new_mark)
 
     def _window_start(self, state) -> float:
         """A little behind the watermark, to catch late-written messages."""
@@ -304,21 +321,8 @@ class LeadAnalysisProcessor:
         if turns is None:
             turns = ConversationSource.history(bot, record.sender_id, record.last_message_ts,
                                                lead_config("max_history_turns"))
-        transcript = format_transcript(turns, lead_config("max_transcript_chars"))
-        lead = record.lead_fields or {}
-        name = " ".join(p for p in (lead.get("first_name"), lead.get("last_name")) if p)
         event_id = lead_event_id(bot, record.sender_id)
-        payload = {
-            "bot_id": bot,
-            "conversation_id": record.sender_id,
-            "summary": f"Qualified by AI analysis: {record.reason or ''}"[:500],
-            "transcript": transcript,
-            "lead_data": {"name": name, "first_name": lead.get("first_name") or "",
-                          "last_name": lead.get("last_name") or "", "email": lead.get("email") or "",
-                          "phone": lead.get("phone") or "", "company": lead.get("company") or ""},
-            "qualification_score": int(round((record.confidence or 0) * 100)),
-            "intent": "", "budget": "", "industry": "",
-        }
+        payload = self._lead_payload(bot, record, format_transcript(turns, lead_config("max_transcript_chars")))
         try:
             if not tenant.lead_webhook_secret:
                 raise AppException("Lead webhook secret not configured for this bot.")
@@ -328,6 +332,24 @@ class LeadAnalysisProcessor:
         except Exception as e:
             self._fail(record, f"dispatch: {type(e).__name__}", stats)
             return
+        self._record_delivery(record, event_id, outcome, stats)
+
+    @staticmethod
+    def _lead_payload(bot, record, transcript: Text) -> Dict[Text, Any]:
+        lead = record.lead_fields or {}
+        details = {key: lead.get(key) or "" for key in ("first_name", "last_name", "email", "phone", "company")}
+        name = " ".join(p for p in (details["first_name"], details["last_name"]) if p)
+        return {
+            "bot_id": bot,
+            "conversation_id": record.sender_id,
+            "summary": f"Qualified by AI analysis: {record.reason or ''}"[:500],
+            "transcript": transcript,
+            "lead_data": {"name": name, **details},
+            "qualification_score": int(round((record.confidence or 0) * 100)),
+            "intent": "", "budget": "", "industry": "",
+        }
+
+    def _record_delivery(self, record, event_id: Text, outcome: Dict[Text, Any], stats):
         status = outcome.get("status_code")
         if outcome.get("success"):
             record.status = LeadRecordStatus.dispatched.value

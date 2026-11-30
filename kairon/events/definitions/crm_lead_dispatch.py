@@ -27,7 +27,7 @@ class CRMLeadDispatchEvent(EventsBase):
         """
         Send event to event server.
         """
-        Utility.request_event_server(EventClass.crm_lead_dispatch, self._payload())
+        Utility.request_event_server(EventClass.crm_lead_dispatch, self.payload())
 
     def execute(self, **kwargs):
         processor = LeadAnalysisProcessor()
@@ -56,13 +56,13 @@ class CRMLeadDispatchEvent(EventsBase):
             CRMLeadAnalysisEvent(bot, self.user).enqueue()
             summary["triggered"] += 1
 
-    def _payload(self):
+    def payload(self):
         return {"bot": self.bot, "user": self.user, "event_id": DISPATCH_SCHEDULE_ID}
 
     @staticmethod
     def register_schedule():
         """Registers, or updates, the single dispatch job on the event server with the configured cron."""
-        payload = CRMLeadDispatchEvent()._payload()
+        payload = CRMLeadDispatchEvent().payload()
         schedule = {"is_scheduled": True, "cron_exp": lead_config("cron"), "timezone": lead_config("timezone")}
         try:
             Utility.request_event_server(EventClass.crm_lead_dispatch, payload, method="PUT", **schedule)
