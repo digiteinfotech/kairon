@@ -87,3 +87,20 @@ def encrypt_on_save(document, field: Text, account: int):
         return
     if document._created or field in document._get_changed_fields():
         setattr(document, field, write(account, value))
+
+
+def encrypt_keys_on_save(document, dict_field: Text, keys, account: int):
+    """
+    Like `encrypt_on_save`, for secrets held as keys of a dict field. Encrypts only when the
+    document is new or the dict was set or changed by the caller.
+    """
+    values = getattr(document, dict_field, None) or {}
+    changed = document._created or any(
+        f == dict_field or f.startswith(dict_field + ".") for f in document._get_changed_fields()
+    )
+    if not changed:
+        return
+    for key in keys:
+        if not Utility.check_empty_string(values.get(key)):
+            values[key] = write(account, values[key])
+    setattr(document, dict_field, values)

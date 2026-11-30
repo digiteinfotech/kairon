@@ -10,6 +10,7 @@ from mongoengine import (
 from kairon.idp.constants import IDPConfigType
 from kairon.shared.data.audit.data_objects import Auditlog
 from kairon.shared.data.signals import auditlogger
+from kairon.shared.kms import secret_values
 from kairon.shared.utils import Utility
 
 
@@ -32,11 +33,9 @@ class IdpConfig(Auditlog):
 
     @classmethod
     def pre_save_post_validation(cls, sender, document, **kwargs):
-        config = document.config
-        for conf in document.config:
-            if conf in ("client_id", "client_secret"):
-                document.config[conf] = Utility.encrypt_message(document.config[conf])
-        document.config = config
+        # The owning account is the first one listed. The client credentials follow that account's
+        # key configuration: customer key while it is active, the legacy scheme otherwise.
+        secret_values.encrypt_keys_on_save(document, "config", ("client_id", "client_secret"), document.account[0])
 
 
 signals.pre_save_post_validation.connect(IdpConfig.pre_save_post_validation, sender=IdpConfig)
