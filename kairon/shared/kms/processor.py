@@ -1,0 +1,102 @@
+import re
+from typing import Text
+
+from mongoengine import NotUniqueError, DoesNotExist
+
+from kairon.exceptions import AppException
+from kairon.shared.account.data_objects import Account, Bot
+from kairon.shared.kms.constants import KmsProvider
+from kairon.shared.kms.data_objects import CustomerKmsConfig
+
+_GCP_KEY = re.compile(r"^projects/[^/\s]+/locations/[^/\s]+/keyRings/[^/\s]+/cryptoKeys/[^/\s]+$")
+_AWS_KEY = re.compile(
+    r"^arn:aws(?:-[a-z]+)*:kms:[a-z0-9-]+:\d{12}:"
+    r"(?:key/(?:mrk-[0-9a-f]{32}|[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})|alias/[\w/_-]+)$"
+)
+_KEY_FORMATS = {KmsProvider.gcp.value: _GCP_KEY, KmsProvider.aws.value: _AWS_KEY}
+
+
+class CustomerKmsProcessor:
+    """Account-level configuration of the customer-owned KMS key."""
+
+    @staticmethod
+    def validate_provider_and_key(provider: Text, key_identifier: Text):
+        """Only GCP Cloud KMS and AWS KMS; the key identifier must match the provider's format."""
+        if provider not in _KEY_FORMATS:
+            raise AppException(
+                f"Unsupported provider. Supported providers: {', '.join(sorted(_KEY_FORMATS))}"
+            )
+        if not key_identifier or not _KEY_FORMATS[provider].match(key_identifier):
+            raise AppException(f"Key identifier does not match the {provider} key format")
+
+    @staticmethod
+    def assert_account_admin(account: int, user: Text):
+        """The account admin is the account owner; no other account-level role exists."""
+        if not Account.objects(id=account, user=user, status=True).first():
+            raise AppException("Only an admin of the account can manage its key configuration")
+
+    @staticmethod
+    def get_config(account: int):
+        """Active or draining configuration of the account, or None."""
+        return CustomerKmsConfig.objects(account=account).first()
+
+    @staticmethod
+    def get_config_for_bot(bot: Text):
+        """A bot never has its own configuration: it resolves to the configuration of its account."""
+        try:
+            account = Bot.objects().get(id=bot).account
+        except DoesNotExist:
+            raise AppException("Bot does not exist")
+        return CustomerKmsProcessor.get_config(account)
+
+    @staticmethod
+    def create_config(
+        account: int, user: Text, provider: Text, key_identifier: Text, customer_identity: Text
+    ):
+        CustomerKmsProcessor.assert_account_admin(account, user)
+        CustomerKmsProcessor.validate_provider_and_key(provider, key_identifier)
+        if not customer_identity or not customer_identity.strip():
+            raise AppException("Customer identity is required")
+        config = CustomerKmsConfig(
+            account=account,
+            provider=provider,
+            key_identifier=key_identifier,
+            customer_identity=customer_identity.strip(),
+            user=user,
+        )
+        try:
+            config.save()
+        except NotUniqueError:
+            raise AppException("A key configuration already exists for this account")
+        return config
+
+    @staticmethod
+    def change_config(
+        account: int,
+        user: Text,
+        provider: Text = None,
+        key_identifier: Text = None,
+        customer_identity: Text = None,
+    ):
+        CustomerKmsProcessor.assert_account_admin(account, user)
+        config = CustomerKmsProcessor.get_config(account)
+        if config is None:
+            raise AppException("No key configuration exists for this account")
+        new_provider = provider or config.provider
+        new_key = key_identifier or config.key_identifier
+        new_identity = customer_identity.strip() if customer_identity else config.customer_identity
+        CustomerKmsProcessor.validate_provider_and_key(new_provider, new_key)
+        config.provider = new_provider
+        config.key_identifier = new_key
+        config.customer_identity = new_identity
+        config.user = user
+        config.save()
+        return config
+
+    @staticmethod
+    def remove_config(account: int, user: Text):
+        CustomerKmsProcessor.assert_account_admin(account, user)
+        config = CustomerKmsProcessor.get_config(account)
+        if config is None:
+            raise AppException("No key configuration exists for this account")
+        config.delete(user=user)
