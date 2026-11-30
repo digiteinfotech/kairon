@@ -14,7 +14,7 @@ from pydantic import ValidationError
 from kairon.exceptions import AppException
 from kairon.shared.admin.data_objects import LLMSecret
 from kairon.shared.crm.constants import (
-    AADHAAR_PATTERN, ANALYTICS_LLM_TYPE, BEARER_PATTERN, CARD_PATTERN, JWT_PATTERN, KEY_PREFIX_PATTERN,
+    AADHAAR_PATTERN, ANALYTICS_LLM_TYPE, BEARER_PATTERN, CARD_PATTERN, COMPLETION_SCRIPT, JWT_PATTERN, KEY_PREFIX_PATTERN,
     MAX_REDACT_INPUT, MAX_TRANSCRIPT_LINE, OPAQUE_TOKEN_PATTERN, PRIVATE_KEY_PATTERN, REDACTED, SECRET_ASSIGN_PATTERN,
     SHORT_SECRET_PATTERN, SSN_PATTERN, SYSTEM_PROMPT, URL_CREDENTIALS_PATTERN,
 )
@@ -131,24 +131,25 @@ def verify_against_transcript(result: QualificationResult, user_texts: List[Text
 
 def invoke_llm(bot: Text, user: Text, user_content: Text) -> Any:
     """
-    Asks the platform LLM through `process_instruction`, the function analytics scripts use. The response is not
-    logged: it holds the lead's contact details.
+    Asks the platform LLM from the callback Lambda (pyscript-callback), which gives scripts `get_completion`. Nothing
+    of the request or the answer is recorded: they hold the conversation and the lead's contact details.
     """
-    # imported here: the pyscript utilities import the executors, which import the events that use this module
-    from kairon.shared.pyscript.callback_pyscript_utils import CallbackScriptUtility
+    # imported here: the action utilities import the executors, which import the events that use this module
+    from kairon.shared.actions.utils import ActionUtility
 
-    config = Utility.environment["crm"]["lead_analysis"]
+    model = Utility.environment["crm"]["lead_analysis"]["model"]
     secret = LLMSecret.objects(llm_type=ANALYTICS_LLM_TYPE).first()
     if not secret:
         raise AppException(f"The platform LLM '{ANALYTICS_LLM_TYPE}' is not configured.")
-    model = config["model"]
     if model not in list(secret.models or []):
         raise AppException(f"Model '{model}' is not enabled on the platform LLM '{ANALYTICS_LLM_TYPE}'. "
                            f"Set CRM_LEAD_LLM_MODEL to one of the platform's models.")
+    body = {"user": user, "hyperparameters": {"temperature": 0, "model": model},
+            "messages": [{"role": "system", "content": SYSTEM_PROMPT}, {"role": "user", "content": user_content}]}
     try:
-        return CallbackScriptUtility.process_instruction(
-            [user_content], "{document}", "completion", model, ANALYTICS_LLM_TYPE, bot=bot, user=user,
-            system_prompt=SYSTEM_PROMPT, timeout=int(config["llm_timeout_seconds"]), log_response=False)
+        result = ActionUtility.run_pyscript(COMPLETION_SCRIPT, {"bot": bot, "llm_type": ANALYTICS_LLM_TYPE, "body": body},
+                                            record=False)
+        return result["bot_response"]["formatted_response"]
     except Exception as e:
         # The message can echo the request; keep only the class.
         raise AppException(f"LLM request failed: {type(e).__name__}") from e

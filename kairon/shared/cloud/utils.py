@@ -105,9 +105,12 @@ class CloudUtility:
 
     @staticmethod
     def trigger_lambda(event_class: EventClass, env_data: Any, task_type: TASK_TYPE = TASK_TYPE.ACTION.value,
-                       from_executor: bool = False):
+                       from_executor: bool = False, record: bool = True):
         """
         Triggers lambda based on the event class.
+
+        :param record: set False when the request or response holds personal data: neither is stored in the executor
+            logs or written to the application log
         """
         start_time = time.time()
         region = Utility.environment['events']['executor'].get('region')
@@ -117,8 +120,9 @@ class CloudUtility:
         session = Session()
         lambda_client = session.client("lambda", region_name=region)
         response = {}
-        executor_log_id = CloudUtility.log_task(event_class=event_class, task_type=task_type, data=env_data,
-                                                status=EVENT_STATUS.INITIATED, from_executor=from_executor)
+        log_task = CloudUtility.log_task if record else (lambda **kwargs: None)
+        executor_log_id = log_task(event_class=event_class, task_type=task_type, data=env_data,
+                                   status=EVENT_STATUS.INITIATED, from_executor=from_executor)
         try:
             response = lambda_client.invoke(
                 FunctionName=function,
@@ -127,23 +131,24 @@ class CloudUtility:
                 Payload=json.dumps(env_data).encode(),
             )
             response['Payload'] = json.loads(response['Payload'].read())
-            logger.info(response)
+            if record:
+                logger.info(response)
 
             if CloudUtility.lambda_execution_failed(response):
                 err = response['Payload'].get('body') or response
                 raise AppException(err)
         except Exception as e:
             exception = str(e)
-            CloudUtility.log_task(event_class=event_class, task_type=task_type, data=env_data,
-                                  status=EVENT_STATUS.FAIL, response=response, executor_log_id=executor_log_id,
-                                  elapsed_time=time.time() - start_time, exception=exception,
-                                  from_executor=from_executor)
+            log_task(event_class=event_class, task_type=task_type, data=env_data,
+                     status=EVENT_STATUS.FAIL, response=response, executor_log_id=executor_log_id,
+                     elapsed_time=time.time() - start_time, exception=exception,
+                     from_executor=from_executor)
             raise AppException(exception)
         finally:
             lambda_client.close()
-        CloudUtility.log_task(event_class=event_class, task_type=task_type, data=env_data,
-                              status=EVENT_STATUS.COMPLETED, response=response, executor_log_id=executor_log_id,
-                              elapsed_time=time.time() - start_time, from_executor=from_executor)
+        log_task(event_class=event_class, task_type=task_type, data=env_data,
+                 status=EVENT_STATUS.COMPLETED, response=response, executor_log_id=executor_log_id,
+                 elapsed_time=time.time() - start_time, from_executor=from_executor)
         return response
 
     @staticmethod

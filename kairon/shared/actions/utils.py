@@ -769,13 +769,13 @@ class ActionUtility:
         return request_payload
 
     @staticmethod
-    def run_pyscript(source_code: Text, context: dict):
+    def run_pyscript(source_code: Text, context: dict, record: bool = True):
         trigger_task = Utility.environment['evaluator']['pyscript']['trigger_task']
         request_body = {"source_code": source_code, "predefined_objects": context}
 
         if trigger_task:
             lambda_response = CloudUtility.trigger_lambda(EventClass.pyscript_evaluator, request_body,
-                                                          task_type=TASK_TYPE.ACTION.value)
+                                                          task_type=TASK_TYPE.ACTION.value, record=record)
             if CloudUtility.lambda_execution_failed(lambda_response):
                 err = lambda_response['Payload'].get('body') or lambda_response
                 raise ActionFailure(f"{err}")

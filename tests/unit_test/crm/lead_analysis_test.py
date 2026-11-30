@@ -303,43 +303,34 @@ def test_a_failing_prompt_test_is_reported_on_the_record():
     assert test.status == EVENT_STATUS.FAIL.value and "not valid JSON" in test.exception
 
 
-# --------------------------------------------------------------------------- the LLM call and what leaves Kairon
-
-def test_the_llm_is_called_through_process_instruction_without_logging_the_answer():
-    secret = MagicMock(models=[Utility.environment["crm"]["lead_analysis"]["model"]])
+def test_the_llm_is_asked_through_the_callback_lambda_without_recording_the_conversation():
+    answer = {"bot_response": {"formatted_response": "answer"}}
     with patch("kairon.shared.crm.qualifier.LLMSecret.objects") as objects, patch(
-            "kairon.shared.pyscript.callback_pyscript_utils.CallbackScriptUtility.process_instruction",
-            return_value=GOOD) as call:
-        objects.return_value.first.return_value = secret
-        qualifier.invoke_llm(BOT, "u", "content")
+            "kairon.shared.actions.utils.ActionUtility.run_pyscript", return_value=answer) as run:
+        model = Utility.environment["crm"]["lead_analysis"]["model"]
+        objects.return_value.first.return_value = MagicMock(models=[model])
+        assert qualifier.invoke_llm(BOT, "user", "the conversation") == "answer"
 
-    assert call.call_args.args[:4] == (["content"], "{document}", "completion", secret.models[0])
-    assert call.call_args.kwargs["log_response"] is False
-    assert call.call_args.kwargs["system_prompt"].startswith("You classify chatbot conversations")
-    assert call.call_args.kwargs["timeout"] == Utility.environment["crm"]["lead_analysis"]["llm_timeout_seconds"]
+    script, context = run.call_args.args
+    assert script == "bot_response = get_completion(llm_type, body)"
+    assert run.call_args.kwargs == {"record": False}
+    assert context["bot"] == BOT and context["body"]["hyperparameters"] == {"temperature": 0, "model": model}
+    assert [m["role"] for m in context["body"]["messages"]] == ["system", "user"]
 
 
-@pytest.mark.parametrize("options,messages,logged", [
-    ({}, [{"role": "user", "content": "doc"}], True),
-    ({"system_prompt": "s", "timeout": 5, "log_response": False},
-     [{"role": "system", "content": "s"}, {"role": "user", "content": "doc"}], False),
-])
-def test_process_instruction_options_change_nothing_unless_set(options, messages, logged, monkeypatch):
-    from kairon.shared.pyscript.callback_pyscript_utils import CallbackScriptUtility
+@pytest.mark.parametrize("record, stored", [(True, 2), (False, 0)])
+def test_a_lambda_call_is_stored_only_when_recording(record, stored, monkeypatch):
+    from kairon.shared.cloud.utils import CloudUtility
 
-    monkeypatch.setitem(Utility.environment["llm"], "url", "http://llm.test")
-    response = MagicMock(json=lambda: {"formatted_response": "private answer"})
-    with patch("kairon.shared.admin.data_objects.LLMSecret.objects"), \
-            patch("kairon.shared.utils.Utility.decrypt_message", return_value="k"), \
-            patch("requests.request", return_value=response) as request, \
-            patch("kairon.shared.pyscript.callback_pyscript_utils.logger") as log:
-        CallbackScriptUtility.process_instruction(["doc"], "{document}", "completion", "m", bot=BOT, user="u",
-                                                  **options)
+    monkeypatch.setitem(Utility.environment["events"]["task_definition"], "pyscript_evaluator", "callback")
+    payload = MagicMock(read=lambda: b'{"statusCode": 200, "body": {"bot_response": "private"}}')
+    with patch("kairon.shared.cloud.utils.Session") as session, \
+            patch.object(CloudUtility, "log_task") as log_task, patch("kairon.shared.cloud.utils.logger") as log:
+        session.return_value.client.return_value.invoke.return_value = {"StatusCode": 200, "Payload": payload}
+        response = CloudUtility.trigger_lambda("pyscript_evaluator", {"source_code": "x"}, record=record)
 
-    assert request.call_args.kwargs["json"]["messages"] == messages
-    assert request.call_args.kwargs.get("timeout") == options.get("timeout")
-    assert ("timeout" in request.call_args.kwargs) is bool(options.get("timeout"))
-    assert log.info.called is logged
+    assert response["Payload"]["body"] == {"bot_response": "private"}
+    assert log_task.call_count == stored and log.info.called is record
 
 
 def test_credentials_are_redacted_before_text_leaves_kairon():

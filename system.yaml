@@ -331,7 +331,6 @@ crm:
     task_timeout_seconds: ${CRM_LEAD_TASK_TIMEOUT:600}
     task_timeout_grace_seconds: ${CRM_LEAD_TASK_TIMEOUT_GRACE:60}
     model: ${CRM_LEAD_LLM_MODEL:"openai/gpt-4o-mini"}
-    llm_timeout_seconds: ${CRM_LEAD_LLM_TIMEOUT:60}
     dispatch_timeout_seconds: ${CRM_LEAD_DISPATCH_TIMEOUT:15}
     batch_size: ${CRM_LEAD_BATCH_SIZE:50}
     retry_batch_size: ${CRM_LEAD_RETRY_BATCH_SIZE:25}
