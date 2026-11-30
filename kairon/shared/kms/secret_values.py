@@ -4,7 +4,7 @@ import hashlib
 from typing import Text, Optional, Tuple
 
 from kairon.shared.kms import envelope
-from kairon.shared.kms.constants import KmsErrorCategory
+from kairon.shared.kms.constants import KmsErrorCategory, KmsConfigState
 from kairon.shared.kms.data_objects import CustomerKmsConfig
 from kairon.shared.kms.exceptions import CustomerKeyError
 from kairon.shared.kms.processor import CustomerKmsProcessor
@@ -61,3 +61,14 @@ def read(account: int, value: Text) -> Text:
     if is_customer_key_value(value):
         return unseal(CustomerKmsProcessor.get_config(account), value)
     return Utility.decrypt_message(value)
+
+
+def write(account: int, plaintext: Text) -> Text:
+    """
+    Store a secret. The scheme follows the account's key configuration: customer key while it
+    is active; legacy while draining or when the account has no configuration (no KMS call).
+    """
+    config = CustomerKmsProcessor.get_config(account)
+    if config is not None and config.state == KmsConfigState.active.value:
+        return seal(config, plaintext)
+    return Utility.encrypt_message(plaintext)
