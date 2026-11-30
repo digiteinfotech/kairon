@@ -521,11 +521,20 @@ class CallbackScriptUtility:
 
     @staticmethod
     def process_instruction(data_list, prompt, operation_type, model_id, llm_type: str = "openrouter",
-                            bot: str = None, user: str = None):
+                            bot: str = None, user: str = None, system_prompt: str = None, timeout: int = None,
+                            log_response: bool = True):
+        """
+        Runs an embedding or a completion on the platform LLM.
+
+        :param system_prompt: optional system message sent before the prompt (completion only)
+        :param timeout: optional seconds to wait for the LLM server
+        :param log_response: set False when the response holds personal data
+        """
         from kairon.shared.admin.data_objects import LLMSecret
 
         doc = LLMSecret.objects(llm_type="openrouter").first()
         api_key = Utility.decrypt_message(doc.api_key)
+        request_options = {"timeout": timeout} if timeout else {}
 
         if operation_type == "embedding":
 
@@ -541,10 +550,11 @@ class CallbackScriptUtility:
 
             response = requests.request(method="POST",
                                         url=f"{llm_server_url}/{bot}/aembedding/{llm_type}",
-                                        json=payload)
+                                        json=payload, **request_options)
             response.raise_for_status()
             response = response.json()
-            logger.info(response)
+            if log_response:
+                logger.info(response)
 
             return {
                 "embeddings": response
@@ -553,22 +563,26 @@ class CallbackScriptUtility:
         else:
             text_input = data_list[0]
             final_prompt = prompt.format(document=text_input)
+            messages = [{"role": "user", "content": final_prompt}]
+            if system_prompt:
+                messages.insert(0, {"role": "system", "content": system_prompt})
             payload = {
                 "user": user,
                 "hyperparameters": {"temperature": 0, "model": model_id},
-                "messages": [{"role": "user", "content": final_prompt}]
+                "messages": messages
             }
             llm_server_url = Utility.environment['llm']['url']
             response = requests.request(method="POST",
                                         url=f"{llm_server_url}/{bot}/completion/{llm_type}",
-                                        json=payload)
+                                        json=payload, **request_options)
 
             response.raise_for_status()
             response = response.json()
             extracted_data = response['formatted_response']
 
-            logger.info(response)
-            logger.info(extracted_data)
+            if log_response:
+                logger.info(response)
+                logger.info(extracted_data)
 
             return extracted_data
 
