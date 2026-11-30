@@ -180,3 +180,17 @@ class CustomerKmsProcessor:
             return False
         config.delete(user="system")
         return True
+
+    @staticmethod
+    def cancel_removal(account: int, user: Text):
+        """Return a draining configuration to active; the next covered write uses the customer key."""
+        CustomerKmsProcessor.assert_account_admin(account, user)
+        config = CustomerKmsProcessor.get_config(account)
+        if config is None:
+            raise AppException("No key configuration exists for this account")
+        if config.state != KmsConfigState.draining.value:
+            raise AppException("Key configuration is not draining")
+        config.state = KmsConfigState.active.value
+        config.user = user
+        config.save()
+        return config

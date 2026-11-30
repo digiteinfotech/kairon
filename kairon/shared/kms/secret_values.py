@@ -72,3 +72,18 @@ def write(account: int, plaintext: Text) -> Text:
     if config is not None and config.state == KmsConfigState.active.value:
         return seal(config, plaintext)
     return Utility.encrypt_message(plaintext)
+
+
+def encrypt_on_save(document, field: Text, account: int):
+    """
+    Body of a store's pre-save hook. Encrypts the field only when it is new or was set by the
+    caller, using the scheme that follows the account's key configuration. A save that does not
+    touch the field leaves the stored value, legacy or customer-key, exactly as it was.
+    If the customer's KMS fails, this raises and the save does not happen: nothing is written
+    in the legacy scheme as a fallback.
+    """
+    value = getattr(document, field, None)
+    if Utility.check_empty_string(value):
+        return
+    if document._created or field in document._get_changed_fields():
+        setattr(document, field, write(account, value))

@@ -63,3 +63,20 @@ async def get_migration_status(current_user: User = Depends(Authentication.get_c
     Legacy-scheme secrets still stored for the account, per secret type (account admin only)
     """
     return Response(data=SecretMigration.status(current_user.account, current_user.get_user()))
+
+
+@router.post("/config/draining/cancel", response_model=Response)
+async def cancel_kms_draining(current_user: User = Depends(Authentication.get_current_user)):
+    """
+    Cancel removal and return a draining key configuration to active (account admin only)
+    """
+    CustomerKmsProcessor.cancel_removal(current_user.account, current_user.get_user())
+    return Response(message="Key configuration is active again")
+
+
+@router.post("/migration/move-back", response_model=Response)
+async def move_back_to_legacy(current_user: User = Depends(Authentication.get_current_user)):
+    """
+    Move customer-key secrets back to the legacy scheme while the configuration is draining (account admin only)
+    """
+    return Response(data=SecretMigration.move_back(current_user.account, current_user.get_user()))
