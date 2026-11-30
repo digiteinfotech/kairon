@@ -2,6 +2,7 @@ from fastapi import APIRouter, Depends
 
 from kairon.api.models import Response, CustomerKmsConfigRequest, CustomerKmsConfigChangeRequest
 from kairon.shared.auth import Authentication
+from kairon.shared.kms.migration import SecretMigration
 from kairon.shared.kms.processor import CustomerKmsProcessor
 from kairon.shared.models import User
 
@@ -54,3 +55,11 @@ async def remove_kms_config(current_user: User = Depends(Authentication.get_curr
     """
     result = CustomerKmsProcessor.remove_config(current_user.account, current_user.get_user())
     return Response(data=result, message="Key configuration removed" if result["state"] == "removed" else "Key configuration is draining")
+
+
+@router.get("/migration/status", response_model=Response)
+async def get_migration_status(current_user: User = Depends(Authentication.get_current_user)):
+    """
+    Legacy-scheme secrets still stored for the account, per secret type (account admin only)
+    """
+    return Response(data=SecretMigration.status(current_user.account, current_user.get_user()))
