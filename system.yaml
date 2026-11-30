@@ -152,6 +152,10 @@ voice:
     polly:
       speaker: ${VOICE_TTS_POLLY_VOICE:"Kajal"}
 
+customer_kms:
+  kairon_gcp_service_account: ${KMS_KAIRON_GCP_SERVICE_ACCOUNT:""}
+  kairon_aws_principal: ${KMS_KAIRON_AWS_PRINCIPAL:""}
+
 events:
   server_url: ${EVENT_SERVER_ENDPOINT:"http://localhost:5056"}
   executor:

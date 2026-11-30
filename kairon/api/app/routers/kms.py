@@ -1,0 +1,55 @@
+from fastapi import APIRouter, Depends
+
+from kairon.api.models import Response, CustomerKmsConfigRequest, CustomerKmsConfigChangeRequest
+from kairon.shared.auth import Authentication
+from kairon.shared.kms.processor import CustomerKmsProcessor
+from kairon.shared.models import User
+
+router = APIRouter()
+
+
+@router.get("/identity", response_model=Response)
+async def get_kairon_identities(current_user: User = Depends(Authentication.get_current_user)):
+    """
+    Kairon identities the customer must authorize on the key
+    """
+    return Response(data=CustomerKmsProcessor.kairon_identities())
+
+
+@router.get("/config", response_model=Response)
+async def get_kms_config(current_user: User = Depends(Authentication.get_current_user)):
+    """
+    Customer-owned KMS key configuration of the account
+    """
+    return Response(data=CustomerKmsProcessor.view_config(current_user.account))
+
+
+@router.post("/config", response_model=Response)
+async def create_kms_config(
+    request_data: CustomerKmsConfigRequest, current_user: User = Depends(Authentication.get_current_user)
+):
+    """
+    Configure the customer-owned KMS key of the account (account admin only)
+    """
+    CustomerKmsProcessor.create_config(current_user.account, current_user.get_user(), **request_data.dict())
+    return Response(message="Key configuration saved")
+
+
+@router.put("/config", response_model=Response)
+async def change_kms_config(
+    request_data: CustomerKmsConfigChangeRequest, current_user: User = Depends(Authentication.get_current_user)
+):
+    """
+    Change the customer-owned KMS key configuration (account admin only)
+    """
+    CustomerKmsProcessor.change_config(current_user.account, current_user.get_user(), **request_data.dict())
+    return Response(message="Key configuration updated")
+
+
+@router.delete("/config", response_model=Response)
+async def remove_kms_config(current_user: User = Depends(Authentication.get_current_user)):
+    """
+    Remove the customer-owned KMS key configuration (account admin only)
+    """
+    CustomerKmsProcessor.remove_config(current_user.account, current_user.get_user())
+    return Response(message="Key configuration removed")

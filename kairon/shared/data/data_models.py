@@ -1662,3 +1662,33 @@ class FilterOrdersRequest(BaseModel):
     filters: Dict[str, Any] = {}
     page: int = 1
     page_size: int = 20
+
+_KMS_CREDENTIAL_WORDS = (
+    "access_key", "secret", "private_key", "credential", "password", "token", "json", "key_file", "api_key",
+)
+
+
+class _CustomerKmsRequest(BaseModel):
+    @root_validator(pre=True)
+    def reject_credentials(cls, values):
+        for name in values:
+            if any(word in str(name).lower() for word in _KMS_CREDENTIAL_WORDS):
+                raise ValueError(
+                    "Credentials must not be sent. Grant the Kairon identity access to the key instead."
+                )
+        return values
+
+    class Config:
+        extra = "forbid"
+
+
+class CustomerKmsConfigRequest(_CustomerKmsRequest):
+    provider: str
+    key_identifier: str
+    customer_identity: str
+
+
+class CustomerKmsConfigChangeRequest(_CustomerKmsRequest):
+    provider: Optional[str] = None
+    key_identifier: Optional[str] = None
+    customer_identity: Optional[str] = None

@@ -1,3 +1,4 @@
+import os
 import re
 from typing import Text
 
@@ -5,8 +6,11 @@ from mongoengine import NotUniqueError, DoesNotExist
 
 from kairon.exceptions import AppException
 from kairon.shared.account.data_objects import Account, Bot
-from kairon.shared.kms.constants import KmsProvider
+from kairon.shared.kms.constants import KmsProvider, KmsErrorCategory
 from kairon.shared.kms.data_objects import CustomerKmsConfig
+from kairon.shared.kms.exceptions import CustomerKeyError
+from kairon.shared.kms.provider import build_remote_aead
+from kairon.shared.utils import Utility
 
 _GCP_KEY = re.compile(r"^projects/[^/\s]+/locations/[^/\s]+/keyRings/[^/\s]+/cryptoKeys/[^/\s]+$")
 _AWS_KEY = re.compile(
@@ -28,6 +32,42 @@ class CustomerKmsProcessor:
             )
         if not key_identifier or not _KEY_FORMATS[provider].match(key_identifier):
             raise AppException(f"Key identifier does not match the {provider} key format")
+
+    @staticmethod
+    def kairon_identities() -> dict:
+        """The Kairon identities the customer must authorize on the key, per provider."""
+        cfg = Utility.environment.get("customer_kms") or {}
+        return {
+            KmsProvider.gcp.value: cfg.get("kairon_gcp_service_account") or None,
+            KmsProvider.aws.value: cfg.get("kairon_aws_principal") or None,
+        }
+
+    @staticmethod
+    def view_config(account: int):
+        """The stored configuration plus the Kairon identity to authorize; never any credential."""
+        identities = CustomerKmsProcessor.kairon_identities()
+        config = CustomerKmsProcessor.get_config(account)
+        if config is None:
+            return {"configured": False, "kairon_identities": identities}
+        return {
+            "configured": True,
+            "provider": config.provider,
+            "key_identifier": config.key_identifier,
+            "customer_identity": config.customer_identity,
+            "state": config.state,
+            "kairon_identity": identities[config.provider],
+        }
+
+    @staticmethod
+    def check_key_access(provider: Text, key_identifier: Text, customer_identity: Text):
+        """
+        Encrypt then decrypt a random test value through the customer's key.
+        The test value lives only in memory; a failure raises one shared-category error.
+        """
+        aead = build_remote_aead(provider, key_identifier, customer_identity)
+        probe = os.urandom(16)
+        if aead.decrypt(aead.encrypt(probe, b""), b"") != probe:
+            raise CustomerKeyError(KmsErrorCategory.integrity_failure)
 
     @staticmethod
     def assert_account_admin(account: int, user: Text):
@@ -57,6 +97,7 @@ class CustomerKmsProcessor:
         CustomerKmsProcessor.validate_provider_and_key(provider, key_identifier)
         if not customer_identity or not customer_identity.strip():
             raise AppException("Customer identity is required")
+        CustomerKmsProcessor.check_key_access(provider, key_identifier, customer_identity.strip())
         config = CustomerKmsConfig(
             account=account,
             provider=provider,
@@ -86,6 +127,7 @@ class CustomerKmsProcessor:
         new_key = key_identifier or config.key_identifier
         new_identity = customer_identity.strip() if customer_identity else config.customer_identity
         CustomerKmsProcessor.validate_provider_and_key(new_provider, new_key)
+        CustomerKmsProcessor.check_key_access(new_provider, new_key, new_identity)
         config.provider = new_provider
         config.key_identifier = new_key
         config.customer_identity = new_identity
