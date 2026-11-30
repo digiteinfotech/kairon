@@ -51,8 +51,8 @@ class FakeKmsBackend:
         return {"Plaintext": self._decrypt(kw["CiphertextBlob"], aad and aad.encode())}
 
 
-@pytest.fixture(autouse=True)
-def kms_backend(request):
+@pytest.fixture(autouse=True, scope="class")
+def _kms_patch(request):
     backend = FakeKmsBackend()
     if request.module.__name__.endswith("kms_provider_test"):
         # provider tests exercise the real client factories with their own mocks
@@ -61,3 +61,10 @@ def kms_backend(request):
     with mock.patch("kairon.shared.kms.provider._gcp_client", return_value=backend), \
             mock.patch("kairon.shared.kms.provider._aws_kms_client", return_value=backend):
         yield backend
+
+
+@pytest.fixture(autouse=True)
+def kms_backend(_kms_patch):
+    _kms_patch.failure = None
+    _kms_patch.calls.clear()
+    return _kms_patch

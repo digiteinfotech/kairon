@@ -1,0 +1,63 @@
+import base64
+import binascii
+import hashlib
+from typing import Text, Optional, Tuple
+
+from kairon.shared.kms import envelope
+from kairon.shared.kms.constants import KmsErrorCategory
+from kairon.shared.kms.data_objects import CustomerKmsConfig
+from kairon.shared.kms.exceptions import CustomerKeyError
+from kairon.shared.kms.processor import CustomerKmsProcessor
+from kairon.shared.utils import Utility
+
+PREFIX = "ckms1"
+_SEPARATOR = "$"
+
+
+def is_customer_key_value(value: Optional[Text]) -> bool:
+    """The scheme is read from the stored value alone: legacy values never carry this marker."""
+    return isinstance(value, str) and value.startswith(PREFIX + _SEPARATOR)
+
+
+def key_fingerprint(config: CustomerKmsConfig) -> Text:
+    return hashlib.sha256(f"{config.provider}|{config.key_identifier}".encode()).hexdigest()[:12]
+
+
+def seal(config: CustomerKmsConfig, plaintext: Text) -> Text:
+    """Encrypt under the customer's key and record the scheme and the configuration used."""
+    ciphertext = envelope.encrypt_secret(config, plaintext)
+    return _SEPARATOR.join(
+        [PREFIX, str(config.id), key_fingerprint(config), base64.urlsafe_b64encode(ciphertext).decode()]
+    )
+
+
+def parse(value: Text) -> Tuple[Text, Text, bytes]:
+    """Return (configuration id, key fingerprint, ciphertext); a malformed value is an integrity failure."""
+    parts = value.split(_SEPARATOR)
+    if len(parts) != 4 or parts[0] != PREFIX:
+        raise CustomerKeyError(KmsErrorCategory.integrity_failure)
+    try:
+        return parts[1], parts[2], base64.urlsafe_b64decode(parts[3].encode())
+    except (binascii.Error, ValueError):
+        raise CustomerKeyError(KmsErrorCategory.integrity_failure) from None
+
+
+def unseal(config: Optional[CustomerKmsConfig], value: Text) -> Text:
+    """
+    Decrypt a customer-key value with the account's configuration. A value written under a
+    configuration that no longer exists, or under a different key, is a configuration mismatch.
+    """
+    config_id, fingerprint, ciphertext = parse(value)
+    if config is None or str(config.id) != config_id or key_fingerprint(config) != fingerprint:
+        raise CustomerKeyError(KmsErrorCategory.configuration_mismatch)
+    return envelope.decrypt_secret(config, ciphertext)
+
+
+def read(account: int, value: Text) -> Text:
+    """
+    Read a stored secret. The scheme comes from the value itself: legacy values are decrypted
+    with the legacy key and never reach a KMS; customer-key values go through the account's key.
+    """
+    if is_customer_key_value(value):
+        return unseal(CustomerKmsProcessor.get_config(account), value)
+    return Utility.decrypt_message(value)
