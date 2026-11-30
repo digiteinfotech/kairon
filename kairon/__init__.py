@@ -46,7 +46,7 @@ Usage:
 def create_argument_parser():
     from kairon.cli import importer, training, testing, conversations_deletion, translator, delete_logs,\
         message_broadcast,content_importer, mail_channel_read, agentic_flow, catalog_sync, upload_handler, \
-        analytics_pipeline
+        analytics_pipeline, crm_lead_analysis
 
     parser = ArgumentParser(
         prog="kairon",
@@ -69,6 +69,7 @@ def create_argument_parser():
     catalog_sync.add_subparser(subparsers, parents=parent_parsers)
     mail_channel_read.add_subparser(subparsers, parents=parent_parsers)
     agentic_flow.add_subparser(subparsers, parents=parent_parsers)
+    crm_lead_analysis.add_subparser(subparsers, parents=parent_parsers)
 
     return parser
 
