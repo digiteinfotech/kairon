@@ -36,7 +36,7 @@ def _start_watchdog(event: CRMLeadAnalysisEvent) -> threading.Timer:
     return timer
 
 
-def dispatch(args):
+def dispatch(_args):
     CRMLeadDispatchEvent().execute()
 
 
@@ -55,7 +55,7 @@ def run_prompt_test(args):
     CRMLeadPromptTestEvent(args.bot, args.user, test_id=args.test_id).execute()
 
 
-def schedule(args):
+def schedule(_args):
     CRMLeadDispatchEvent.register_schedule()
     logger.info("lead dispatch scheduled: {}", lead_config("cron"))
 

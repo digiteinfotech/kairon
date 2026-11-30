@@ -11,7 +11,7 @@ import socket
 import time
 import uuid
 from datetime import datetime, timedelta
-from typing import Any, Dict, List, Optional, Text, Tuple
+from typing import Any, Dict, List, NamedTuple, Optional, Text, Tuple
 
 from loguru import logger
 from mongoengine import NotUniqueError
@@ -40,6 +40,15 @@ def lead_config(key: Text):
 def lead_event_id(bot: Text, sender_id: Text) -> Text:
     """Deterministic per user: the same qualification always has the same event id, so a retry is a duplicate."""
     return "evt_lead_" + hashlib.sha256(f"{bot}\x00{sender_id}".encode("utf-8")).hexdigest()[:32]
+
+
+class LeadBatch(NamedTuple):
+    """What stays the same for every sender of one bot's run."""
+    bot: Text
+    until: float
+    config: Any
+    tenant: Any
+    stats: Dict[Text, int]
 
 
 class ConversationSource:
@@ -184,13 +193,13 @@ class LeadAnalysisProcessor:
         def out_of_time() -> bool:
             return time.monotonic() - started > lead_config("task_timeout_seconds")
 
-        seen, last_done_ts, exhausted = self._analyse_new_senders(
-            bot, self._window_start(state), until, config, tenant, stats, out_of_time)
-        self._retry_due(bot, seen, until, config, tenant, stats, out_of_time)
+        job = LeadBatch(bot, until, config, tenant, stats)
+        seen, last_done_ts, exhausted = self._analyse_new_senders(job, self._window_start(state), out_of_time)
+        self._retry_due(job, seen, out_of_time)
         new_mark = until if exhausted else (last_done_ts or watermark)
         return max(watermark, new_mark)
 
-    def _analyse_new_senders(self, bot, after, until, config, tenant, stats, out_of_time):
+    def _analyse_new_senders(self, job, after, out_of_time):
         """
         Pages through the senders with new messages. Returns (senders seen, time of the last one handled, whether
         every sender in the window was reached).
@@ -203,14 +212,14 @@ class LeadAnalysisProcessor:
             return work >= batch or out_of_time()
 
         while not done():
-            page = ConversationSource.changed_senders(bot, cursor, until, page_size, inclusive=cursor != after)
+            page = ConversationSource.changed_senders(job.bot, cursor, job.until, page_size, inclusive=cursor != after)
             fresh = [(sid, ts) for sid, ts in page if sid not in seen]
             records = {r.sender_id: r for r in CRMLeadAnalysisRecord.objects(
-                bot=bot, sender_id__in=[sid for sid, _ in fresh])}
+                bot=job.bot, sender_id__in=[sid for sid, _ in fresh])}
             for sender_id, last_ts in fresh:
                 seen.add(sender_id)
-                stats["senders"] += 1
-                if self._process_sender(bot, sender_id, last_ts, until, config, tenant, stats, records.get(sender_id)):
+                job.stats["senders"] += 1
+                if self._process_sender(job, sender_id, last_ts, records.get(sender_id)):
                     work += 1
                 last_done_ts = last_ts
                 if done():
@@ -223,11 +232,11 @@ class LeadAnalysisProcessor:
             cursor = page[-1][1] if fresh else page[-1][1] + 1e-6
         return seen, last_done_ts, False
 
-    def _retry_due(self, bot, seen, until, config, tenant, stats, out_of_time):
-        for record in ([] if out_of_time() else self._due_retries(bot, seen)):
+    def _retry_due(self, job, seen, out_of_time):
+        for record in ([] if out_of_time() else self._due_retries(job.bot, seen)):
             if out_of_time():
                 break
-            self._process_sender(bot, record.sender_id, record.last_message_ts, until, config, tenant, stats, record)
+            self._process_sender(job, record.sender_id, record.last_message_ts, record)
 
     def _window_start(self, state) -> float:
         """A little behind the watermark, to catch late-written messages."""
@@ -261,8 +270,9 @@ class LeadAnalysisProcessor:
 
     # ------------------------------------------------------------------ per sender
 
-    def _process_sender(self, bot, sender_id, last_ts, until, config, tenant, stats, record=None) -> bool:
+    def _process_sender(self, job, sender_id, last_ts, record=None) -> bool:
         """Returns True when it spent real work (an LLM call or a delivery attempt), which is what batches count."""
+        bot, until, config, tenant, stats = job
         try:
             if record and record.status in FINAL_LEAD_STATUSES:
                 return False
