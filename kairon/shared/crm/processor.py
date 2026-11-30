@@ -27,7 +27,7 @@ from kairon.shared.crm.constants import (
 from kairon.shared.crm.data_objects import (
     CRMClientDetails, CRMLeadAnalysisRecord, CRMLeadAnalysisState, CRMLeadPromptTest, CRMLeadQualificationConfig,
 )
-from kairon.shared.crm.publisher import CRMLeadPublisher
+from kairon.shared.crm.lead_sender import CRMLeadSender
 from kairon.shared.crm.qualifier import format_transcript, qualify
 from kairon.shared.data.processor import MongoProcessor
 from kairon.shared.utils import Utility
@@ -337,8 +337,8 @@ class LeadAnalysisProcessor:
             if not tenant.lead_webhook_secret:
                 raise AppException("Lead webhook secret not configured for this bot.")
             url = Utility.environment["crm"]["bench"]["base_url"].rstrip("/") + CONNECTOR_WEBHOOK_PATH
-            outcome = CRMLeadPublisher.publish(url, Utility.decrypt_message(tenant.lead_webhook_secret),
-                                               tenant.site_name, LEAD_QUALIFIED_EVENT, event_id, payload)
+            outcome = CRMLeadSender.send(url, Utility.decrypt_message(tenant.lead_webhook_secret),
+                                         tenant.site_name, LEAD_QUALIFIED_EVENT, event_id, payload)
         except Exception as e:
             self._fail(record, f"dispatch: {type(e).__name__}", stats)
             return

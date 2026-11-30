@@ -33,7 +33,7 @@ from kairon.shared.events.data_objects import ExecutorLogs
 BOT, OTHER_BOT = "crm_lead_bot", "crm_lead_other"
 GOOD = ('{"qualifies_as_lead": true, "confidence": 0.91, "reason": "Clear purchase intent.", '
         '"lead_fields": {"first_name": "Asha", "email": "Asha@Example.com", "phone": null, "company": null, "x": 1}}')
-PUBLISH = "kairon.shared.crm.processor.CRMLeadPublisher.publish"
+SEND = "kairon.shared.crm.processor.CRMLeadSender.send"
 INVOKE = "kairon.shared.crm.qualifier.invoke_llm"
 EVENT_SERVER = "kairon.shared.utils.Utility.request_event_server"
 
@@ -81,7 +81,7 @@ def tracker():
 
 
 def delivered(status=202):
-    return patch(PUBLISH, return_value={"status_code": status, "success": status in (200, 201, 202)})
+    return patch(SEND, return_value={"status_code": status, "success": status in (200, 201, 202)})
 
 
 def dispatch():
@@ -167,10 +167,10 @@ def test_no_more_than_the_configured_number_of_bots_per_cycle(tracker, monkeypat
 def test_the_dispatcher_analyses_nothing(tracker):
     make_bot(BOT)
     tracker(BOT, "sender1")
-    with patch(INVOKE) as llm, patch(PUBLISH) as publish:
+    with patch(INVOKE) as llm, patch(SEND) as send:
         dispatch()
     llm.assert_not_called()
-    publish.assert_not_called()
+    send.assert_not_called()
 
 
 def test_the_schedule_is_registered_with_the_configured_cron():
@@ -186,12 +186,12 @@ def test_the_schedule_is_registered_with_the_configured_cron():
 def test_a_qualified_lead_is_posted_once_even_when_the_task_is_run_again(tracker):
     make_bot(BOT)
     tracker(BOT, "sender1")
-    with patch(INVOKE, return_value=GOOD) as llm, delivered() as publish:
+    with patch(INVOKE, return_value=GOOD) as llm, delivered() as send:
         CRMLeadAnalysisEvent(BOT, "u").execute()
         CRMLeadAnalysisEvent(BOT, "u").execute()
 
-    assert publish.call_count == 1 and llm.call_count == 1
-    url, secret, site, event_type, event_id, payload = publish.call_args.args
+    assert send.call_count == 1 and llm.call_count == 1
+    url, secret, site, event_type, event_id, payload = send.call_args.args
     assert url.endswith("kairon_connector.api.v1.webhook.receive_event") and site == f"{BOT}.example.test"
     assert (event_type, event_id) == ("lead.qualified", lead_event_id(BOT, "sender1"))
     assert secret == "signing-value" and payload["lead_data"]["email"] == "asha@example.com"
@@ -216,9 +216,9 @@ def test_the_lock_prevents_a_second_run_and_a_stale_lock_is_taken_over(tracker):
     make_bot(BOT)
     tracker(BOT, "sender1")
     CRMLeadAnalysisState(bot=BOT, lease_owner="other", lease_until=datetime.utcnow() + timedelta(minutes=5)).save()
-    with patch(INVOKE, return_value=GOOD), delivered() as publish:
+    with patch(INVOKE, return_value=GOOD), delivered() as send:
         assert LeadAnalysisProcessor().run_bot(BOT) is None
-        publish.assert_not_called()
+        send.assert_not_called()
 
         CRMLeadAnalysisState.objects(bot=BOT).update(set__lease_until=datetime.utcnow() - timedelta(seconds=1))
         assert LeadAnalysisProcessor().run_bot(BOT)["dispatched"] == 1
@@ -258,10 +258,10 @@ def test_standalone_runs_the_task_without_aws(tracker, monkeypatch):
     actor = MagicMock()
     actor.execute.side_effect = lambda fn, **kwargs: fn(**kwargs)
     with patch("kairon.events.executors.standalone.ActorFactory.get_instance", return_value=actor), \
-            patch(INVOKE, return_value=GOOD), delivered() as publish:
+            patch(INVOKE, return_value=GOOD), delivered() as send:
         ExecutorFactory.get_executor().execute_task(EventClass.crm_lead_analysis, {"bot": BOT, "user": "u"})
 
-    assert publish.call_count == 1
+    assert send.call_count == 1
 
 
 def test_lambda_executor_invokes_the_configured_function_with_the_standard_payload(monkeypatch):
@@ -284,13 +284,13 @@ def test_lambda_executor_invokes_the_configured_function_with_the_standard_paylo
 def test_a_prompt_test_stores_its_result_and_posts_nothing():
     test = CRMLeadPromptTest(bot=BOT, user="staff", prompt="Wants to buy.",
                              conversation=[{"user": "mail asha@example.com, I want to buy"}]).save()
-    with patch(INVOKE, return_value=GOOD), patch(PUBLISH) as publish:
+    with patch(INVOKE, return_value=GOOD), patch(SEND) as send:
         CRMLeadPromptTestEvent(BOT, "staff", test_id=str(test.id)).execute()
 
     test.reload()
     assert test.status == EVENT_STATUS.COMPLETED.value
     assert test.result["qualifies_as_lead"] is True and test.result["dispatched"] is False
-    publish.assert_not_called()
+    send.assert_not_called()
     assert CRMLeadAnalysisRecord.objects(bot=BOT).count() == 0
 
 
@@ -348,14 +348,14 @@ def test_credentials_are_redacted_before_text_leaves_kairon():
 
 
 def test_the_post_is_signed_and_routed_by_host():
-    from kairon.shared.crm.publisher import CRMLeadPublisher
+    from kairon.shared.crm.lead_sender import CRMLeadSender
 
     with patch("requests.post", return_value=MagicMock(status_code=202)) as post:
-        CRMLeadPublisher.publish("http://bench.test/x", "signing-value", "acme.example.test", "lead.qualified",
-                                 "evt_1", {"a": 1})
+        CRMLeadSender.send("http://bench.test/x", "signing-value", "acme.example.test", "lead.qualified",
+                           "evt_1", {"a": 1})
 
     headers, body = post.call_args.kwargs["headers"], post.call_args.kwargs["data"]
-    expected = CRMLeadPublisher.calculate_signature("signing-value", headers["X-Kairon-Timestamp"], body)
+    expected = CRMLeadSender.calculate_signature("signing-value", headers["X-Kairon-Timestamp"], body)
     assert headers["X-Kairon-Signature"] == f"sha256={expected}"
     assert headers["Host"] == "acme.example.test" and json.loads(body)["event_id"] == "evt_1"
 
