@@ -977,3 +977,19 @@ def test_bind_rejects_different_bot():
     with pytest.raises(AppException, match="'bot' cannot be overridden in callback scripts"):
         wrapped(bot="other_bot")
     fn.assert_not_called()
+
+
+@pytest.mark.parametrize("name", ["get_decision", "get_completion", "get_transcription", "set_store_branch_status"])
+def test_execute_script_binds_bot_for_helpers(name):
+    from kairon.async_callback.utils import CallbackScriptUtility
+
+    with patch("kairon.async_callback.utils.ActorOrchestrator.run") as mock_run, \
+         patch.object(CallbackScriptUtility, name, return_value="ok") as mock_fn:
+        CallbackUtility.execute_script("pass", {"bot": "test_bot"})
+        bound = mock_run.call_args.kwargs["predefined_objects"][name]
+
+        assert bound(x=1) == "ok"
+        assert mock_fn.call_args.kwargs["bot"] == "test_bot"
+
+        with pytest.raises(AppException, match="'bot' cannot be overridden"):
+            bound(bot="other_bot")
