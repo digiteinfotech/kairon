@@ -39,9 +39,10 @@ class CRMLeadAnalysisEvent(EventsBase):
             stats = LeadAnalysisProcessor().run_bot(self.bot)
         except Exception as e:
             logger.error(f"[CRMLeadAnalysis] bot={self.bot} failed: {type(e).__name__}")
-            self.log(EVENT_STATUS.FAIL, executor_log_id=executor_log_id, exception=f"{type(e).__name__}: {e}",
+            self.log(EVENT_STATUS.FAIL, executor_log_id=executor_log_id, exception=type(e).__name__,
                      elapsed_time=time.time() - start)
-            raise
+            # raised without the cause: the executor logs whatever escapes, and the text may quote chat or contact data
+            raise AppException(f"Lead analysis failed: {type(e).__name__}") from None
         response = {"skipped": "another run holds this bot"} if stats is None else stats
         self.log(EVENT_STATUS.COMPLETED, executor_log_id=executor_log_id, response=response,
                  elapsed_time=time.time() - start)

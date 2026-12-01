@@ -150,7 +150,8 @@ def test_one_bot_failing_to_trigger_does_not_stop_the_others(tracker):
         summary = CRMLeadDispatchEvent().execute()
 
     assert summary["failed"] == 1 and summary["triggered"] == 1
-    assert "could not start" in CRMLeadAnalysisState.objects(bot=BOT).get().last_error
+    # only the error type is stored: the text may quote chat or contact data
+    assert CRMLeadAnalysisState.objects(bot=BOT).get().last_error == "trigger: AppException"
 
 
 def test_no_more_than_the_configured_number_of_bots_per_cycle(tracker, monkeypatch):
@@ -241,12 +242,14 @@ def test_a_failing_sender_is_recorded_and_does_not_fail_the_run(tracker):
 def test_each_run_is_recorded_in_the_executor_logs(tracker):
     make_bot(BOT)
     CRMLeadAnalysisEvent(BOT, "u").execute()
-    with patch.object(LeadAnalysisProcessor, "run_bot", side_effect=RuntimeError("boom")):
-        with pytest.raises(RuntimeError):
+    with patch.object(LeadAnalysisProcessor, "run_bot", side_effect=RuntimeError("jane@example.com said hi")):
+        with pytest.raises(AppException, match="RuntimeError") as raised:
             CRMLeadAnalysisEvent(BOT, "u").execute()
+    assert "jane@example.com" not in str(raised.value) and raised.value.__suppress_context__
 
     logs = ExecutorLogs.objects(bot=BOT, event_class=EventClass.crm_lead_analysis.value)
     assert sorted(log.status for log in logs) == [EVENT_STATUS.COMPLETED.value, EVENT_STATUS.FAIL.value]
+    assert "jane@example.com" not in str([log.to_mongo() for log in logs])
 
 
 # --------------------------------------------------------------------------- executors

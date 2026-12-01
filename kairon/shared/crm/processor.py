@@ -170,7 +170,7 @@ class LeadAnalysisProcessor:
         try:
             watermark = self._analyse(bot, config, tenant, stats)
         except Exception as e:
-            error = f"{type(e).__name__}: {e}"[:MAX_ERROR_LENGTH]
+            error = type(e).__name__          # the text may quote chat or contact data
             raise
         finally:
             fields = {"set__last_run_at": datetime.utcnow(), "set__last_run_stats": stats}
@@ -298,7 +298,7 @@ class LeadAnalysisProcessor:
             return True
         except Exception as e:  # one user must not abort the batch
             stats["errors"] += 1
-            logger.exception(f"[LeadAnalysis] bot={bot} sender processing failed: {type(e).__name__}")
+            logger.error(f"[LeadAnalysis] bot={bot} sender processing failed: {type(e).__name__}")
             return True
 
     def _qualify(self, bot, record, config, tenant, turns, stats):

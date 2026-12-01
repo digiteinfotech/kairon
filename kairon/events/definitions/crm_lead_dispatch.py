@@ -38,7 +38,7 @@ class CRMLeadDispatchEvent(EventsBase):
                 self._consider(processor, bot, summary)
             except Exception as e:  # one bot must never stop the others
                 logger.error(f"[CRMLeadDispatch] bot={bot} could not be triggered: {type(e).__name__}")
-                processor.record_trigger_failure(bot, f"trigger: {type(e).__name__}: {e}")
+                processor.record_trigger_failure(bot, f"trigger: {type(e).__name__}")
                 summary["failed"] += 1
         logger.info(f"[CRMLeadDispatch] cycle complete: {summary}")
         return summary

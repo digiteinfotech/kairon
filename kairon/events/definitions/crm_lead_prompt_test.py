@@ -5,6 +5,7 @@ from loguru import logger
 from kairon.events.definitions.base import EventsBase
 from kairon.exceptions import AppException
 from kairon.shared.constants import EventClass
+from kairon.shared.crm.constants import MAX_ERROR_LENGTH
 from kairon.shared.crm.data_objects import CRMLeadPromptTest
 from kairon.shared.crm.processor import LeadPromptTestProcessor
 from kairon.shared.data.constant import EVENT_STATUS
@@ -45,4 +46,4 @@ class CRMLeadPromptTestEvent(EventsBase):
         except Exception as e:
             logger.error(f"[CRMLeadPromptTest] bot={self.bot} failed: {type(e).__name__}")
             message = str(e) if isinstance(e, AppException) else f"{type(e).__name__}"
-            tests.update_one(set__status=EVENT_STATUS.FAIL.value, set__exception=message[:300])
+            tests.update_one(set__status=EVENT_STATUS.FAIL.value, set__exception=message[:MAX_ERROR_LENGTH])
