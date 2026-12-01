@@ -18,7 +18,6 @@ class LeadFields(BaseModel):
         extra = Extra.ignore   # unknown keys are dropped, never forwarded
 
     @validator("first_name", "last_name", "company", pre=True)
-    @classmethod
     def validate_text(cls, v):
         if v is None:
             return None
@@ -28,7 +27,6 @@ class LeadFields(BaseModel):
         return v[:MAX_NAME_LENGTH] if v and NAME_PATTERN.match(v) else None
 
     @validator("email", pre=True)
-    @classmethod
     def validate_email(cls, v):
         if v is None:
             return None
@@ -38,7 +36,6 @@ class LeadFields(BaseModel):
         return v if v and len(v) <= MAX_EMAIL_LENGTH and EMAIL_PATTERN.match(v) else None
 
     @validator("phone", pre=True)
-    @classmethod
     def validate_phone(cls, v):
         if v is None:
             return None
@@ -58,19 +55,16 @@ class QualificationResult(BaseModel):
         extra = Extra.ignore
 
     @validator("lead_fields", pre=True)
-    @classmethod
     def validate_lead_fields(cls, v):
         return LeadFields() if v is None else v    # a non-lead often comes back with null
 
     @validator("qualifies_as_lead", pre=True)
-    @classmethod
     def validate_strict_bool(cls, v):
         if v is True or v is False:
             return v
         raise ValueError("qualifies_as_lead must be a JSON boolean")
 
     @validator("confidence", pre=True)
-    @classmethod
     def validate_confidence(cls, v):
         if isinstance(v, bool) or not isinstance(v, (int, float)):
             raise ValueError("confidence must be a number")
@@ -79,7 +73,6 @@ class QualificationResult(BaseModel):
         return float(v)
 
     @validator("reason", pre=True)
-    @classmethod
     def validate_reason(cls, v):
         if not isinstance(v, str) or not v.strip():
             raise ValueError("reason is required")
