@@ -950,3 +950,30 @@ async def test_process_async_callback_request_sync_failure_generic_message_and_f
     assert mock_failure_entry.call_args.kwargs["error_log"] == \
         "Error while executing pyscript: Error on Line 2: boom"
     mock_mail.assert_called_once()
+
+def test_bind_uses_bound_bot_when_not_passed():
+    from kairon.async_callback.utils import _bind
+    fn = MagicMock(return_value="ok")
+    wrapped = _bind(fn, bot="test_bot")
+
+    assert wrapped(status=True) == "ok"
+    fn.assert_called_once_with(status=True, bot="test_bot")
+
+
+def test_bind_allows_same_bot_override():
+    from kairon.async_callback.utils import _bind
+    fn = MagicMock(return_value="ok")
+    wrapped = _bind(fn, bot="test_bot")
+
+    assert wrapped(bot="test_bot", status=True) == "ok"
+    fn.assert_called_once_with(status=True, bot="test_bot")
+
+
+def test_bind_rejects_different_bot():
+    from kairon.async_callback.utils import _bind
+    fn = MagicMock()
+    wrapped = _bind(fn, bot="test_bot")
+
+    with pytest.raises(AppException, match="'bot' cannot be overridden in callback scripts"):
+        wrapped(bot="other_bot")
+    fn.assert_not_called()
