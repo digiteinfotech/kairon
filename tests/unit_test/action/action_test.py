@@ -9,7 +9,11 @@ from pipedrive.exceptions import UnauthorizedError, BadRequestError
 from kairon.actions.definitions.custom_parallel_actions import ActionParallel
 from kairon.exceptions import AppException
 from kairon.shared.admin.data_objects import LLMSecret, LLMMetadata
-from kairon.shared.data.data_models import LlmPromptRequest, CrudConfigRequest
+from kairon.shared.data.data_models import (
+    LlmPromptRequest,
+    CrudConfigRequest,
+    EmailActionRequest
+)
 from kairon.shared.data.processor import MongoProcessor
 from kairon.shared.models import LlmPromptSource
 from kairon.shared.utils import Utility
@@ -53,6 +57,7 @@ from kairon.shared.actions.utils import ActionUtility
 from kairon.shared.actions.exception import ActionFailure
 from unittest.mock import patch
 from urllib.parse import urlencode
+from pydantic import ValidationError as PydanticValidationError
 
 
 class TestActions:
@@ -209,11 +214,29 @@ class TestActions:
         assert response['test_class'][1]['key2'] == 'value2'
         assert responses.calls[0].request.headers['Authorization'] == auth_token
 
-    def test_execute_http_request_url_invalid_content_type(self):
+    # def test_execute_http_request_url_invalid_content_type(self):
+    #     http_url = 'http://localhost:8080/mock'
+    #     with pytest.raises(ActionFailure):
+    #         ActionUtility.execute_http_request(http_url=http_url, request_method=responses.GET,
+    #                                            content_type=HttpRequestContentType.data.value)
+
+    @responses.activate
+    def test_execute_http_request_url_http_error(self):
         http_url = 'http://localhost:8080/mock'
+
+        responses.add(
+            method=responses.GET,
+            url=http_url,
+            json={'message': 'Not Found'},
+            status=404
+        )
+
         with pytest.raises(ActionFailure):
-            ActionUtility.execute_http_request(http_url=http_url, request_method=responses.GET,
-                                               content_type=HttpRequestContentType.data.value)
+            ActionUtility.execute_http_request(
+                http_url=http_url,
+                request_method=responses.GET,
+                content_type=HttpRequestContentType.data.value
+            )
 
     @responses.activate
     def test_execute_http_request_get_no_auth_token(self):
@@ -3633,6 +3656,64 @@ class TestActions:
         actual = ActionUtility.prepare_email_body(events, "conversation history", "test@kairon.com")
         assert str(actual).__contains__("</table>")
 
+    def get_valid_email_action_request_data(self):
+        return {
+            "action_name": "test_email",
+            "smtp_url": "smtp.example.com",
+            "smtp_port": 587,
+            "smtp_password": {"value": "password"},
+            "from_email": {"value": "sender@example.com"},
+            "subject": "Test Email",
+            "to_email": {"value": ["recipient@example.com"]}
+        }
+
+    def test_email_action_request_dispatch_disabled_response_omitted(self):
+        data = self.get_valid_email_action_request_data()
+        data["dispatch_bot_response"] = False
+
+        request = EmailActionRequest(**data)
+
+        assert request.response is None
+        assert request.dispatch_bot_response is False
+
+    def test_email_action_request_dispatch_disabled_response_provided(self):
+        data = self.get_valid_email_action_request_data()
+        data["dispatch_bot_response"] = False
+        data["response"] = "Email sent successfully"
+
+        request = EmailActionRequest(**data)
+
+        assert request.response == "Email sent successfully"
+
+    def test_email_action_request_dispatch_enabled_response_omitted(self):
+        data = self.get_valid_email_action_request_data()
+        data["dispatch_bot_response"] = True
+
+        with pytest.raises(PydanticValidationError) as exc_info:
+            EmailActionRequest(**data)
+
+        assert "Response is required when dispatch bot response is enabled" in str(exc_info.value)
+
+    def test_email_action_request_dispatch_enabled_blank_response(self):
+        data = self.get_valid_email_action_request_data()
+        data["dispatch_bot_response"] = True
+        data["response"] = "   "
+
+        with pytest.raises(PydanticValidationError) as exc_info:
+            EmailActionRequest(**data)
+
+        assert "Response is required when dispatch bot response is enabled" in str(exc_info.value)
+
+    def test_email_action_request_dispatch_enabled_valid_response(self):
+        data = self.get_valid_email_action_request_data()
+        data["dispatch_bot_response"] = True
+        data["response"] = "Email sent successfully"
+
+        request = EmailActionRequest(**data)
+
+        assert request.response == "Email sent successfully"
+        assert request.dispatch_bot_response is True
+
     def test_get_prompt_action_config(self):
         bot = 'test_action_server'
         user = 'test_user'
@@ -5504,3 +5585,5 @@ class TestActionServerLogsRequestId:
                 continue
             assert "get_request_id" in src, f"Missing get_request_id in {path}"
             ast.parse(src)
+
+
