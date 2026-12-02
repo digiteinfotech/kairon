@@ -1,4 +1,4 @@
-env: prod
+env: ${ENVIRONMENT:"prod"}   # prod or uat
 database:
   url: ${DATABASE_URL:"mongodb://localhost:27017/conversations"}
   test_db: ${TEST_DB:"test_conversations"}
@@ -174,6 +174,9 @@ events:
     agentic_flow: ${AGENTIC_FLOW_TASK_DEFINITION}
     catalog_integration: ${CATALOG_SYNC_TASK_DEFINITION}
     analytics_pipeline: ${ANALYTICS_PIPELINE_TASK_DEFINITION}
+    crm_lead_dispatch: ${CRM_LEAD_DISPATCH_TASK_DEFINITION}
+    crm_lead_analysis: ${CRM_LEAD_ANALYSIS_TASK_DEFINITION}
+    crm_lead_prompt_test: ${CRM_LEAD_PROMPT_TEST_TASK_DEFINITION}
   scheduler:
     collection: ${EVENT_SCHEDULER_COLLECTION:"kscheduler"}
     type: ${EVENT_SCHEDULER_TYPE:"kscheduler"}
@@ -315,6 +318,31 @@ pos:
     odoo_url: ${ODOO_URL:"http://localhost:8080"}
     odoo_master_password: ${ODOO_MASTER_PASSWORD}
     odoo_domain: ${ODOO_DOMAIN:"uatpos.kairon.com"}
+
+crm:
+  bench:
+    base_url: ${BENCH_BASE_URL:"http://localhost:8080"}   # shared Bench frontend the lead posts go to
+    ssl_verify: ${BENCH_SSL_VERIFY:true}
+  lead_analysis:
+    cron: ${CRM_LEAD_ANALYSIS_CRON:"*/15 * * * *"}       # how often the dispatcher runs
+    timezone: ${CRM_LEAD_ANALYSIS_TIMEZONE:"UTC"}
+    max_bots_per_cycle: ${CRM_LEAD_MAX_BOTS_PER_CYCLE:50}
+    lock_ttl_seconds: ${CRM_LEAD_LOCK_TTL:900}           # must exceed task_timeout_seconds + task_timeout_grace_seconds
+    task_timeout_seconds: ${CRM_LEAD_TASK_TIMEOUT:600}
+    task_timeout_grace_seconds: ${CRM_LEAD_TASK_TIMEOUT_GRACE:60}
+    model: ${CRM_LEAD_LLM_MODEL:"openai/gpt-4o-mini"}
+    dispatch_timeout_seconds: ${CRM_LEAD_DISPATCH_TIMEOUT:15}
+    batch_size: ${CRM_LEAD_BATCH_SIZE:50}
+    retry_batch_size: ${CRM_LEAD_RETRY_BATCH_SIZE:25}
+    idle_seconds: ${CRM_LEAD_IDLE_SECONDS:120}
+    lookback_seconds: ${CRM_LEAD_LOOKBACK_SECONDS:900}
+    initial_backfill_seconds: ${CRM_LEAD_INITIAL_BACKFILL_SECONDS:3600}
+    max_history_turns: ${CRM_LEAD_MAX_HISTORY_TURNS:40}
+    max_transcript_chars: ${CRM_LEAD_MAX_TRANSCRIPT_CHARS:6000}
+    max_attempts: ${CRM_LEAD_MAX_ATTEMPTS:5}
+    backoff_base_seconds: ${CRM_LEAD_BACKOFF_BASE:60}
+    backoff_cap_seconds: ${CRM_LEAD_BACKOFF_CAP:3600}
+    retention_days: ${CRM_LEAD_RETENTION_DAYS:30}
 
 store_page:
   url: ${STORE_PAGE_URL}

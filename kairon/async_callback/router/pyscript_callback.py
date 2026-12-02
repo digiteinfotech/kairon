@@ -89,7 +89,8 @@ async def trigger_restricted_python(payload: PyscriptPayload):
     try:
         result = CallbackUtility.main_pyscript_handler({
             "source_code": payload.source_code,
-            "predefined_objects": payload.predefined_objects or {}
+            "predefined_objects": payload.predefined_objects or {},
+            "record": payload.record
         }, None)
         return {"success": True, **result}
     except Exception as e:

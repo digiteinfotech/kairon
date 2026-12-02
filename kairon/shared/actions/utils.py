@@ -769,26 +769,26 @@ class ActionUtility:
         return request_payload
 
     @staticmethod
-    def run_pyscript(source_code: Text, context: dict):
+    def run_pyscript(source_code: Text, context: dict, record: bool = True):
         trigger_task = Utility.environment['evaluator']['pyscript']['trigger_task']
         request_body = {"source_code": source_code, "predefined_objects": context}
 
         if trigger_task:
             lambda_response = CloudUtility.trigger_lambda(EventClass.pyscript_evaluator, request_body,
-                                                          task_type=TASK_TYPE.ACTION.value)
+                                                          task_type=TASK_TYPE.ACTION.value, record=record)
             if CloudUtility.lambda_execution_failed(lambda_response):
                 err = lambda_response['Payload'].get('body') or lambda_response
                 raise ActionFailure(f"{err}")
             result = lambda_response["Payload"].get('body')
         else:
             callback_url=Utility.environment['async_callback_action']['pyscript']['url']
+            request_body = {"source_code": source_code, "predefined_objects": context}
+            if not record:
+                request_body["record"] = False    # the callback server then logs neither the request nor the result
             resp = Utility.execute_http_request(
                 "POST",
                 http_url=callback_url,
-                request_body={
-                    "source_code": source_code,
-                    "predefined_objects": context
-                },
+                request_body=request_body,
                 headers={"Content-Type": "application/json"}
             )
             if resp.get('statusCode') != 200:

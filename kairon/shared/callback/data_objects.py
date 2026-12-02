@@ -479,6 +479,7 @@ class PyscriptPayload(BaseModel):
     """
     source_code: str
     predefined_objects: Optional[Dict[str, Any]] = None
+    record: bool = True    # False: request and result hold personal data and are not logged
 
 
 class CallbackRequest(BaseModel):
