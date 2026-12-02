@@ -13,6 +13,7 @@ from kairon.shared.crm.processor import lead_config
 from kairon.shared.data.constant import EVENT_STATUS
 
 TIMEOUT_EXIT_CODE = 124
+LOG_WAIT_SECONDS = 10
 
 
 def _start_watchdog(event: CRMLeadAnalysisEvent) -> threading.Timer:
@@ -25,10 +26,13 @@ def _start_watchdog(event: CRMLeadAnalysisEvent) -> threading.Timer:
 
     def stop():
         logger.error(f"[CRMLeadAnalysis] bot={event.bot} exceeded {limit}s; ending the task")
-        try:
-            event.log(EVENT_STATUS.FAIL, executor_log_id=event.executor_log_id, exception=f"Task exceeded {limit} seconds")
-        finally:
-            os._exit(TIMEOUT_EXIT_CODE)
+        # best effort: a hung database must not keep the process alive past its hard limit
+        recorder = threading.Thread(
+            target=event.log, daemon=True, args=(EVENT_STATUS.FAIL,),
+            kwargs={"executor_log_id": event.executor_log_id, "exception": f"Task exceeded {limit} seconds"})
+        recorder.start()
+        recorder.join(LOG_WAIT_SECONDS)
+        os._exit(TIMEOUT_EXIT_CODE)
 
     timer = threading.Timer(limit, stop)
     timer.daemon = True

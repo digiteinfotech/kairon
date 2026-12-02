@@ -421,12 +421,14 @@ def test_main_pyscript_logs_nothing_when_record_is_false():
     log.info.assert_not_called()
 
 
-def test_a_sender_in_backoff_is_left_alone_until_it_is_due():
+def test_a_sender_in_backoff_is_left_alone_until_it_is_due(tracker):
     record = CRMLeadAnalysisRecord(bot=BOT, sender_id="s", status=LeadRecordStatus.analysis_failed.value,
                                    last_message_ts=100.0, next_attempt_at=datetime.utcnow() + timedelta(hours=1))
     job = (BOT, 200.0, MagicMock(), MagicMock(), {"errors": 0, "analysed": 0})
     with patch("kairon.shared.crm.processor.ConversationSource.history") as history:
-        assert LeadAnalysisProcessor()._process_sender(job, "s", 100.0, record) is False
+        processor = LeadAnalysisProcessor()
+        assert processor._acquire(BOT)
+        assert processor._process_sender(job, "s", 100.0, record) is False
     history.assert_not_called()
 
 
@@ -434,7 +436,30 @@ def test_an_unexpected_failure_leaves_a_retryable_record_for_a_new_sender(tracke
     stats = {"errors": 0, "analysed": 0}
     job = (BOT, 200.0, MagicMock(), MagicMock(), stats)
     with patch("kairon.shared.crm.processor.ConversationSource.history", side_effect=RuntimeError("boom")):
-        LeadAnalysisProcessor()._process_sender(job, "fresh-sender", 150.0, None)
+        processor = LeadAnalysisProcessor()
+        assert processor._acquire(BOT)
+        processor._process_sender(job, "fresh-sender", 150.0, None)
     saved = CRMLeadAnalysisRecord.objects(bot=BOT, sender_id="fresh-sender").get()
     assert saved.status == LeadRecordStatus.analysis_failed.value and saved.next_attempt_at
     assert saved.last_error == "processing: RuntimeError" and stats["errors"] == 1
+
+
+def test_the_watchdog_ends_the_process_even_when_the_log_hangs():
+    from kairon.cli import crm_lead_analysis as cli
+    event = CRMLeadAnalysisEvent(BOT, "u")
+    with patch.object(event, "log", side_effect=lambda *a, **k: time.sleep(5)), \
+            patch.object(cli.os, "_exit") as leave, patch.object(cli, "lead_config", return_value=0), \
+            patch.object(cli, "LOG_WAIT_SECONDS", 0.1):
+        cli._start_watchdog(event).join(2)
+        time.sleep(0.5)
+    leave.assert_called_once_with(cli.TIMEOUT_EXIT_CODE)
+
+
+def test_a_run_whose_lease_ran_out_stops_before_it_contacts_the_crm(tracker):
+    from kairon.shared.crm.processor import LeaseLost
+    CRMLeadAnalysisState.objects(bot=BOT).update_one(
+        upsert=True, set__lease_owner="someone-else", set__lease_until=datetime.utcnow() + timedelta(minutes=5))
+    job = (BOT, 200.0, MagicMock(), MagicMock(), {"errors": 0, "analysed": 0})
+    with patch(SEND) as send, pytest.raises(LeaseLost):
+        LeadAnalysisProcessor(worker_id="me")._process_sender(job, "s", 150.0, None)
+    send.assert_not_called()

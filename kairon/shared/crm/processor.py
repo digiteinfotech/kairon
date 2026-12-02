@@ -42,6 +42,10 @@ def lead_event_id(bot: Text, sender_id: Text) -> Text:
     return "evt_lead_" + hashlib.sha256(f"{bot}\x00{sender_id}".encode("utf-8")).hexdigest()[:32]
 
 
+class LeaseLost(Exception):
+    """Another run holds the bot now: this one must stop before it writes anything or contacts the CRM."""
+
+
 class LeadBatch(NamedTuple):
     """What stays the same for every sender of one bot's run."""
     bot: Text
@@ -261,6 +265,11 @@ class LeadAnalysisProcessor:
         state = CRMLeadAnalysisState.objects(bot=bot).first()
         return bool(state and state.lease_owner == self.worker_id)
 
+    def _require_lease(self, bot: Text):
+        state = CRMLeadAnalysisState.objects(bot=bot).only("lease_owner", "lease_until").first()
+        if not (state and state.lease_owner == self.worker_id and state.lease_until and state.lease_until > self._utcnow()):
+            raise LeaseLost(bot)
+
     def _release(self, bot: Text, **fields):
         CRMLeadAnalysisState.objects(bot=bot, lease_owner=self.worker_id).update_one(
             set__lease_until=None, unset__lease_owner=True, **fields)
@@ -277,6 +286,7 @@ class LeadAnalysisProcessor:
         """Returns True when it spent real work (an LLM call or a delivery attempt), which is what batches count."""
         bot, until, config, tenant, stats = job
         try:
+            self._require_lease(bot)
             if record and record.status in FINAL_LEAD_STATUSES:
                 return False
             has_new_messages = (not record) or last_ts > (record.last_message_ts or 0)
@@ -301,6 +311,8 @@ class LeadAnalysisProcessor:
             stats["analysed"] += 1
             self._qualify(bot, record, config, tenant, turns, stats)
             return True
+        except LeaseLost:
+            raise
         except Exception as e:  # one user must not abort the batch
             logger.error(f"[LeadAnalysis] bot={bot} sender processing failed: {type(e).__name__}")
             if record and record.status in FINAL_LEAD_STATUSES:
@@ -315,8 +327,10 @@ class LeadAnalysisProcessor:
         try:
             result, fields = qualify(bot, LEAD_ANALYSIS_USER, config.prompt, turns)
         except AppException as e:
+            self._require_lease(bot)
             self._fail(record, str(e), stats, analysis=True)
             return
+        self._require_lease(bot)        # the LLM call is the long step; the lease may have run out during it
         record.prompt_version = config.version
         record.confidence = result.confidence
         record.reason = result.reason
@@ -341,6 +355,7 @@ class LeadAnalysisProcessor:
         if turns is None:
             turns = ConversationSource.history(bot, record.sender_id, record.last_message_ts,
                                                lead_config("max_history_turns"))
+        self._require_lease(bot)
         event_id = lead_event_id(bot, record.sender_id)
         payload = self._lead_payload(bot, record, format_transcript(turns, lead_config("max_transcript_chars")))
         try:
