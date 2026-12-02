@@ -364,3 +364,77 @@ def test_no_request_handler_of_the_api_action_or_chat_server_reaches_lead_analys
             source = path.read_text()
             offenders += [f"{path}: {marker}" for marker in markers if marker in source]
     assert offenders == []
+
+
+def test_a_phone_number_with_a_plus_is_not_masked_as_a_card():
+    luhn_valid_phone = "+4111111111111111"       # 16 digits that also pass the card checksum
+    assert qualifier.redact_sensitive(f"call me on {luhn_valid_phone}") == f"call me on {luhn_valid_phone}"
+    assert "[REDACTED]" in qualifier.redact_sensitive("card 4111 1111 1111 1111")
+
+
+def test_a_company_name_may_hold_digits_and_symbols():
+    from kairon.shared.crm.models import LeadFields
+    fields = LeadFields(company=" 3M & Co ", first_name="3M")
+    assert fields.company == "3M & Co" and fields.first_name is None
+
+
+def test_a_failure_to_record_a_trigger_failure_does_not_stop_the_other_bots():
+    processor = MagicMock()
+    processor.purge_expired_lead_data.return_value = 0
+    processor.bots_least_recently_run_first.return_value = ["a", "b"]
+    processor.ready_tenant.side_effect = RuntimeError("boom")
+    processor.record_trigger_failure.side_effect = RuntimeError("db down")
+    with patch("kairon.events.definitions.crm_lead_dispatch.LeadAnalysisProcessor", return_value=processor):
+        summary = CRMLeadDispatchEvent().execute()
+    assert summary["failed"] == 2 and processor.ready_tenant.call_count == 2
+
+
+def test_the_watchdog_updates_the_log_of_the_active_run():
+    from kairon.cli import crm_lead_analysis as cli
+    event = CRMLeadAnalysisEvent(BOT, "u")
+    event.executor_log_id = "log-1"
+    with patch.object(event, "log") as log, patch.object(cli.os, "_exit") as leave, \
+            patch.object(cli, "lead_config", return_value=0):
+        timer = cli._start_watchdog(event)
+        timer.join(2)
+    assert log.call_args.kwargs["executor_log_id"] == "log-1" and leave.called
+
+
+def test_record_false_reaches_the_callback_server_on_the_http_path():
+    from kairon.shared.actions.utils import ActionUtility
+    with patch.dict(Utility.environment["evaluator"]["pyscript"], {"trigger_task": False}), \
+            patch("kairon.shared.actions.utils.Utility.execute_http_request",
+                  return_value={"statusCode": 200, "body": {}}) as call:
+        ActionUtility.run_pyscript("x = 1", {}, record=False)
+        assert call.call_args.kwargs["request_body"]["record"] is False
+        ActionUtility.run_pyscript("x = 1", {})
+        assert "record" not in call.call_args.kwargs["request_body"]
+
+
+def test_main_pyscript_logs_nothing_when_record_is_false():
+    from kairon.async_callback.utils import CallbackUtility
+    with patch("kairon.async_callback.utils.logger") as log, \
+            patch.object(CallbackUtility, "execute_main_pyscript", return_value={"a": 1}) as run:
+        CallbackUtility.main_pyscript_handler({"source_code": "x=1", "predefined_objects": {"s": 1},
+                                               "record": False}, None)
+        assert run.call_args.kwargs["record"] is False
+    log.info.assert_not_called()
+
+
+def test_a_sender_in_backoff_is_left_alone_until_it_is_due():
+    record = CRMLeadAnalysisRecord(bot=BOT, sender_id="s", status=LeadRecordStatus.analysis_failed.value,
+                                   last_message_ts=100.0, next_attempt_at=datetime.utcnow() + timedelta(hours=1))
+    job = (BOT, 200.0, MagicMock(), MagicMock(), {"errors": 0, "analysed": 0})
+    with patch("kairon.shared.crm.processor.ConversationSource.history") as history:
+        assert LeadAnalysisProcessor()._process_sender(job, "s", 100.0, record) is False
+    history.assert_not_called()
+
+
+def test_an_unexpected_failure_leaves_a_retryable_record_for_a_new_sender(tracker):
+    stats = {"errors": 0, "analysed": 0}
+    job = (BOT, 200.0, MagicMock(), MagicMock(), stats)
+    with patch("kairon.shared.crm.processor.ConversationSource.history", side_effect=RuntimeError("boom")):
+        LeadAnalysisProcessor()._process_sender(job, "fresh-sender", 150.0, None)
+    saved = CRMLeadAnalysisRecord.objects(bot=BOT, sender_id="fresh-sender").get()
+    assert saved.status == LeadRecordStatus.analysis_failed.value and saved.next_attempt_at
+    assert saved.last_error == "processing: RuntimeError" and stats["errors"] == 1

@@ -21,6 +21,7 @@ class CRMLeadAnalysisEvent(EventsBase):
     def __init__(self, bot: Text, user: Text, **kwargs):
         self.bot = bot
         self.user = user
+        self.executor_log_id = None     # the active run's log record, so a timeout updates it
 
     def validate(self):
         if not MongoProcessor.is_crm_enabled(self.bot):
@@ -34,7 +35,7 @@ class CRMLeadAnalysisEvent(EventsBase):
 
     def execute(self, **kwargs):
         start = time.time()
-        executor_log_id = self.log(EVENT_STATUS.INITIATED)
+        executor_log_id = self.executor_log_id = self.log(EVENT_STATUS.INITIATED)
         try:
             stats = LeadAnalysisProcessor().run_bot(self.bot)
         except Exception as e:

@@ -782,13 +782,13 @@ class ActionUtility:
             result = lambda_response["Payload"].get('body')
         else:
             callback_url=Utility.environment['async_callback_action']['pyscript']['url']
+            request_body = {"source_code": source_code, "predefined_objects": context}
+            if not record:
+                request_body["record"] = False    # the callback server then logs neither the request nor the result
             resp = Utility.execute_http_request(
                 "POST",
                 http_url=callback_url,
-                request_body={
-                    "source_code": source_code,
-                    "predefined_objects": context
-                },
+                request_body=request_body,
                 headers={"Content-Type": "application/json"}
             )
             if resp.get('statusCode') != 200:

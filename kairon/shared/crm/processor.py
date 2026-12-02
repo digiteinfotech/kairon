@@ -248,7 +248,10 @@ class LeadAnalysisProcessor:
 
     def _acquire(self, bot: Text) -> bool:
         now = self._utcnow()
-        until = now + timedelta(seconds=lead_config("lock_ttl_seconds"))
+        # never shorter than the longest a task may run, or a second run could start while this one is working
+        ttl = max(lead_config("lock_ttl_seconds"),
+                  lead_config("task_timeout_seconds") + lead_config("task_timeout_grace_seconds"))
+        until = now + timedelta(seconds=ttl)
         try:
             CRMLeadAnalysisState.objects(bot=bot).filter(
                 __raw__={"$or": [{"lease_until": None}, {"lease_until": {"$lt": now}}]}
@@ -281,6 +284,8 @@ class LeadAnalysisProcessor:
                 LeadRecordStatus.unqualified.value, LeadRecordStatus.needs_contact.value
             ):
                 return False
+            if record and not has_new_messages and record.next_attempt_at and record.next_attempt_at > self._utcnow():
+                return False        # backing off: _due_retries picks it up when the time comes
             if record is None:
                 record = CRMLeadAnalysisRecord(bot=bot, sender_id=sender_id,
                                                status=LeadRecordStatus.analysis_failed.value)
@@ -297,8 +302,13 @@ class LeadAnalysisProcessor:
             self._qualify(bot, record, config, tenant, turns, stats)
             return True
         except Exception as e:  # one user must not abort the batch
-            stats["errors"] += 1
             logger.error(f"[LeadAnalysis] bot={bot} sender processing failed: {type(e).__name__}")
+            if record and record.status in FINAL_LEAD_STATUSES:
+                stats["errors"] += 1
+            else:       # kept as a retryable record, so the sender is not lost once the watermark moves on
+                self._fail(record or CRMLeadAnalysisRecord(bot=bot, sender_id=sender_id, last_message_ts=last_ts,
+                                                           status=LeadRecordStatus.analysis_failed.value),
+                           f"processing: {type(e).__name__}", stats)
             return True
 
     def _qualify(self, bot, record, config, tenant, turns, stats):

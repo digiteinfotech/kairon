@@ -129,9 +129,10 @@ class CallbackUtility:
         return output
 
     @staticmethod
-    def execute_main_pyscript(source_code: Text, predefined_objects: Dict = None):
-        logger.info(source_code)
-        logger.info(predefined_objects)
+    def execute_main_pyscript(source_code: Text, predefined_objects: Dict = None, record: bool = True):
+        if record:
+            logger.info(source_code)
+            logger.info(predefined_objects)
 
         if not predefined_objects:
             predefined_objects = {}
@@ -151,15 +152,21 @@ class CallbackUtility:
         data = event
         if isinstance(data, list):
             data = {item['name'].lower(): item['value'] for item in data}
+        record = data.get('record', True)
         try:
-            response = CallbackUtility.execute_main_pyscript(data['source_code'], data.get('predefined_objects'))
+            response = CallbackUtility.execute_main_pyscript(data['source_code'], data.get('predefined_objects'),
+                                                             record=record)
             output["body"] = response
         except Exception as e:
-            logger.exception(e)
+            if record:
+                logger.exception(e)
+            else:
+                logger.error(f"main pyscript failed: {type(e).__name__}")
             output["statusCode"] = 422
             output["body"] = str(e)
 
-        logger.info(output)
+        if record:
+            logger.info(output)
         return output
 
     @staticmethod

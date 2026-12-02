@@ -26,7 +26,7 @@ def _start_watchdog(event: CRMLeadAnalysisEvent) -> threading.Timer:
     def stop():
         logger.error(f"[CRMLeadAnalysis] bot={event.bot} exceeded {limit}s; ending the task")
         try:
-            event.log(EVENT_STATUS.FAIL, exception=f"Task exceeded {limit} seconds")
+            event.log(EVENT_STATUS.FAIL, executor_log_id=event.executor_log_id, exception=f"Task exceeded {limit} seconds")
         finally:
             os._exit(TIMEOUT_EXIT_CODE)
 

@@ -17,14 +17,22 @@ class LeadFields(BaseModel):
     class Config:
         extra = Extra.ignore   # unknown keys are dropped, never forwarded
 
-    @validator("first_name", "last_name", "company", pre=True)
-    def validate_text(cls, v):
+    @validator("first_name", "last_name", pre=True)
+    def validate_name(cls, v):
         if v is None:
             return None
         if not isinstance(v, str):
             raise ValueError("must be a string or null")
         v = v.strip()
         return v[:MAX_NAME_LENGTH] if v and NAME_PATTERN.match(v) else None
+
+    @validator("company", pre=True)
+    def validate_company(cls, v):
+        if v is None:
+            return None
+        if not isinstance(v, str):
+            raise ValueError("must be a string or null")
+        return v.strip()[:MAX_NAME_LENGTH] or None    # company names may hold digits and symbols (3M, AT&T)
 
     @validator("email", pre=True)
     def validate_email(cls, v):

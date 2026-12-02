@@ -39,6 +39,9 @@ def _opaque(match) -> Text:
 
 
 def _card(match) -> Text:
+    """A run written with a leading '+' is an international phone number, kept whatever its checksum says."""
+    if match.string[:match.start()].rstrip(" (").endswith("+"):
+        return match.group(0)
     digits = re.sub(r"\D", "", match.group(0))
     return REDACTED if 13 <= len(digits) <= 19 and _luhn_ok(digits) else match.group(0)
 
