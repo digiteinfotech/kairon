@@ -463,3 +463,9 @@ def test_a_run_whose_lease_ran_out_stops_before_it_contacts_the_crm(tracker):
     with patch(SEND) as send, pytest.raises(LeaseLost):
         LeadAnalysisProcessor(worker_id="me")._process_sender(job, "s", 150.0, None)
     send.assert_not_called()
+
+
+def test_a_prompt_test_that_does_not_exist_is_an_error(tracker):
+    from kairon.shared.crm.processor import LeadPromptTestProcessor
+    with pytest.raises(AppException, match="not found"):
+        LeadPromptTestProcessor.run("crm_lead_bot", "5f50fd0a56b698ca10d35d2e")
