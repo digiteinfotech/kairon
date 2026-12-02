@@ -4908,6 +4908,14 @@ LLM_ENV = {
     }
 }
 
+@pytest.fixture
+def llm_enabled():
+    with patch("kairon.shared.pyscript.callback_pyscript_utils.ActionUtility.get_bot_settings",
+               return_value={"llm_settings": {"enable_faq": True}}):
+        yield
+
+
+@pytest.mark.usefixtures("llm_enabled")
 def test_get_decision_success():
     body = {
         "decision_request": {"question": "approve?"},
@@ -4929,6 +4937,7 @@ def test_get_decision_success():
     response.raise_for_status.assert_called_once()
 
 
+@pytest.mark.usefixtures("llm_enabled")
 def test_get_decision_http_failure():
     body = {
         "decision_request": {"question": "approve?"},
@@ -4950,6 +4959,7 @@ def test_get_decision_http_failure():
     response.json.assert_not_called()
 
 
+@pytest.mark.usefixtures("llm_enabled")
 def test_get_decision_missing_decision_request():
     body = {
         "user": "test_user",
@@ -4968,6 +4978,7 @@ def test_get_decision_missing_decision_request():
 
     assert mock_post.call_args.kwargs["json"]["decision_request"] is None
 
+@pytest.mark.usefixtures("llm_enabled")
 def test_get_decision_missing_user_and_invocation():
     body = {
         "decision_request": {"question": "approve?"}
@@ -5084,6 +5095,244 @@ class TestSetStoreBranchStatus:
         fn = run.call_args.kwargs["predefined_objects"]["set_store_branch_status"]
         assert fn("b1", False) == "Status updated for branch b1"
         assert self._get(self.BOT).config["branches"][0]["status"] is False
+
+
+AUDIO_B64 = "T2dnUwACAAAAAAAAAA=="
+
+
+def _transcription_body(**extra):
+    request = {"model": "openai/whisper-large-v3",
+               "input_audio": {"data": AUDIO_B64, "format": "ogg"}}
+    request.update(extra)
+    return {"transcription_request": request, "user": "test_user", "invocation": {"flow": "voice"}}
+
+
+@pytest.mark.usefixtures("llm_enabled")
+def test_get_transcription_success():
+    body = _transcription_body(language="en", response_format="json")
+    response = MagicMock()
+    response.json.return_value = {"text": "hello", "request_id": "rid"}
+
+    with patch("requests.post", return_value=response) as mock_post, \
+            patch("kairon.shared.utils.Utility.environment", LLM_ENV), \
+            patch("kairon.shared.pyscript.callback_pyscript_utils.get_request_id", return_value=None):
+        result = CallbackScriptUtility.get_transcription("openrouter", body, "bot123")
+
+    assert result == {"text": "hello", "request_id": "rid"}
+    response.raise_for_status.assert_called_once()
+    kwargs = mock_post.call_args.kwargs
+    assert kwargs["url"] == "http://fake-llm/bot123/transcription/openrouter"
+    assert kwargs["timeout"] == 45
+    assert kwargs["headers"] is None
+    assert kwargs["json"] == body
+
+
+@pytest.mark.usefixtures("llm_enabled")
+def test_get_transcription_forwards_audio_untouched():
+    body = _transcription_body()
+    response = MagicMock()
+    response.json.return_value = {"text": "ok"}
+
+    with patch("requests.post", return_value=response) as mock_post, \
+            patch("kairon.shared.utils.Utility.environment", LLM_ENV):
+        CallbackScriptUtility.get_transcription("openrouter", body, "bot123")
+
+    sent = mock_post.call_args.kwargs["json"]["transcription_request"]["input_audio"]
+    assert sent == {"data": AUDIO_B64, "format": "ogg"}
+    assert sent["data"] is body["transcription_request"]["input_audio"]["data"]
+
+
+@pytest.mark.usefixtures("llm_enabled")
+def test_get_transcription_audio_url_input():
+    body = {"transcription_request": {"model": "m", "input_audio": {"url": "https://x/a.mp3"}}, "user": "u"}
+    response = MagicMock()
+    response.json.return_value = {"text": "ok"}
+
+    with patch("requests.post", return_value=response) as mock_post, \
+            patch("kairon.shared.utils.Utility.environment", LLM_ENV):
+        CallbackScriptUtility.get_transcription("openrouter", body, "bot123")
+
+    assert mock_post.call_args.kwargs["json"]["transcription_request"]["input_audio"] == {"url": "https://x/a.mp3"}
+
+
+@pytest.mark.usefixtures("llm_enabled")
+def test_get_transcription_request_id_header():
+    from kairon.shared.request_context import REQUEST_ID_HEADER
+    response = MagicMock()
+    response.json.return_value = {"text": "ok"}
+
+    with patch("requests.post", return_value=response) as mock_post, \
+            patch("kairon.shared.utils.Utility.environment", LLM_ENV), \
+            patch("kairon.shared.pyscript.callback_pyscript_utils.get_request_id", return_value="req-1"):
+        CallbackScriptUtility.get_transcription("openrouter", _transcription_body(), "bot123")
+
+    assert mock_post.call_args.kwargs["headers"] == {REQUEST_ID_HEADER: "req-1"}
+
+
+@pytest.mark.usefixtures("llm_enabled")
+def test_get_transcription_bot_is_url_quoted():
+    response = MagicMock()
+    response.json.return_value = {"text": "ok"}
+
+    with patch("requests.post", return_value=response) as mock_post, \
+            patch("kairon.shared.utils.Utility.environment", LLM_ENV):
+        CallbackScriptUtility.get_transcription("openrouter", _transcription_body(), "bot 1")
+
+    assert mock_post.call_args.kwargs["url"] == "http://fake-llm/bot%201/transcription/openrouter"
+
+
+@pytest.mark.usefixtures("llm_enabled")
+def test_get_transcription_missing_optional_fields():
+    body = {"transcription_request": {"model": "m", "input_audio": {"data": AUDIO_B64}}}
+    response = MagicMock()
+    response.json.return_value = {"text": "ok"}
+
+    with patch("requests.post", return_value=response) as mock_post, \
+            patch("kairon.shared.utils.Utility.environment", LLM_ENV):
+        CallbackScriptUtility.get_transcription("openrouter", body, "bot123")
+
+    assert mock_post.call_args.kwargs["json"] == {
+        "transcription_request": body["transcription_request"], "user": None, "invocation": {}}
+
+
+@pytest.mark.usefixtures("llm_enabled")
+def test_get_transcription_http_failure():
+    response = MagicMock()
+    response.raise_for_status.side_effect = requests.HTTPError("500 Server Error")
+
+    with patch("requests.post", return_value=response), \
+            patch("kairon.shared.utils.Utility.environment", LLM_ENV):
+        with pytest.raises(requests.HTTPError):
+            CallbackScriptUtility.get_transcription("openrouter", _transcription_body(), "bot123")
+
+    response.json.assert_not_called()
+
+
+@pytest.mark.usefixtures("llm_enabled")
+def test_get_transcription_request_exception_propagates():
+    with patch("requests.post", side_effect=requests.ConnectionError("down")), \
+            patch("kairon.shared.utils.Utility.environment", LLM_ENV):
+        with pytest.raises(requests.ConnectionError):
+            CallbackScriptUtility.get_transcription("openrouter", _transcription_body(), "bot123")
+
+
+@pytest.mark.usefixtures("llm_enabled")
+def test_get_transcription_invalid_json_response():
+    response = MagicMock()
+    response.json.side_effect = ValueError("not json")
+
+    with patch("requests.post", return_value=response), \
+            patch("kairon.shared.utils.Utility.environment", LLM_ENV):
+        with pytest.raises(ValueError):
+            CallbackScriptUtility.get_transcription("openrouter", _transcription_body(), "bot123")
+
+
+@pytest.mark.usefixtures("llm_enabled")
+def test_get_transcription_default_timeout():
+    response = MagicMock()
+    response.json.return_value = {"text": "ok"}
+
+    with patch("requests.post", return_value=response) as mock_post, \
+            patch("kairon.shared.utils.Utility.environment", {"llm": {"url": "http://fake-llm"}}):
+        CallbackScriptUtility.get_transcription("openrouter", _transcription_body(), "bot123")
+
+    assert mock_post.call_args.kwargs["timeout"] == 30
+
+
+@pytest.mark.usefixtures("llm_enabled")
+def test_get_completion_success():
+    body = {"messages": [{"role": "user", "content": "hi"}], "user": "test_user"}
+    response = MagicMock()
+    response.json.return_value = {"content": "hello"}
+
+    with patch("requests.post", return_value=response) as mock_post, \
+            patch("kairon.shared.utils.Utility.environment", LLM_ENV), \
+            patch("kairon.shared.pyscript.callback_pyscript_utils.get_request_id", return_value=None):
+        result = CallbackScriptUtility.get_completion("openrouter", body, "bot123")
+
+    assert result == {"content": "hello"}
+    response.raise_for_status.assert_called_once()
+    kwargs = mock_post.call_args.kwargs
+    assert kwargs["url"] == "http://fake-llm/bot123/completion/openrouter"
+    assert kwargs["timeout"] == 45
+    assert kwargs["headers"] is None
+    assert kwargs["json"] == body
+
+
+@pytest.mark.usefixtures("llm_enabled")
+def test_get_completion_request_id_header():
+    from kairon.shared.request_context import REQUEST_ID_HEADER
+    response = MagicMock()
+    response.json.return_value = {"content": "ok"}
+
+    with patch("requests.post", return_value=response) as mock_post, \
+            patch("kairon.shared.utils.Utility.environment", LLM_ENV), \
+            patch("kairon.shared.pyscript.callback_pyscript_utils.get_request_id", return_value="req-1"):
+        CallbackScriptUtility.get_completion("openrouter", {"messages": []}, "bot123")
+
+    assert mock_post.call_args.kwargs["headers"] == {REQUEST_ID_HEADER: "req-1"}
+
+
+@pytest.mark.usefixtures("llm_enabled")
+def test_get_completion_bot_is_url_quoted():
+    response = MagicMock()
+    response.json.return_value = {}
+
+    with patch("requests.post", return_value=response) as mock_post, \
+            patch("kairon.shared.utils.Utility.environment", LLM_ENV):
+        CallbackScriptUtility.get_completion("openrouter", {}, "bot 1")
+
+    assert mock_post.call_args.kwargs["url"] == "http://fake-llm/bot%201/completion/openrouter"
+
+
+@pytest.mark.usefixtures("llm_enabled")
+def test_get_completion_default_timeout():
+    response = MagicMock()
+    response.json.return_value = {}
+
+    with patch("requests.post", return_value=response) as mock_post, \
+            patch("kairon.shared.utils.Utility.environment", {"llm": {"url": "http://fake-llm"}}):
+        CallbackScriptUtility.get_completion("openrouter", {}, "bot123")
+
+    assert mock_post.call_args.kwargs["timeout"] == 30
+
+
+@pytest.mark.usefixtures("llm_enabled")
+def test_get_completion_http_failure():
+    response = MagicMock()
+    response.raise_for_status.side_effect = requests.HTTPError("500 Server Error")
+
+    with patch("requests.post", return_value=response), \
+            patch("kairon.shared.utils.Utility.environment", LLM_ENV):
+        with pytest.raises(requests.HTTPError):
+            CallbackScriptUtility.get_completion("openrouter", {}, "bot123")
+
+    response.json.assert_not_called()
+
+
+@pytest.mark.usefixtures("llm_enabled")
+def test_get_completion_request_exception_propagates():
+    with patch("requests.post", side_effect=requests.ConnectionError("down")), \
+            patch("kairon.shared.utils.Utility.environment", LLM_ENV):
+        with pytest.raises(requests.ConnectionError):
+            CallbackScriptUtility.get_completion("openrouter", {}, "bot123")
+
+
+@pytest.mark.parametrize("method,body", [
+    ("get_completion", {"messages": []}),
+    ("get_transcription", {"transcription_request": {}}),
+])
+def test_llm_calls_disabled_when_faq_disabled(method, body):
+    settings = {"llm_settings": {"enable_faq": False}}
+
+    with patch("kairon.shared.pyscript.callback_pyscript_utils.ActionUtility.get_bot_settings",
+               return_value=settings), \
+            patch("requests.post") as mock_post, \
+            patch("kairon.shared.utils.Utility.environment", LLM_ENV):
+        with pytest.raises(AppException, match="LLM/FAQ feature is disabled for this bot!"):
+            getattr(CallbackScriptUtility, method)("openrouter", body, "bot123")
+
+    mock_post.assert_not_called()
 
 
 class TestGetOrderDetails:

@@ -90,7 +90,9 @@ class CallbackUtility:
         predefined_objects['mark_as_processed'] = partial(CallbackScriptUtility.mark_as_processed, bot=bot)
         predefined_objects['delete_data_analytics'] = partial(CallbackScriptUtility.delete_data_analytics, bot=bot)
         predefined_objects['update_data_analytics'] = partial(CallbackScriptUtility.update_data_analytics, bot=bot)
-        predefined_objects['get_decision'] = partial(CallbackScriptUtility.get_decision, bot=bot)
+        predefined_objects['get_decision'] = _bind(CallbackScriptUtility.get_decision, bot=bot)
+        predefined_objects['get_completion'] = _bind(CallbackScriptUtility.get_completion, bot=bot)
+        predefined_objects['get_transcription'] = _bind(CallbackScriptUtility.get_transcription, bot=bot)
         predefined_objects['set_store_branch_status'] = _bind(CallbackScriptUtility.set_store_branch_status, bot=bot)
         predefined_objects["invoke_agentic_flow"] = partial(CallbackScriptUtility.invoke_agentic_flow,
                                                             bot=bot,
