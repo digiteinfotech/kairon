@@ -28,6 +28,7 @@ roles:
       analyticsPipeline: true
       telemetryAnalytics: true
       storeConfig: true
+      agents: true
     pages:
       chatbots:
         renameBot: true
@@ -132,6 +133,11 @@ roles:
         updateDataInCollection: true
         deleteDataFromCollection: true
         deleteCustomCollection: true
+      agents:
+        add: true
+        update: true
+        view: true
+        delete: true
 
 
   admin:
@@ -163,6 +169,7 @@ roles:
       analyticsPipeline: true
       telemetryAnalytics: true
       storeConfig: true
+      agents: true
     pages:
       chatbots:
         renameBot: false
@@ -267,6 +274,11 @@ roles:
         updateDataInCollection: true
         deleteDataFromCollection: true
         deleteCustomCollection: true
+      agents:
+        add: true
+        update: true
+        view: true
+        delete: true
 
   designer:
     menu:
@@ -297,6 +309,7 @@ roles:
       analyticsPipeline: true
       telemetryAnalytics: true
       storeConfig: true
+      agents: true
     pages:
       chatbots:
         renameBot: false
@@ -401,6 +414,11 @@ roles:
         updateDataInCollection: true
         deleteDataFromCollection: true
         deleteCustomCollection: true
+      agents:
+        add: true
+        update: true
+        view: true
+        delete: true
 
   tester:
     menu:
