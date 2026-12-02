@@ -364,6 +364,8 @@ class LeadAnalysisProcessor:
             url = Utility.environment["crm"]["bench"]["base_url"].rstrip("/") + CONNECTOR_WEBHOOK_PATH
             outcome = CRMLeadSender.send(url, Utility.decrypt_message(tenant.lead_webhook_secret),
                                          tenant.site_name, LEAD_QUALIFIED_EVENT, event_id, payload)
+        except LeaseLost:
+            raise
         except Exception as e:
             self._fail(record, f"dispatch: {type(e).__name__}", stats)
             return
@@ -415,8 +417,9 @@ class LeadAnalysisProcessor:
             record.next_attempt_at = self._utcnow() + timedelta(seconds=delay)
         self._save(record)
 
-    @staticmethod
-    def _save(record):
+    def _save(self, record):
+        """Every write of a result passes here, so a run that lost its lease cannot overwrite the new owner's."""
+        self._require_lease(record.bot)
         record.updated_at = datetime.utcnow()
         record.save()
 

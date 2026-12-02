@@ -469,3 +469,16 @@ def test_a_prompt_test_that_does_not_exist_is_an_error(tracker):
     from kairon.shared.crm.processor import LeadPromptTestProcessor
     with pytest.raises(AppException, match="not found"):
         LeadPromptTestProcessor.run("crm_lead_bot", "5f50fd0a56b698ca10d35d2e")
+
+
+def test_a_run_that_lost_its_lease_writes_no_result(tracker):
+    from kairon.shared.crm.processor import LeaseLost
+    CRMLeadAnalysisState.objects(bot=BOT).update_one(
+        upsert=True, set__lease_owner="someone-else", set__lease_until=datetime.utcnow() + timedelta(minutes=5))
+    processor = LeadAnalysisProcessor(worker_id="me")
+    record = CRMLeadAnalysisRecord(bot=BOT, sender_id="late", status=LeadRecordStatus.analysis_failed.value)
+    with pytest.raises(LeaseLost):
+        processor._fail(record, "dispatch: HTTP 503", {"errors": 0})
+    with pytest.raises(LeaseLost):
+        processor._record_delivery(record, "evt", {"status_code": 200, "success": True}, {"dispatched": 0})
+    assert CRMLeadAnalysisRecord.objects(bot=BOT, sender_id="late").count() == 0
