@@ -37,6 +37,7 @@ class CRMLeadAnalysisState(Document):
     watermark = FloatField(default=0.0)            # epoch seconds: conversations up to here have been handled
     lease_owner = StringField()
     lease_until = DateTimeField()
+    generation = IntField(default=0)               # grows with every lease taken: the fencing token of a run
     last_run_at = DateTimeField()
     last_run_stats = DictField()
     last_error = StringField()
@@ -59,6 +60,7 @@ class CRMLeadAnalysisRecord(Document):
     next_attempt_at = DateTimeField()
     last_error = StringField()
     dispatched_at = DateTimeField()
+    lease_generation = IntField()                  # generation of the lease that last wrote this row
     updated_at = DateTimeField(default=datetime.utcnow)
 
     meta = {

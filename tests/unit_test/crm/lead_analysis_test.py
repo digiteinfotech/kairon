@@ -482,3 +482,23 @@ def test_a_run_that_lost_its_lease_writes_no_result(tracker):
     with pytest.raises(LeaseLost):
         processor._record_delivery(record, "evt", {"status_code": 200, "success": True}, {"dispatched": 0})
     assert CRMLeadAnalysisRecord.objects(bot=BOT, sender_id="late").count() == 0
+
+
+def test_a_write_from_an_older_lease_never_overwrites_a_newer_one(tracker):
+    from kairon.shared.crm.processor import LeaseLost
+    CRMLeadAnalysisState.objects(bot=BOT).delete()
+    older, newer = LeadAnalysisProcessor(worker_id="older"), LeadAnalysisProcessor(worker_id="newer")
+    assert older._acquire(BOT)
+    record = CRMLeadAnalysisRecord(bot=BOT, sender_id="fenced", status=LeadRecordStatus.analysis_failed.value)
+    older._save(record)
+    stale = CRMLeadAnalysisRecord.objects(bot=BOT, sender_id="fenced").get()
+    CRMLeadAnalysisState.objects(bot=BOT).update(set__lease_until=datetime.utcnow() - timedelta(seconds=1))
+    assert newer._acquire(BOT) and newer.generation > older.generation
+    fresh = CRMLeadAnalysisRecord.objects(bot=BOT, sender_id="fenced").get()
+    fresh.status = LeadRecordStatus.qualified.value
+    newer._save(fresh)
+    # the older run's own lease check would also fail here; the fence is what holds when it passes
+    stale.status = LeadRecordStatus.failed_permanent.value
+    with patch.object(LeadAnalysisProcessor, "_require_lease"), pytest.raises(LeaseLost):
+        older._save(stale)
+    assert CRMLeadAnalysisRecord.objects(bot=BOT, sender_id="fenced").get().status == LeadRecordStatus.qualified.value

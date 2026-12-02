@@ -15,6 +15,7 @@ from typing import Any, Dict, List, NamedTuple, Optional, Text, Tuple
 
 from loguru import logger
 from mongoengine import NotUniqueError
+from mongoengine.errors import SaveConditionError
 
 from kairon.exceptions import AppException
 from kairon.history.processor import HistoryProcessor
@@ -102,6 +103,7 @@ class LeadAnalysisProcessor:
     def __init__(self, worker_id: Optional[Text] = None, now_fn=time.time):
         self.worker_id = worker_id or f"{socket.gethostname()}:{uuid.uuid4().hex[:8]}"
         self.now_fn = now_fn
+        self.generation = 0         # the fencing token of the lease this run holds
 
     # ------------------------------------------------------------------ which bots have something to do
 
@@ -259,11 +261,14 @@ class LeadAnalysisProcessor:
         try:
             CRMLeadAnalysisState.objects(bot=bot).filter(
                 __raw__={"$or": [{"lease_until": None}, {"lease_until": {"$lt": now}}]}
-            ).update_one(upsert=True, set__lease_owner=self.worker_id, set__lease_until=until)
+            ).update_one(upsert=True, set__lease_owner=self.worker_id, set__lease_until=until, inc__generation=1)
         except NotUniqueError:
             return False  # the row exists and another worker's unexpired lease did not match the filter
         state = CRMLeadAnalysisState.objects(bot=bot).first()
-        return bool(state and state.lease_owner == self.worker_id)
+        if not (state and state.lease_owner == self.worker_id):
+            return False
+        self.generation = state.generation
+        return True
 
     def _require_lease(self, bot: Text):
         state = CRMLeadAnalysisState.objects(bot=bot).only("lease_owner", "lease_until").first()
@@ -356,6 +361,9 @@ class LeadAnalysisProcessor:
             turns = ConversationSource.history(bot, record.sender_id, record.last_message_ts,
                                                lead_config("max_history_turns"))
         self._require_lease(bot)
+        # The lease cannot cover the network call, so a lead may be sent and its delivery not recorded. The resend is
+        # safe: the connector answers a repeated event_id with HTTP 200 ("duplicate_ignored", cached for 24 hours) and
+        # the CRM keeps one lead per conversation id.
         event_id = lead_event_id(bot, record.sender_id)
         payload = self._lead_payload(bot, record, format_transcript(turns, lead_config("max_transcript_chars")))
         try:
@@ -418,10 +426,18 @@ class LeadAnalysisProcessor:
         self._save(record)
 
     def _save(self, record):
-        """Every write of a result passes here, so a run that lost its lease cannot overwrite the new owner's."""
+        """
+        Every write of a result passes here. The lease is checked first, and the write itself is fenced: a row last
+        written under a newer lease generation is never overwritten by a run holding an older one.
+        """
         self._require_lease(record.bot)
         record.updated_at = datetime.utcnow()
-        record.save()
+        record.lease_generation = self.generation
+        unfenced = [{"lease_generation": {"$exists": False}}, {"lease_generation": None}]
+        try:
+            record.save(save_condition={"__raw__": {"$or": unfenced + [{"lease_generation": {"$lte": self.generation}}]}})
+        except (SaveConditionError, NotUniqueError):
+            raise LeaseLost(record.bot) from None
 
 
 class LeadPromptTestProcessor:
