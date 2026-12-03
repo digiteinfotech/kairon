@@ -301,7 +301,7 @@ class WhatsappCloud(object):
         download_url = data.get("url")
         mime_type = data.get("mime_type")
 
-        extension = mimetypes.guess_extension(mime_type) or ""
+        extension = Utility.guess_media_extension(mime_type)
 
         file_path = f"whatsapp_meta_{whatsapp_media_id}{extension}"
 
