@@ -33197,7 +33197,6 @@ def test_list_email_actions():
         },
     ]
 
-
 @patch("kairon.shared.utils.SMTP", autospec=True)
 def test_edit_email_action(mock_smtp):
     request = {
@@ -33212,64 +33211,45 @@ def test_edit_email_action(mock_smtp):
         "response": "Test Response",
         "tls": False,
     }
+
+    # Scenario 1: Successful update with response
     response = client.put(
         f"/api/bot/{pytest.bot}/action/email",
         json=request,
         headers={"Authorization": pytest.token_type + " " + pytest.access_token},
     )
+
     actual = response.json()
     assert actual["success"]
     assert actual["error_code"] == 0
     assert actual["message"] == "Action updated"
 
-    @patch("kairon.shared.utils.SMTP", autospec=True)
-    def test_edit_email_action(mock_smtp):
-        request = {
-            "action_name": "email_config",
-            "smtp_url": "test.test.com",
-            "smtp_port": 25,
-            "smtp_userid": None,
-            "smtp_password": {"value": "test"},
-            "from_email": {"value": "test@demo.com", "parameter_type": "value"},
-            "to_email": {"value": "to_email", "parameter_type": "slot"},
-            "subject": "Test Subject",
-            "response": "Test Response",
-            "tls": False,
-        }
-        response = client.put(
-            f"/api/bot/{pytest.bot}/action/email",
-            json=request,
-            headers={"Authorization": pytest.token_type + " " + pytest.access_token},
-        )
-        actual = response.json()
-        assert actual["success"]
-        assert actual["error_code"] == 0
-        assert actual["message"] == "Action updated"
+    # Scenario 2: Response is optional when dispatch_bot_response is disabled
+    request.pop("response")
+    request["dispatch_bot_response"] = False
 
-        # Response is optional when dispatch_bot_response is disabled
-        request.pop("response")
-        request["dispatch_bot_response"] = False
+    response = client.put(
+        f"/api/bot/{pytest.bot}/action/email",
+        json=request,
+        headers={"Authorization": pytest.token_type + " " + pytest.access_token},
+    )
 
-        response = client.put(
-            f"/api/bot/{pytest.bot}/action/email",
-            json=request,
-            headers={"Authorization": pytest.token_type + " " + pytest.access_token},
-        )
-        actual = response.json()
-        assert actual["success"]
-        assert actual["error_code"] == 0
+    actual = response.json()
+    assert actual["success"]
+    assert actual["error_code"] == 0
 
-        # Response is mandatory when dispatch_bot_response is enabled
-        request["dispatch_bot_response"] = True
+    # Scenario 3: Response is mandatory when dispatch_bot_response is enabled
+    request["dispatch_bot_response"] = True
 
-        response = client.put(
-            f"/api/bot/{pytest.bot}/action/email",
-            json=request,
-            headers={"Authorization": pytest.token_type + " " + pytest.access_token},
-        )
-        actual = response.json()
-        assert not actual["success"]
-        assert actual["error_code"] == 422
+    response = client.put(
+        f"/api/bot/{pytest.bot}/action/email",
+        json=request,
+        headers={"Authorization": pytest.token_type + " " + pytest.access_token},
+    )
+
+    actual = response.json()
+    assert not actual["success"]
+    assert actual["error_code"] == 422
 
 
 @patch("kairon.shared.utils.SMTP", autospec=True)
