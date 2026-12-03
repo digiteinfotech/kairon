@@ -214,11 +214,11 @@ class TestActions:
         assert response['test_class'][1]['key2'] == 'value2'
         assert responses.calls[0].request.headers['Authorization'] == auth_token
 
-    # def test_execute_http_request_url_invalid_content_type(self):
-    #     http_url = 'http://localhost:8080/mock'
-    #     with pytest.raises(ActionFailure):
-    #         ActionUtility.execute_http_request(http_url=http_url, request_method=responses.GET,
-    #                                            content_type=HttpRequestContentType.data.value)
+    def test_execute_http_request_url_invalid_content_type(self):
+        http_url = 'http://localhost:8080/mock'
+        with pytest.raises(ActionFailure):
+            ActionUtility.execute_http_request(http_url=http_url, request_method=responses.GET,
+                                               content_type=HttpRequestContentType.data.value)
 
     @responses.activate
     def test_execute_http_request_url_http_error(self):
