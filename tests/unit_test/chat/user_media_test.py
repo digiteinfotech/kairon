@@ -1261,3 +1261,28 @@ async def test_user_media_data_channel_field():
     doc = UserMediaData.objects(media_id=media_id).get()
     assert doc.channel == "mail"
     UserMediaData.objects(media_id=media_id).delete()
+
+
+class TestGuessMediaExtension:
+
+    @pytest.mark.parametrize("mime_type,expected", [
+        ("audio/ogg; codecs=opus", ".ogg"),  # WhatsApp voice note; mimetypes.guess_extension returns None
+        ("audio/ogg", ".ogg"),
+        ("audio/amr", ".amr"),
+        ("audio/mpeg", ".mp3"),
+        ("audio/mp4", ".m4a"),
+        ("audio/aac", ".aac"),
+        ("video/3gpp", ".3gp"),
+        ("AUDIO/OGG; codecs=opus", ".ogg"),
+        ("image/png", ".png"),
+        ("application/pdf", ".pdf"),
+        ("application/x-unknown-thing", ""),
+        ("", ""),
+        (None, ""),
+    ])
+    def test_guess_media_extension(self, mime_type, expected):
+        assert Utility.guess_media_extension(mime_type) == expected
+
+    def test_image_jpeg_unchanged(self):
+        # jpg -> jpeg conversion is handled later in UserMedia.save_media_content
+        assert Utility.guess_media_extension("image/jpeg") in (".jpg", ".jpeg")

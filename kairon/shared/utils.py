@@ -3,6 +3,7 @@ import asyncio
 import hashlib
 import html
 import io
+import mimetypes
 import os
 import re
 import shutil
@@ -2392,6 +2393,32 @@ class Utility:
                 logger.info(f"Model loaded onStartup for botid: {botObj.bot}")
             except Exception as ex:
                 logger.exception(f"Failure while loadig model: {ex}")
+
+    @staticmethod
+    def guess_media_extension(mime_type: str) -> str:
+            """
+            Guess a file extension (with leading dot) for a media mime type.
+
+            `mimetypes.guess_extension` returns None for mime types carrying parameters, e.g. the
+            WhatsApp voice note type `audio/ogg; codecs=opus`, which left voice notes without an extension.
+            Parameters are stripped and common WhatsApp audio/video types are mapped explicitly.
+            """
+
+            media_extensions = {
+                    "audio/ogg": ".ogg",
+                    "audio/opus": ".ogg",
+                    "audio/amr": ".amr",
+                    "audio/aac": ".aac",
+                    "audio/mpeg": ".mp3",
+                    "audio/mp3": ".mp3",
+                    "audio/mp4": ".m4a",
+                    "audio/x-m4a": ".m4a",
+                    "audio/wav": ".wav",
+                    "audio/x-wav": ".wav",
+                    "video/3gpp": ".3gp",
+                }
+            base_type = (mime_type or "").split(";")[0].strip().lower()
+            return media_extensions.get(base_type) or mimetypes.guess_extension(base_type) or ""
 
 
     @staticmethod
