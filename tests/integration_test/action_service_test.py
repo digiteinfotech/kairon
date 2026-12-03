@@ -6942,7 +6942,8 @@ def test_email_action_execution_script_evaluation(mock_smtp, mock_action_config,
         custom_text=CustomActionRequestParameters(key="custom_text", value="custom_mail_text",
                                                   parameter_type=ActionParameterType.slot.value),
         bot=bot,
-        user=user
+        user=user,
+        dispatch_bot_response=True
     )
 
     def _get_action(*arge, **kwargs):
@@ -7027,7 +7028,8 @@ def test_email_action_execution(mock_smtp, mock_action_config, mock_action):
         subject="test",
         response="Email Triggered",
         bot="bot",
-        user="user"
+        user="user",
+        dispatch_bot_response=True
     )
 
     def _get_action(*arge, **kwargs):
@@ -7331,7 +7333,8 @@ def test_email_action_execution_with_sender_email_from_slot(mock_smtp, mock_acti
         subject="test",
         response="Email Triggered",
         bot="bot",
-        user="user"
+        user="user",
+        dispatch_bot_response=True
     )
 
     def _get_action(*arge, **kwargs):
@@ -7484,7 +7487,8 @@ def test_email_action_execution_with_receiver_email_list_from_slot(mock_smtp, mo
         subject="test",
         response="Email Triggered",
         bot="bot",
-        user="user"
+        user="user",
+        dispatch_bot_response=True
     )
 
     def _get_action(*arge, **kwargs):
@@ -7637,7 +7641,8 @@ def test_email_action_execution_with_single_receiver_email_from_slot(mock_smtp, 
         subject="test",
         response="Email Triggered",
         bot="bot",
-        user="user"
+        user="user",
+        dispatch_bot_response=True,
     )
 
     def _get_action(*arge, **kwargs):
@@ -7790,7 +7795,8 @@ def test_email_action_execution_with_invalid_from_email(mock_smtp, mock_action_c
         subject="test",
         response="Email Triggered",
         bot="bot",
-        user="user"
+        user="user",
+        dispatch_bot_response=True
     )
 
     def _get_action(*arge, **kwargs):
@@ -7919,7 +7925,8 @@ def test_email_action_execution_with_invalid_to_email(mock_smtp, mock_action_con
         subject="test",
         response="Email Triggered",
         bot="bot",
-        user="user"
+        user="user",
+        dispatch_bot_response=True
     )
 
     def _get_action(*arge, **kwargs):
@@ -8048,7 +8055,8 @@ def test_email_action_execution_with_invalid_to_email(mock_smtp, mock_action_con
         subject="test",
         response="Email Triggered",
         bot="bot",
-        user="user"
+        user="user",
+        dispatch_bot_response=True
     )
 
     def _get_action(*arge, **kwargs):
@@ -8177,7 +8185,8 @@ def test_email_action_execution_varied_utterances(mock_smtp, mock_action_config,
         subject="test",
         response="Email Triggered",
         bot="bot",
-        user="user"
+        user="user",
+        dispatch_bot_response=True
     )
 
     def _get_action(*arge, **kwargs):
@@ -8623,7 +8632,8 @@ def test_email_action_failed_execution(mock_action_config, mock_action):
         subject="test",
         response="Email Triggered",
         bot="bot",
-        user="user"
+        user="user",
+        dispatch_bot_response=True
     )
 
     def _get_action(*arge, **kwargs):

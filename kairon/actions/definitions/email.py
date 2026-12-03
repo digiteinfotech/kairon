@@ -58,7 +58,7 @@ class ActionEmail(ActionsBase):
         exception = None
         action_config = self.retrieve_config()
         bot_response = action_config.get("response")
-        dispatch_bot_response = action_config.get("dispatch_bot_response", True)
+        dispatch_bot_response = action_config.get("dispatch_bot_response", False)
         smtp_password = action_config.get('smtp_password')
         smtp_userid = action_config.get('smtp_userid')
         custom_text = action_config.get('custom_text')
