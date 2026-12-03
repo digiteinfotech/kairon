@@ -147,7 +147,6 @@ class BSPGupshup(WhatsappCloud):
         return self.send_statuses(payload, timeout)
 
     def get_media_info(self, whatsapp_media_id, config, media_data=None):
-        import mimetypes
 
         headers = {"Authorization": self.access_token}
         logger.debug(media_data)
@@ -155,7 +154,7 @@ class BSPGupshup(WhatsappCloud):
         if media_data and media_data.get("url"):
             download_url = media_data["url"]
             mime_type = media_data.get("mime_type", "")
-            extension = mimetypes.guess_extension(mime_type) or ""
+            extension = Utility.guess_media_extension(mime_type)
             file_path = f"whatsapp_gupshup_{whatsapp_media_id}{extension}"
             return download_url, headers, file_path
 
@@ -171,7 +170,7 @@ class BSPGupshup(WhatsappCloud):
         data = resp.json()
         download_url = data.get("url")
         mime_type = data.get("mime_type")
-        extension = mimetypes.guess_extension(mime_type) or ""
+        extension = Utility.guess_media_extension(mime_type)
         file_path = f"whatsapp_gupshup_{whatsapp_media_id}{extension}"
 
         return download_url, headers, file_path
