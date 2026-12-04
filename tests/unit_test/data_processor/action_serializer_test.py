@@ -1028,22 +1028,15 @@ def test_add_llm_type_based_on_model():
     LLMSecret.objects.delete()
 
 
-def test_voice_disconnect_action_round_trip():
+def test_voice_disconnect_action_is_not_exported_and_old_exports_still_validate():
     bot = "voice_disconnect_roundtrip_bot"
-    Actions(
-        name=ActionType.kairon_voice_disconnect.value,
-        type=ActionType.kairon_voice_disconnect.value,
-        bot=bot,
-        user="user",
-        status=True,
-    ).save()
-    try:
-        action_config, other_config = ActionSerializer.serialize(bot)
-        assert action_config == {ActionType.kairon_voice_disconnect.value: [{"name": "kairon_voice_disconnect"}]}
+    action_config, other_config = ActionSerializer.serialize(bot)
+    assert ActionType.kairon_voice_disconnect.value not in action_config
 
-        is_valid, error_summary, component_count = ActionSerializer.validate(bot, action_config, other_config)
-        assert is_valid
-        assert ActionType.kairon_voice_disconnect.value not in error_summary
-        assert ActionType.kairon_voice_disconnect.value not in component_count
-    finally:
-        Actions.objects(bot=bot).delete()
+    old_export = {ActionType.kairon_voice_disconnect.value: [{"name": "kairon_voice_disconnect"}]}
+    is_valid, error_summary, component_count = ActionSerializer.validate(bot, old_export, other_config)
+    assert is_valid
+    assert ActionType.kairon_voice_disconnect.value not in error_summary
+    assert ActionType.kairon_voice_disconnect.value not in component_count
+    ActionSerializer.deserialize(bot, "user", actions=old_export)
+    assert not Actions.objects(bot=bot, type=ActionType.kairon_voice_disconnect.value).count()
