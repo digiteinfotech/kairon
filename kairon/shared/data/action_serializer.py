@@ -186,7 +186,7 @@ class ActionSerializer:
 
         for action_type, actions_list in actions.items():
             if action_type == ActionType.kairon_voice_disconnect.value:
-                continue
+                continue  # built-in, nothing to import (older exports still carry it)
             if action_type not in ActionSerializer.action_lookup:
                 error_summary[action_type] = [f"Invalid action type: {action_type}."]
                 is_data_invalid = True
@@ -317,11 +317,6 @@ class ActionSerializer:
             if actions:
                 action_config[action_type] = actions
 
-        if Actions.objects(bot=bot, status=True, type=ActionType.kairon_voice_disconnect.value).count() > 0:
-            action_config[ActionType.kairon_voice_disconnect.value] = [
-                {"name": ActionType.kairon_voice_disconnect.value}
-            ]
-
         for other_type, other_info in other_collections.items():
             other_model = other_info.get("db_model")
             other_collections = ActionSerializer.get_action_config_data_list(bot, other_model)
@@ -388,16 +383,6 @@ class ActionSerializer:
             for action_type, data in filtered_actions.items():
                 if data:
                     ActionSerializer.save_collection_data_list(action_type, bot, user, data)
-
-            if ActionType.kairon_voice_disconnect.value in actions:
-                if not Actions.objects(bot=bot, status=True, type=ActionType.kairon_voice_disconnect.value).first():
-                    Actions(
-                        name=ActionType.kairon_voice_disconnect.value,
-                        type=ActionType.kairon_voice_disconnect.value,
-                        bot=bot,
-                        user=user,
-                        status=True,
-                    ).save()
 
         if other_collections_data:
             ActionSerializer.save_other_collections(other_collections_data, bot, user, overwrite)

@@ -27671,7 +27671,7 @@ def test_list_actions():
                               'two_stage_fallback': [], 'kairon_bot_response': [], 'razorpay_action': [],
                               'prompt_action': [], 'callback_action': [], 'schedule_action': [],
                               'pyscript_action': [], 'web_search_action': [], 'live_agent_action': [],
-                                         'parallel_action':[], 'voice_call_action':[], 'kairon_voice_disconnect': [],
+                                         'parallel_action':[], 'voice_call_action':[], 'kairon_voice_disconnect': ['kairon_voice_disconnect'],
                               'store_page_action': [], 'agent_action': []}, ignore_order=True)
 
     assert actual["success"]
@@ -34546,7 +34546,7 @@ def test_add_bot_with_template_name(monkeypatch):
             "schedule_action": [],
             "parallel_action": [],
             "voice_call_action": [],
-            "kairon_voice_disconnect": [],
+            "kairon_voice_disconnect": ["kairon_voice_disconnect"],
             "store_page_action": [],
             "agent_action": []
         },
@@ -38209,40 +38209,6 @@ def test_edit_voice_call_action(monkeypatch):
     assert actual["success"]
     assert actual["error_code"] == 0
     assert actual["message"] == "Action updated"
-
-
-def test_add_kairon_voice_disconnect():
-    response = client.post(
-        f"/api/bot/{pytest.bot}/action/voice_disconnect",
-        headers={"Authorization": pytest.token_type + " " + pytest.access_token},
-    )
-    actual = response.json()
-    assert actual["success"]
-    assert actual["error_code"] == 0
-    assert actual["message"] == "Action added"
-
-
-def test_add_kairon_voice_disconnect_idempotent():
-    response = client.post(
-        f"/api/bot/{pytest.bot}/action/voice_disconnect",
-        headers={"Authorization": pytest.token_type + " " + pytest.access_token},
-    )
-    actual = response.json()
-    assert actual["success"]
-    assert actual["error_code"] == 0
-    assert actual["message"] == "Action added"
-
-
-def test_list_kairon_voice_disconnect():
-    response = client.get(
-        f"/api/bot/{pytest.bot}/action/voice_disconnect",
-        headers={"Authorization": pytest.token_type + " " + pytest.access_token},
-    )
-    actual = response.json()
-    assert actual["success"]
-    assert actual["error_code"] == 0
-    assert isinstance(actual["data"], list)
-    assert len(actual["data"]) >= 1
 
 
 def test_add_store_page_action():
