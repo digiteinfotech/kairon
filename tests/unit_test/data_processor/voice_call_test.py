@@ -434,91 +434,108 @@ class TestKaironVoiceDisconnect:
         assert hasattr(StoryStepType, "kairon_voice_disconnect")
         assert StoryStepType.kairon_voice_disconnect.value == "KAIRON_VOICE_DISCONNECT"
 
-    def test_add_kairon_voice_disconnect_inserts_when_not_exists(self):
-        processor = MongoProcessor()
-        with patch("kairon.shared.data.processor.Actions") as mock_actions_cls:
-            mock_actions_cls.objects.return_value.first.return_value = None
-            mock_instance = MagicMock()
-            mock_actions_cls.return_value = mock_instance
-            processor.add_kairon_voice_disconnect("testbot", "testuser")
-        mock_instance.save.assert_called_once()
+    BOT = "voicedisconnectbot"
+    NAME = "kairon_voice_disconnect"
 
-    def test_add_kairon_voice_disconnect_skips_if_exists(self):
-        processor = MongoProcessor()
-        with patch("kairon.shared.data.processor.Actions") as mock_actions_cls:
-            mock_actions_cls.objects.return_value.first.return_value = MagicMock()
-            mock_instance = MagicMock()
-            mock_actions_cls.return_value = mock_instance
-            processor.add_kairon_voice_disconnect("testbot", "testuser")
-        mock_instance.save.assert_not_called()
-
-    def test_list_kairon_voice_disconnect_returns_names(self):
-        from kairon.shared.actions.data_objects import Actions
-        from kairon.shared.actions.models import ActionType
-        processor = MongoProcessor()
-        with patch("kairon.shared.data.processor.Actions") as mock_actions:
-            mock_actions.objects.return_value.values_list.return_value = ["kairon_voice_disconnect"]
-            result = processor.list_kairon_voice_disconnect("somebot")
-        assert result == ["kairon_voice_disconnect"]
-        mock_actions.objects.assert_called_once_with(
-            bot="somebot", status=True, type=ActionType.kairon_voice_disconnect.value
-        )
-
-    def test_list_kairon_voice_disconnect_empty(self):
-        processor = MongoProcessor()
-        with patch("kairon.shared.data.processor.Actions") as mock_actions:
-            mock_actions.objects.return_value.values_list.return_value = []
-            result = processor.list_kairon_voice_disconnect("emptybot")
-        assert result == []
-
-    def test_action_serializer_serialize_includes_voice_disconnect_when_present(self):
-        from kairon.shared.actions.data_objects import Actions
-        from kairon.shared.actions.models import ActionType
-        bot = "serialize_vd_bot"
-        with patch.object(Actions, "objects") as mock_objects:
-            mock_count = MagicMock()
-            mock_count.count.return_value = 1
-            mock_objects.return_value = mock_count
-            action_config, _ = ActionSerializer.serialize(bot)
-        from kairon.shared.actions.models import ActionType
-        assert ActionType.kairon_voice_disconnect.value in action_config
-        assert action_config[ActionType.kairon_voice_disconnect.value] == [
-            {"name": ActionType.kairon_voice_disconnect.value}
+    @staticmethod
+    def _steps(disconnect_name="voice_disconnect_action"):
+        """greet -> utter_greet -> voice disconnect, the name as a client could have sent it."""
+        disconnect = {"name": disconnect_name, "type": "KAIRON_VOICE_DISCONNECT", "node_id": "3",
+                      "component_id": "63gm5BzYuhC1bc6yzysEnN65"}
+        return [
+            {"step": {"name": "greet", "type": "INTENT", "node_id": "1", "component_id": "637d0j9GD059jEwt2jPnlZ7I"},
+             "connections": [{"name": "utter_greet", "type": "BOT", "node_id": "2",
+                              "component_id": "63uNJw1QvpQZvIpP07dxnmFU"}]},
+            {"step": {"name": "utter_greet", "type": "BOT", "node_id": "2", "component_id": "63uNJw1QvpQZvIpP07dxnmFU"},
+             "connections": [dict(disconnect)]},
+            {"step": dict(disconnect), "connections": None},
         ]
 
-    def test_action_serializer_serialize_excludes_voice_disconnect_when_absent(self):
+    @pytest.fixture()
+    def clean(self):
         from kairon.shared.actions.data_objects import Actions
-        from kairon.shared.actions.models import ActionType
-        bot = "serialize_vd_absent_bot"
-        with patch.object(Actions, "objects") as mock_objects:
-            mock_count = MagicMock()
-            mock_count.count.return_value = 0
-            mock_objects.return_value = mock_count
-            action_config, _ = ActionSerializer.serialize(bot)
-        assert ActionType.kairon_voice_disconnect.value not in action_config
+        from kairon.shared.data.data_objects import MultiflowStories, Rules, Stories
+        models = (Actions, MultiflowStories, Stories, Rules)
+        for model in models:
+            model.objects(bot=self.BOT).delete()
+        yield
+        for model in models:
+            model.objects(bot=self.BOT).delete()
 
-    def test_action_serializer_deserialize_creates_actions_entry_when_key_present(self):
+    def test_the_action_never_has_a_row(self, clean):
         from kairon.shared.actions.data_objects import Actions
-        from kairon.shared.actions.models import ActionType
-        bot = "deserialize_vd_bot"
-        actions = {ActionType.kairon_voice_disconnect.value: [{"name": ActionType.kairon_voice_disconnect.value}]}
-        with patch.object(Actions, "objects") as mock_objects, \
-             patch.object(Actions, "save") as mock_save:
-            mock_objects.return_value.first.return_value = None
-            ActionSerializer.deserialize(bot, "user1", actions=actions)
-        mock_save.assert_called_once()
+        MongoProcessor().add_multiflow_story({"name": "bye_flow", "steps": self._steps()}, self.BOT, "tester")
+        assert Actions.objects(bot=self.BOT).count() == 0
 
-    def test_action_serializer_deserialize_skips_if_already_exists(self):
-        from kairon.shared.actions.data_objects import Actions
-        from kairon.shared.actions.models import ActionType
-        bot = "deserialize_vd_existing_bot"
-        actions = {ActionType.kairon_voice_disconnect.value: [{"name": ActionType.kairon_voice_disconnect.value}]}
-        existing = MagicMock()
-        with patch.object(Actions, "objects") as mock_objects, \
-             patch.object(Actions, "save") as mock_save:
-            mock_objects.return_value.first.return_value = existing
-            ActionSerializer.deserialize(bot, "user1", actions=actions)
-        mock_save.assert_not_called()
+    def test_list_actions_always_offers_it(self, clean):
+        assert MongoProcessor().list_actions(self.BOT)[self.NAME] == [self.NAME]
+
+    def test_saving_a_multiflow_flow_fixes_the_step_name(self, clean):
+        from kairon.shared.data.data_objects import MultiflowStories
+        MongoProcessor().add_multiflow_story({"name": "bye_flow", "steps": self._steps()}, self.BOT, "tester")
+        story = MultiflowStories.objects(bot=self.BOT, block_name="bye_flow").get()
+        names = {e.step.name for e in story.events}
+        assert self.NAME in names and "voice_disconnect_action" not in names
+
+    def test_updating_a_multiflow_flow_fixes_the_step_name(self, clean):
+        from kairon.shared.data.data_objects import MultiflowStories
+        processor = MongoProcessor()
+        steps = self._steps()[:2]
+        steps[1]["connections"] = None
+        story_id = processor.add_multiflow_story({"name": "plain_flow", "steps": steps}, self.BOT, "tester")
+        processor.update_multiflow_story(story_id, {"name": "plain_flow", "steps": self._steps()}, self.BOT)
+        story = MultiflowStories.objects(bot=self.BOT, id=story_id).get()
+        names = {e.step.name for e in story.events}
+        assert self.NAME in names and "voice_disconnect_action" not in names
+
+    def test_domain_has_it_when_a_multiflow_flow_uses_it(self, clean):
+        processor = MongoProcessor()
+        assert self.NAME not in processor.fetch_actions(self.BOT)
+        processor.add_multiflow_story({"name": "bye_flow", "steps": self._steps()}, self.BOT, "tester")
+        assert processor.fetch_actions(self.BOT).count(self.NAME) == 1
+
+    @pytest.mark.parametrize("model_name", ["Stories", "Rules"])
+    def test_domain_has_it_when_a_story_or_rule_uses_it(self, clean, model_name):
+        from kairon.shared.data import data_objects
+        from kairon.shared.data.data_objects import StoryEvents
+        model = getattr(data_objects, model_name)
+        processor = MongoProcessor()
+        assert self.NAME not in processor.fetch_actions(self.BOT)
+        model(block_name="bye", bot=self.BOT, user="tester", events=[
+            StoryEvents(name="greet", type="user"), StoryEvents(name=self.NAME, type="action")
+        ]).save()
+        assert processor.fetch_actions(self.BOT).count(self.NAME) == 1
+
+    def test_domain_omits_it_when_no_flow_uses_it(self, clean):
+        steps = self._steps()[:2]
+        steps[1]["connections"] = None
+        processor = MongoProcessor()
+        processor.add_multiflow_story({"name": "plain_flow", "steps": steps}, self.BOT, "tester")
+        assert self.NAME not in processor.fetch_actions(self.BOT)
+
+    @pytest.mark.parametrize("flow_type, model_name", [("STORY", "Stories"), ("RULE", "Rules")])
+    def test_saving_a_story_or_rule_fixes_the_step_name(self, clean, flow_type, model_name):
+        from kairon.shared.data import data_objects
+        steps = [
+            {"name": "greet", "type": "INTENT"},
+            {"name": "voice_disconnect_action", "type": "KAIRON_VOICE_DISCONNECT"},
+        ]
+        processor = MongoProcessor()
+        flow_id = processor.add_complex_story({"name": "bye", "type": flow_type, "steps": steps}, self.BOT, "tester")
+        flow = getattr(data_objects, model_name).objects(bot=self.BOT, id=flow_id).get()
+        assert [e.name for e in flow.events if e.type == "action"][-1] == self.NAME
+        assert "voice_disconnect_action" not in [e.name for e in flow.events]
+
+        steps = [{"name": "greet", "type": "INTENT"},
+                 {"name": "something_else", "type": "KAIRON_VOICE_DISCONNECT"}]
+        processor.update_complex_story(flow_id, {"name": "bye", "type": flow_type, "steps": steps}, self.BOT, "tester")
+        flow = getattr(data_objects, model_name).objects(bot=self.BOT, id=flow_id).get()
+        assert [e.name for e in flow.events if e.type == "action"][-1] == self.NAME
+
+    def test_registration_endpoints_are_gone(self):
+        from kairon.api.app.routers.bot import action as action_router
+        paths = {route.path for route in action_router.router.routes}
+        assert not any(path.endswith("/voice_disconnect") for path in paths)
 
     # ─── delete_voice_call_action ──────────────────────────────────────────────
 
