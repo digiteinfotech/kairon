@@ -1,5 +1,4 @@
 from fastapi import APIRouter, Query, Security, Path, BackgroundTasks
-
 from kairon import Utility
 from kairon.pos.definitions.factory import POSFactory
 from kairon.shared.pos.constants import POSType, OdooPOSActions, OdooPOSMenus
@@ -111,6 +110,7 @@ async def create_order(background_tasks: BackgroundTasks, req: POSOrderRequest, 
     logger.info(f"request payload: {req}")
     result = pos_processor.create_pos_order(
         session_id=session_id,
+        bot=current_user.get_bot(),
         products=[p.dict() for p in req.products],
         partner_id=req.partner_id,
         company_id=req.company_id,
@@ -120,7 +120,7 @@ async def create_order(background_tasks: BackgroundTasks, req: POSOrderRequest, 
         note=req.note,
     )
 
-    if result["status"] == "created":
+    if result["status"] == "created" or result["status"] == "accepted":
         base_url = Utility.environment["pos"]["odoo"]["odoo_url"]
         action = OdooPOSActions.ACTION_POS_ORDER_LIST.value
         menu = OdooPOSMenus.MENU_POS_ORDERS.value
@@ -151,7 +151,14 @@ async def create_order(background_tasks: BackgroundTasks, req: POSOrderRequest, 
             },
             current_user.get_bot()
         )
-    return Response(data=result, message="POS order created")
+
+        message = (
+            "POS order created"
+            if result["status"] == "created"
+            else "POS order accepted"
+        )
+        return Response(data=result, message=message)
+
 
 @router.post("/pos_order/accept/{order_id}", response_model=Response)
 def accept_order(
