@@ -1,4 +1,4 @@
-from unittest.mock import patch, MagicMock, AsyncMock
+from unittest.mock import MagicMock, AsyncMock
 from unittest.mock import Mock, patch
 from fastapi import HTTPException
 
@@ -318,14 +318,14 @@ def test_create_pos_user_success():
          patch("kairon.shared.pos.processor.POSProcessor.get_client_details") as mock_client_details, \
          patch("kairon.pos.definitions.factory.POSFactory.get_instance") as mock_get_instance, \
          patch("kairon.shared.pos.processor.POSProcessor.generate_password") as mock_password, \
-         patch("kairon.shared.pos.processor.MongoProcessor.is_pos_enabled",return_value=True) as mock_is_pos_enabled, \
          patch("kairon.shared.pos.processor.POSProcessor.create_user") as mock_create_user:
 
 
         mock_record = MagicMock()
         mock_record.to_mongo.return_value.to_dict.return_value = {
-            "pos_enabled": True
+             "pos_settings": {"pos_enabled": True}
         }
+        mock_objects.return_value.first.return_value = mock_record
 
         mock_qs = MagicMock()
         mock_qs.first.return_value = mock_record
@@ -350,7 +350,6 @@ def test_create_pos_user_success():
 
 
         processor.create_pos_user(bot="test_bot", email="test@demo.ai")
-        mock_is_pos_enabled.assert_called_once_with("test_bot")
 
         mock_create_user.assert_called_once_with(
             session_id="test_session",
@@ -367,21 +366,20 @@ def test_create_pos_user_disabled():
     with patch(
             "kairon.shared.pos.processor.BotSettings.objects"
     ) as mock_objects, patch(
-        "kairon.shared.pos.processor.MongoProcessor.is_pos_enabled",
-        return_value=False
-    ) as mock_is_pos_enabled, patch(
         "kairon.shared.pos.processor.POSProcessor.get_client_details"
     ) as mock_get_client, patch(
         "kairon.shared.pos.processor.POSProcessor.create_user"
     ) as mock_create_user:
-        mock_objects.return_value.first.return_value = MagicMock()
-
+        mock_record = MagicMock()
+        mock_record.to_mongo.return_value.to_dict.return_value = {
+            "pos_settings": {"pos_enabled": False}
+        }
+        mock_objects.return_value.first.return_value = mock_record
         processor.create_pos_user(
             bot="test_bot",
             email="test@demo.ai"
         )
 
-    mock_is_pos_enabled.assert_called_once_with("test_bot")
     mock_get_client.assert_not_called()
     mock_create_user.assert_not_called()
 
