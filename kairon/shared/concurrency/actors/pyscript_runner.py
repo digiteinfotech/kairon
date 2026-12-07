@@ -90,6 +90,7 @@ class PyScriptRunner(BaseActor):
         will also be present in local dict which is returned as is from this method.
         """
         from kairon.shared.pyscript.shared_pyscript_utils import PyscriptSharedUtility
+        from kairon.async_callback.utils import _bind
 
         local_vars = {}
         script_timeout = kwargs.get("timeout")
@@ -98,29 +99,29 @@ class PyScriptRunner(BaseActor):
 
         bot = predefined_objects.get("slot", {}).get("bot")
 
-        global_safe['add_data'] = partial(PyscriptSharedUtility.add_data, bot=bot)
-        global_safe['get_data'] = partial(PyscriptSharedUtility.get_data, bot=bot)
-        global_safe['delete_data'] = partial(PyscriptSharedUtility.delete_data, bot=bot)
-        global_safe['update_data'] = partial(PyscriptSharedUtility.update_data, bot=bot)
-        global_safe['get_crud_metadata'] = partial(PyscriptSharedUtility.get_crud_metadata, bot=bot)
-        global_safe['get_order_details'] = partial(PyscriptSharedUtility.get_order_details, bot=bot)
-        global_safe['get_customer_details'] = partial(PyscriptSharedUtility.get_customer_details, bot=bot)
-        global_safe['upsert_customer'] = partial(PyscriptSharedUtility.upsert_customer, bot=bot)
-        global_safe['update_order'] = partial(PyscriptSharedUtility.update_order, bot=bot)
-        global_safe['update_order_status'] = partial(PyscriptSharedUtility.update_order_status, bot=bot)
-        global_safe['delete_schedule_job'] = partial(PyscriptSharedUtility.delete_schedule_job, bot=bot)
-        global_safe['get_db_action_data'] = partial(PyscriptUtility.get_db_action_data, bot=bot,
+        global_safe['add_data'] = _bind(PyscriptSharedUtility.add_data, bot=bot)
+        global_safe['get_data'] = _bind(PyscriptSharedUtility.get_data, bot=bot)
+        global_safe['delete_data'] = _bind(PyscriptSharedUtility.delete_data, bot=bot)
+        global_safe['update_data'] = _bind(PyscriptSharedUtility.update_data, bot=bot)
+        global_safe['get_crud_metadata'] = _bind(PyscriptSharedUtility.get_crud_metadata, bot=bot)
+        global_safe['get_order_details'] = _bind(PyscriptSharedUtility.get_order_details, bot=bot)
+        global_safe['get_customer_details'] = _bind(PyscriptSharedUtility.get_customer_details, bot=bot)
+        global_safe['upsert_customer'] = _bind(PyscriptSharedUtility.upsert_customer, bot=bot)
+        global_safe['update_order'] = _bind(PyscriptSharedUtility.update_order, bot=bot)
+        global_safe['update_order_status'] = _bind(PyscriptSharedUtility.update_order_status, bot=bot)
+        global_safe['delete_schedule_job'] = _bind(PyscriptSharedUtility.delete_schedule_job, bot=bot)
+        global_safe['get_db_action_data'] = _bind(PyscriptUtility.get_db_action_data, bot=bot,
                                                     predefined_objects=predefined_objects)
-        global_safe['api_call'] = partial(PyscriptUtility.api_call, bot=bot,
+        global_safe['api_call'] = _bind(PyscriptUtility.api_call, bot=bot,
                                           predefined_objects=predefined_objects)
-        global_safe['send_waba_message'] = partial(PyscriptUtility.send_waba_message, bot=bot,
+        global_safe['send_waba_message'] = _bind(PyscriptUtility.send_waba_message, bot=bot,
                                           predefined_objects=predefined_objects)
-        global_safe['send_waba_message_bsp'] = partial(PyscriptUtility.send_waba_message_bsp, bot=bot,
+        global_safe['send_waba_message_bsp'] = _bind(PyscriptUtility.send_waba_message_bsp, bot=bot,
                                                        predefined_objects=predefined_objects)
         global_safe['upload_media_to_bsp'] = PyscriptUtility.upload_media_to_bsp
         global_safe['upload_media_to_360dialog'] = PyscriptUtility.upload_media_to_360dialog
-        global_safe['get_media_content'] = partial(PyscriptUtility.get_media_content, bot=bot)
-        global_safe['fetch_media_ids'] = partial(PyscriptUtility.fetch_media_ids, bot=bot)
+        global_safe['get_media_content'] = _bind(PyscriptUtility.get_media_content, bot=bot)
+        global_safe['fetch_media_ids'] = _bind(PyscriptUtility.fetch_media_ids, bot=bot)
 
 
         @timeout_decorator.timeout(script_timeout, use_signals=False)

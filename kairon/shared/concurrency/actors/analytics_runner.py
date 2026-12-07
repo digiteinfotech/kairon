@@ -38,6 +38,7 @@ class AnalyticsRunner():
         from kairon.shared.concurrency.actors.utils import PyscriptUtility
         from kairon.shared.pyscript.shared_pyscript_utils import PyscriptSharedUtility
         from kairon.shared.analytics.analytics_pipeline_processor import AnalyticsPipelineProcessor
+        from kairon.async_callback.utils import _bind
         predefined_objects = predefined_objects or {}
 
         try:
@@ -50,19 +51,19 @@ class AnalyticsRunner():
         user = predefined_objects.get("slot", {}).get("user")
 
         safe_objects = {
-            "add_data": partial(PyscriptSharedUtility.add_data, bot=bot),
-            "get_data": partial(PyscriptSharedUtility.get_data, bot=bot),
-            "delete_data": partial(PyscriptSharedUtility.delete_data, bot=bot),
-            "update_data": partial(PyscriptSharedUtility.update_data, bot=bot),
-            "add_data_analytics": partial(CallbackScriptUtility.add_data_analytics, bot=bot),
-            "get_data_analytics": partial(CallbackScriptUtility.get_data_analytics, bot=bot),
-            "mark_as_processed": partial(CallbackScriptUtility.mark_as_processed, bot=bot),
-            "update_data_analytics": partial(CallbackScriptUtility.update_data_analytics, bot=bot),
-            "delete_data_analytics": partial(CallbackScriptUtility.delete_data_analytics, bot=bot),
-            "extract_data": partial(CallbackScriptUtility.extract_data, bot=bot, user=user),
-            "process_instruction": partial(CallbackScriptUtility.process_instruction, bot=bot, user=user),
-            "create_vector_collection": partial(CallbackScriptUtility.create_vector_collection, bot=bot),
-            "send_email": partial(CallbackScriptUtility.send_email, bot=bot),
+            "add_data": _bind(PyscriptSharedUtility.add_data, bot=bot),
+            "get_data": _bind(PyscriptSharedUtility.get_data, bot=bot),
+            "delete_data": _bind(PyscriptSharedUtility.delete_data, bot=bot),
+            "update_data": _bind(PyscriptSharedUtility.update_data, bot=bot),
+            "add_data_analytics": _bind(CallbackScriptUtility.add_data_analytics, bot=bot),
+            "get_data_analytics": _bind(CallbackScriptUtility.get_data_analytics, bot=bot),
+            "mark_as_processed": _bind(CallbackScriptUtility.mark_as_processed, bot=bot),
+            "update_data_analytics": _bind(CallbackScriptUtility.update_data_analytics, bot=bot),
+            "delete_data_analytics": _bind(CallbackScriptUtility.delete_data_analytics, bot=bot),
+            "extract_data": _bind(CallbackScriptUtility.extract_data, bot=bot, user=user),
+            "process_instruction": _bind(CallbackScriptUtility.process_instruction, bot=bot, user=user),
+            "create_vector_collection": _bind(CallbackScriptUtility.create_vector_collection, bot=bot),
+            "send_email": _bind(CallbackScriptUtility.send_email, bot=bot),
             "srtp_time": PyscriptUtility.srtptime,
             "srtf_time": PyscriptUtility.srtftime,
             "url_parse": PyscriptUtility.url_parse_quote_plus,
