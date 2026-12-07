@@ -28,6 +28,7 @@ def _cleanup_and_exit(exit_code: int):
 
 
 def main():
+    from kairon.async_callback.utils import _bind
     exit_code = 0
     try:
         raw = sys.stdin.readline().strip()
@@ -42,19 +43,19 @@ def main():
 
         if isinstance(safe_globals, list):
             allowed = {
-                "add_data": partial(PyscriptSharedUtility.add_data, bot=bot),
-                "get_data": partial(PyscriptSharedUtility.get_data, bot=bot),
-                "delete_data": partial(PyscriptSharedUtility.delete_data, bot=bot),
-                "update_data": partial(PyscriptSharedUtility.update_data, bot=bot),
-                "add_data_analytics": partial(CallbackScriptUtility.add_data_analytics, bot=bot),
-                "get_data_analytics": partial(CallbackScriptUtility.get_data_analytics, bot=bot),
-                "mark_as_processed": partial(CallbackScriptUtility.mark_as_processed, bot=bot),
-                "update_data_analytics": partial(CallbackScriptUtility.update_data_analytics, bot=bot),
-                "delete_data_analytics": partial(CallbackScriptUtility.delete_data_analytics, bot=bot),
+                "add_data": _bind(PyscriptSharedUtility.add_data, bot=bot),
+                "get_data": _bind(PyscriptSharedUtility.get_data, bot=bot),
+                "delete_data": _bind(PyscriptSharedUtility.delete_data, bot=bot),
+                "update_data": _bind(PyscriptSharedUtility.update_data, bot=bot),
+                "add_data_analytics": _bind(CallbackScriptUtility.add_data_analytics, bot=bot),
+                "get_data_analytics": _bind(CallbackScriptUtility.get_data_analytics, bot=bot),
+                "mark_as_processed": _bind(CallbackScriptUtility.mark_as_processed, bot=bot),
+                "update_data_analytics": _bind(CallbackScriptUtility.update_data_analytics, bot=bot),
+                "delete_data_analytics": _bind(CallbackScriptUtility.delete_data_analytics, bot=bot),
                 "extract_data": CallbackScriptUtility.extract_data,
                 "process_instruction": CallbackScriptUtility.process_instruction,
                 "create_vector_collection": CallbackScriptUtility.create_vector_collection,
-                "send_email": partial(CallbackScriptUtility.send_email, bot=bot),
+                "send_email": _bind(CallbackScriptUtility.send_email, bot=bot),
                 "srtp_time": PyscriptUtility.srtptime,
                 "srtf_time": PyscriptUtility.srtftime,
                 "url_parse": PyscriptUtility.url_parse_quote_plus,
