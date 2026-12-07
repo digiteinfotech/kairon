@@ -451,8 +451,8 @@ class EmailActionConfig(Auditlog):
     from_email = EmbeddedDocumentField(CustomActionRequestParameters)
     subject = StringField(required=True)
     to_email = EmbeddedDocumentField(CustomActionParameters)
-    response = StringField(required=True)
-    dispatch_bot_response = BooleanField(default=True)
+    response = StringField()
+    dispatch_bot_response = BooleanField(default=False)
     custom_text = EmbeddedDocumentField(CustomActionRequestParameters)
     tls = BooleanField(default=False)
     bot = StringField(required=True)
@@ -490,6 +490,9 @@ class EmailActionConfig(Auditlog):
         if self.custom_text and self.custom_text.parameter_type not in {ActionParameterType.value,
                                                                         ActionParameterType.slot}:
             raise ValidationError("custom_text can only be of type value or slot!")
+
+        if self.dispatch_bot_response and Utility.check_empty_string(self.response):
+            raise ValidationError("Response is required when dispatch bot response is enabled")
 
     def clean(self):
         self.action_name = self.action_name.strip().lower()

@@ -1007,9 +1007,18 @@ class EmailActionRequest(BaseModel):
     subject: str
     custom_text: CustomActionParameter = None
     to_email: CustomActionParameterModel
-    response: str
-    dispatch_bot_response: bool = True
+    response: Optional[str] = None
+    dispatch_bot_response: bool = False
     tls: bool = False
+
+    @root_validator
+    def validate_response(cls, values):
+        from kairon.shared.utils import Utility
+
+        if values.get("dispatch_bot_response") and Utility.check_empty_string(values.get("response")):
+            raise ValueError("Response is required when dispatch bot response is enabled")
+
+        return values
 
 
 class VoiceCallActionRequest(BaseModel):
