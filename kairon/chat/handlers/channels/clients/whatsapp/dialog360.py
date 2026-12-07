@@ -120,7 +120,7 @@ class BSP360Dialog(WhatsappCloud):
 
         mime_type = data.get("mime_type")
 
-        extension = mimetypes.guess_extension(mime_type) or ""
+        extension = Utility.guess_media_extension(mime_type)
 
         file_path = f"whatsapp_360_{whatsapp_media_id}{extension}"
 
