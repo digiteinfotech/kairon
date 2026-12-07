@@ -1535,11 +1535,23 @@ class MongoProcessor:
     @staticmethod
     def __is_used_in_flows(bot: Text, action_name: Text, status=True) -> bool:
         """Whether any story, rule or multiflow story of the bot has a step that runs the built-in ``action_name``
-        (a built-in action has no Actions row: it reaches the domain only when a flow uses it)."""
+        (a built-in action has no Actions row: it reaches the domain only when a flow, or the fallback setting, uses it)."""
         return bool(
             Stories.objects(bot=bot, status=status, events__name=action_name).first()
             or Rules.objects(bot=bot, status=status, events__name=action_name).first()
             or MultiflowStories.objects(bot=bot, status=status, events__step__name=action_name).first()
+            or MultiflowStories.objects(bot=bot, status=status, events__connections__name=action_name).first()
+            or MongoProcessor.__is_fallback_action(bot, action_name)
+        )
+
+    @staticmethod
+    def __is_fallback_action(bot: Text, action_name: Text) -> bool:
+        """Whether ``action_name`` is the bot's configured core fallback action."""
+        config = Configs.objects(bot=bot).first()
+        policies = (config.policies if config else None) or []
+        return any(
+            "RulePolicy" in policy.get("name", "") and policy.get("core_fallback_action_name") == action_name
+            for policy in policies
         )
 
     def __prepare_training_actions(self, bot: Text, story_graphs: list[StoryGraph] = None)-> list[str]:
@@ -2398,6 +2410,7 @@ class MongoProcessor:
                 )
                 if not (
                         utterance_exists
+                        or action_fallback == ActionType.kairon_voice_disconnect.value
                         or Utility.is_exist(
                     Actions,
                     raise_error=False,
