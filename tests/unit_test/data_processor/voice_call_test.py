@@ -455,7 +455,8 @@ class TestKaironVoiceDisconnect:
     def clean(self):
         from kairon.shared.actions.data_objects import Actions
         from kairon.shared.data.data_objects import MultiflowStories, Rules, Stories
-        models = (Actions, MultiflowStories, Stories, Rules)
+        from kairon.shared.data.data_objects import Configs
+        models = (Actions, MultiflowStories, Stories, Rules, Configs)
         for model in models:
             model.objects(bot=self.BOT).delete()
         yield
@@ -512,6 +513,29 @@ class TestKaironVoiceDisconnect:
         processor = MongoProcessor()
         processor.add_multiflow_story({"name": "plain_flow", "steps": steps}, self.BOT, "tester")
         assert self.NAME not in processor.fetch_actions(self.BOT)
+
+    def test_domain_has_it_when_it_is_only_a_connection_node_of_a_multiflow_flow(self, clean):
+        from kairon.shared.data.data_objects import MultiflowStories
+        steps = self._steps()[:2]  # greet -> utter_greet -> (voice disconnect only as a connection)
+        processor = MongoProcessor()
+        assert self.NAME not in processor.fetch_actions(self.BOT)
+        processor.add_multiflow_story({"name": "conn_only", "steps": steps}, self.BOT, "tester")
+        story = MultiflowStories.objects(bot=self.BOT, block_name="conn_only").get()
+        assert self.NAME not in {e.step.name for e in story.events}
+        assert self.NAME in {c.name for e in story.events for c in (e.connections or [])}
+        assert processor.fetch_actions(self.BOT).count(self.NAME) == 1
+
+    def test_it_can_be_selected_as_the_fallback_action_without_an_actions_row(self, clean):
+        from kairon.shared.actions.data_objects import Actions
+        processor = MongoProcessor()
+        assert Actions.objects(bot=self.BOT).count() == 0
+        processor.save_component_properties({"action_fallback": self.NAME}, self.BOT, "tester")
+        assert processor.list_epoch_and_fallback_config(self.BOT)["action_fallback"] == self.NAME
+        assert processor.fetch_actions(self.BOT).count(self.NAME) == 1
+
+    def test_unknown_fallback_action_is_still_rejected(self, clean):
+        with pytest.raises(AppException, match="does not exists"):
+            MongoProcessor().save_component_properties({"action_fallback": "not_a_real_action"}, self.BOT, "tester")
 
     @pytest.mark.parametrize("flow_type, model_name", [("STORY", "Stories"), ("RULE", "Rules")])
     def test_saving_a_story_or_rule_fixes_the_step_name(self, clean, flow_type, model_name):
