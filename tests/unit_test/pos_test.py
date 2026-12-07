@@ -675,11 +675,25 @@ def test_create_pos_order_bot_settings_missing_returns_created():
     mock_accept.assert_not_called()
 
 
-def test_auto_accept_if_enabled_pos_settings_unavailable_raises():
-    """pos_settings=None is not guarded (same as original code): AttributeError propagates."""
+def test_auto_accept_if_enabled_pos_settings_unavailable_returns_created():
     processor = POSProcessor()
 
-    with patch("kairon.shared.pos.processor.BotSettings.objects") as mock_objects:
+    with patch("kairon.shared.pos.processor.BotSettings.objects") as mock_objects, \
+         patch.object(processor, "accept_pos_order") as mock_accept:
         mock_objects.return_value.first.return_value = MagicMock(pos_settings=None)
-        with pytest.raises(AttributeError):
-            processor._auto_accept_if_enabled("sess", "test_bot", 555, 555)
+
+        status = processor._auto_accept_if_enabled("sess", "test_bot", 555, 555)
+
+    assert status == "created"
+    mock_accept.assert_not_called()
+
+def test_auto_accept_if_enabled_settings_query_raises_returns_created():
+    processor = POSProcessor()
+
+    with patch("kairon.shared.pos.processor.BotSettings.objects",
+               side_effect=Exception("mongo down")), \
+         patch.object(processor, "accept_pos_order") as mock_accept:
+        status = processor._auto_accept_if_enabled("sess", "test_bot", 555, 555)
+
+    assert status == "created"
+    mock_accept.assert_not_called()

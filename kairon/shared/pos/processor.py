@@ -609,14 +609,13 @@ class POSProcessor:
             return None
 
     def _auto_accept_if_enabled(self, session_id, bot, order_id, order_id_value):
-        bot_setting = BotSettings.objects(bot=bot, status=True).first()
-
-        if not bot_setting or not bot_setting.pos_settings.auto_accept:
-            return "created"
-
         status = "created"
-
         try:
+            bot_setting = BotSettings.objects(bot=bot, status=True).first()
+
+            if not bot_setting or not bot_setting.pos_settings.auto_accept:
+                return "created"
+
             res = self.accept_pos_order(session_id, order_id_value)
 
             if res.get("accepted"):
