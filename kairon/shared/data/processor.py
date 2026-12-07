@@ -1526,7 +1526,33 @@ class MongoProcessor:
                 if event.step.name == 'stop_flow_action' and 'stop_flow_action' not in actions_list:
                     actions_list.append('stop_flow_action')
 
+        voice_disconnect = ActionType.kairon_voice_disconnect.value
+        if voice_disconnect not in actions_list and self.__is_used_in_flows(bot, voice_disconnect, status):
+            actions_list.append(voice_disconnect)
+
         return actions_list
+
+    @staticmethod
+    def __is_used_in_flows(bot: Text, action_name: Text, status=True) -> bool:
+        """Whether any story, rule or multiflow story of the bot has a step that runs the built-in ``action_name``
+        (a built-in action has no Actions row: it reaches the domain only when a flow, or the fallback setting, uses it)."""
+        return bool(
+            Stories.objects(bot=bot, status=status, events__name=action_name).first()
+            or Rules.objects(bot=bot, status=status, events__name=action_name).first()
+            or MultiflowStories.objects(bot=bot, status=status, events__step__name=action_name).first()
+            or MultiflowStories.objects(bot=bot, status=status, events__connections__name=action_name).first()
+            or MongoProcessor.__is_fallback_action(bot, action_name)
+        )
+
+    @staticmethod
+    def __is_fallback_action(bot: Text, action_name: Text) -> bool:
+        """Whether ``action_name`` is the bot's configured core fallback action."""
+        config = Configs.objects(bot=bot).first()
+        policies = (config.policies if config else None) or []
+        return any(
+            "RulePolicy" in policy.get("name", "") and policy.get("core_fallback_action_name") == action_name
+            for policy in policies
+        )
 
     def __prepare_training_actions(self, bot: Text, story_graphs: list[StoryGraph] = None)-> list[str]:
         actions = self.fetch_actions(bot)
@@ -2032,11 +2058,6 @@ class MongoProcessor:
                     "name", "id"
                 )
             ),
-            StoryStepType.kairon_voice_disconnect.value: dict(
-                Actions.objects(bot=bot, status=True, type=ActionType.kairon_voice_disconnect.value).values_list(
-                    "name", "id"
-                )
-            ),
         }
         return component_dict
 
@@ -2389,6 +2410,7 @@ class MongoProcessor:
                 )
                 if not (
                         utterance_exists
+                        or action_fallback == ActionType.kairon_voice_disconnect.value
                         or Utility.is_exist(
                     Actions,
                     raise_error=False,
@@ -3402,6 +3424,8 @@ class MongoProcessor:
             }
         )
         for step in steps:
+            if step["type"] == StoryStepType.kairon_voice_disconnect.value:
+                step["name"] = ActionType.kairon_voice_disconnect.value
             if step["type"] == StoryStepType.intent.value:
                 events.append(
                     StoryEvents(
@@ -3529,6 +3553,15 @@ class MongoProcessor:
 
         return id
 
+    @staticmethod
+    def __set_voice_disconnect_step_name(steps: List[Dict]) -> None:
+        """The voice-disconnect action has one fixed name: give every KAIRON_VOICE_DISCONNECT step that name,
+        whatever name the client sent."""
+        for item in steps or []:
+            for node in [item.get("step")] + list(item.get("connections") or []):
+                if node and node.get("type") == StoryStepType.kairon_voice_disconnect.value:
+                    node["name"] = ActionType.kairon_voice_disconnect.value
+
     def add_multiflow_story(self, story: Dict, bot: Text, user: Text):
         """
         save conditional story in mongodb
@@ -3562,6 +3595,7 @@ class MongoProcessor:
             block_name__iexact=name,
             exp_message="Multiflow Story with the name already exists",
         )
+        self.__set_voice_disconnect_step_name(steps)
         StoryValidator.validate_steps(steps, metadata)
         events = [MultiflowStoryEvents(**step) for step in steps]
         path_metadata = [MultiFlowStoryMetadata(**path) for path in metadata or []]
@@ -3690,6 +3724,7 @@ class MongoProcessor:
 
         if not steps:
             raise AppException("steps are required")
+        self.__set_voice_disconnect_step_name(steps)
         StoryValidator.validate_steps(steps, metadata)
         Utility.is_exist(
             MultiflowStories,
@@ -4699,6 +4734,8 @@ class MongoProcessor:
         all_actions["utterances"] = list(
             Utterances.objects(bot=bot, status=True).values_list("name")
         )
+        # built-in, has no Actions row and nothing to configure: every bot can pick it
+        all_actions[ActionType.kairon_voice_disconnect.value] = [ActionType.kairon_voice_disconnect.value]
         action_types = [a_type.value for a_type in ActionType]
         action_types.append("actions")
         for a_type in action_types:
@@ -7538,24 +7575,6 @@ class MongoProcessor:
             raise AppException(f'Action with name "{action_name}" not found')
         AgentActionConfig.objects(name=action_name, bot=bot, status=True).get().delete()
         self.delete_action(action_name, bot, user)
-
-    def add_kairon_voice_disconnect(self, bot: Text, user: Text):
-        """Register the kairon_voice_disconnect built-in action for this bot."""
-        if not Actions.objects(bot=bot, status=True, type=ActionType.kairon_voice_disconnect.value).first():
-            Actions(
-                name=ActionType.kairon_voice_disconnect.value,
-                type=ActionType.kairon_voice_disconnect.value,
-                bot=bot,
-                user=user,
-                status=True,
-            ).save()
-
-    def list_kairon_voice_disconnect(self, bot: Text):
-        return list(
-            Actions.objects(
-                bot=bot, status=True, type=ActionType.kairon_voice_disconnect.value
-            ).values_list("name")
-        )
 
     def add_jira_action(self, action: Dict, bot: str, user: str):
         """
