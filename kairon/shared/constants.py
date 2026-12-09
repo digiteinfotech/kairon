@@ -59,6 +59,7 @@ class UserActivityType(str, Enum):
     delete_bot = "delete_bot"
     delete_account = "delete_account"
     transfer_ownership = "transfer_ownership"
+    leave_bot = "leave_bot"
     add_asset = "add_asset"
     delete_asset = "delete_asset"
     link_usage = "link_usage"
