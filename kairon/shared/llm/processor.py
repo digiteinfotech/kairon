@@ -218,7 +218,8 @@ class LLMProcessor(LLMBase):
             'user': user,
             'invocation': kwargs.get("invocation"),
             'media_ids': media_ids,
-            'should_process_media': should_process_media
+            'should_process_media': should_process_media,
+            'api_key': self.llm_secret.get('api_key')
         }
         rid = get_request_id()
         headers = {REQUEST_ID_HEADER: rid} if rid else None

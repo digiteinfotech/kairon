@@ -6,11 +6,21 @@ class KmsProvider(str, Enum):
     aws = "aws"
 
 
-class KmsConfigState(str, Enum):
-    """A configuration record exists only while active or draining; removed means no record."""
+class KmsEntryStatus(str, Enum):
+    """A removed entry stays only as a marker with no items and no ciphertext."""
 
     active = "active"
-    draining = "draining"
+    deleted = "deleted"
+
+
+class SecretField(str, Enum):
+    api_key = "api_key"
+    token = "token"
+
+
+# Format versions of an item's ciphertext. New or replaced items use CURRENT_SCHEME.
+SCHEME_V1 = "envelope-aes256gcm-v1"
+CURRENT_SCHEME = SCHEME_V1
 
 
 class KmsErrorCategory(str, Enum):

@@ -15,6 +15,7 @@ class FakeKmsBackend:
     def __init__(self):
         self.failure = None
         self.calls = []
+        self.plaintexts = []
 
     @staticmethod
     def _tag(aad):
@@ -26,6 +27,7 @@ class FakeKmsBackend:
             raise self.failure
 
     def _encrypt(self, plaintext, aad):
+        self.plaintexts.append(plaintext)
         return b"K:" + self._tag(aad) + plaintext[::-1]
 
     def _decrypt(self, ciphertext, aad):
@@ -67,4 +69,5 @@ def _kms_patch(request):
 def kms_backend(_kms_patch):
     _kms_patch.failure = None
     _kms_patch.calls.clear()
+    _kms_patch.plaintexts.clear()
     return _kms_patch

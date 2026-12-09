@@ -1,16 +1,27 @@
 import os
 import re
+from datetime import datetime
 from typing import Text
 
 from mongoengine import NotUniqueError, DoesNotExist
 
 from kairon.exceptions import AppException
-from kairon.shared.account.data_objects import Account, Bot
-from kairon.shared.kms.constants import KmsProvider, KmsErrorCategory, KmsConfigState
-from kairon.shared.kms.data_objects import CustomerKmsConfig
+from kairon.shared.constants import ADMIN_ACCESS
+from kairon.shared.data.audit.processor import AuditDataProcessor
+from kairon.shared.data.constant import AuditlogActions
+from kairon.shared.kms import envelope
+from kairon.shared.kms.constants import (
+    KmsProvider,
+    KmsEntryStatus,
+    SecretField,
+    KmsErrorCategory,
+)
+from kairon.shared.kms.data_objects import KmsManager
 from kairon.shared.kms.exceptions import CustomerKeyError
 from kairon.shared.kms.provider import build_remote_aead
 from kairon.shared.utils import Utility
+
+ENTITY = "KmsManager"
 
 _GCP_KEY = re.compile(r"^projects/[^/\s]+/locations/[^/\s]+/keyRings/[^/\s]+/cryptoKeys/[^/\s]+$")
 _AWS_KEY = re.compile(
@@ -20,12 +31,57 @@ _AWS_KEY = re.compile(
 _KEY_FORMATS = {KmsProvider.gcp.value: _GCP_KEY, KmsProvider.aws.value: _AWS_KEY}
 
 
-class CustomerKmsProcessor:
-    """Account-level configuration of the customer-owned KMS key."""
+class KmsManagerProcessor:
+    """
+    Per-bot KMS manager entry: the key setup and the bot's LLM secrets encrypted under the
+    customer's own KMS key. Validation errors are plain AppExceptions; failures of the key or
+    KMS path are CustomerKeyError with exactly one category.
+    """
+
+    # ---------------------------------------------------------------- access
+    @staticmethod
+    def assert_bot_admin(bot: Text, user: Text):
+        """Bot admin = owner or admin role on the bot."""
+        from kairon.shared.account.processor import AccountProcessor
+
+        try:
+            role = AccountProcessor.fetch_role_for_user(user, bot)["role"]
+        except AppException:
+            role = None
+        if role not in ADMIN_ACCESS:
+            raise AppException("Only a bot admin can manage the KMS manager entry")
 
     @staticmethod
+    def _account_of(bot: Text) -> int:
+        from kairon.shared.account.processor import AccountProcessor
+
+        try:
+            return AccountProcessor.get_bot(bot)["account"]
+        except DoesNotExist:
+            raise AppException("Bot does not exist")
+
+    @staticmethod
+    def get_entry(bot: Text):
+        """The bot's active entry, or None (no entry, or only a deleted marker)."""
+        return KmsManager.objects(bot=bot, status=KmsEntryStatus.active.value).first()
+
+    @staticmethod
+    def _require_entry(bot: Text) -> KmsManager:
+        entry = KmsManagerProcessor.get_entry(bot)
+        if entry is None:
+            raise AppException("No key setup exists for this bot")
+        return entry
+
+    # ----------------------------------------------------------------- audit
+    @staticmethod
+    def _audit(bot: Text, account: int, user: Text, action: AuditlogActions, what: Text, **item):
+        """One audit entry. The data never carries a value or a ciphertext."""
+        data = {"event": what, "bot": bot, "account": account, **item}
+        AuditDataProcessor.log(ENTITY, account=account, bot=bot, email=user, data=data, action=action.value)
+
+    # ----------------------------------------------------------- validations
+    @staticmethod
     def validate_provider_and_key(provider: Text, key_identifier: Text):
-        """Only GCP Cloud KMS and AWS KMS; the key identifier must match the provider's format."""
         if provider not in _KEY_FORMATS:
             raise AppException(
                 f"Unsupported provider. Supported providers: {', '.join(sorted(_KEY_FORMATS))}"
@@ -35,7 +91,7 @@ class CustomerKmsProcessor:
 
     @staticmethod
     def kairon_identities() -> dict:
-        """The Kairon identities the customer must authorize on the key, per provider."""
+        """Kairon identities the customer must authorize on the key, per provider."""
         cfg = Utility.environment.get("customer_kms") or {}
         return {
             KmsProvider.gcp.value: cfg.get("kairon_gcp_service_account") or None,
@@ -43,154 +99,155 @@ class CustomerKmsProcessor:
         }
 
     @staticmethod
-    def view_config(account: int):
-        """The stored configuration plus the Kairon identity to authorize; never any credential."""
-        identities = CustomerKmsProcessor.kairon_identities()
-        config = CustomerKmsProcessor.get_config(account)
-        if config is None:
-            return {"configured": False, "kairon_identities": identities}
-        return {
-            "configured": True,
-            "provider": config.provider,
-            "key_identifier": config.key_identifier,
-            "customer_identity": config.customer_identity,
-            "state": config.state,
-            "kairon_identity": identities[config.provider],
-        }
-
-    @staticmethod
     def check_key_access(provider: Text, key_identifier: Text, customer_identity: Text):
         """
-        Encrypt then decrypt a random test value through the customer's key.
-        The test value lives only in memory; a failure raises one shared-category error.
+        Encrypt then decrypt a fresh random test value through the key. The value lives only in
+        memory. A failure raises a CustomerKeyError with exactly one category.
         """
         aead = build_remote_aead(provider, key_identifier, customer_identity)
         probe = os.urandom(16)
         if aead.decrypt(aead.encrypt(probe, b""), b"") != probe:
             raise CustomerKeyError(KmsErrorCategory.integrity_failure)
 
+    # ----------------------------------------------------------------- setup
     @staticmethod
-    def assert_account_admin(account: int, user: Text):
-        """The account admin is the account owner; no other account-level role exists."""
-        if not Account.objects(id=account, user=user, status=True).first():
-            raise AppException("Only an admin of the account can manage its key configuration")
-
-    @staticmethod
-    def get_config(account: int):
-        """Active or draining configuration of the account, or None."""
-        return CustomerKmsConfig.objects(account=account).first()
-
-    @staticmethod
-    def get_config_for_bot(bot: Text):
-        """A bot never has its own configuration: it resolves to the configuration of its account."""
-        try:
-            account = Bot.objects().get(id=bot).account
-        except DoesNotExist:
-            raise AppException("Bot does not exist")
-        return CustomerKmsProcessor.get_config(account)
-
-    @staticmethod
-    def create_config(
-        account: int, user: Text, provider: Text, key_identifier: Text, customer_identity: Text
-    ):
-        CustomerKmsProcessor.assert_account_admin(account, user)
-        CustomerKmsProcessor.validate_provider_and_key(provider, key_identifier)
+    def create_entry(bot: Text, user: Text, provider: Text, key_identifier: Text, customer_identity: Text):
+        if not bot or not str(bot).strip():
+            raise AppException("Bot is required")
+        KmsManagerProcessor.assert_bot_admin(bot, user)
+        account = KmsManagerProcessor._account_of(bot)
+        KmsManagerProcessor.validate_provider_and_key(provider, key_identifier)
         if not customer_identity or not customer_identity.strip():
             raise AppException("Customer identity is required")
-        CustomerKmsProcessor.check_key_access(provider, key_identifier, customer_identity.strip())
-        config = CustomerKmsConfig(
-            account=account,
-            provider=provider,
-            key_identifier=key_identifier,
-            customer_identity=customer_identity.strip(),
-            user=user,
+        customer_identity = customer_identity.strip()
+        KmsManagerProcessor.check_key_access(provider, key_identifier, customer_identity)
+        now = datetime.utcnow()
+        entry = KmsManager(
+            bot=bot, account=account, provider=provider, key_identifier=key_identifier,
+            customer_identity=customer_identity, secrets=[], user=user, timestamp=now, updated_on=now,
         )
         try:
-            config.save()
+            entry.save(force_insert=True)
         except NotUniqueError:
-            raise AppException("A key configuration already exists for this account")
-        return config
+            # only a deleted marker may be reactivated, atomically, so concurrent creates give one entry
+            entry = KmsManager.objects(bot=bot, status=KmsEntryStatus.deleted.value).modify(
+                new=True,
+                set__status=KmsEntryStatus.active.value, set__account=account, set__provider=provider,
+                set__key_identifier=key_identifier, set__customer_identity=customer_identity,
+                set__secrets=[], set__user=user, set__timestamp=now, set__updated_on=now,
+            )
+            if entry is None:
+                raise AppException("A KMS manager entry already exists for this bot")
+        KmsManagerProcessor._audit(bot, account, user, AuditlogActions.SAVE, "entry_created")
+        return entry
 
     @staticmethod
-    def change_config(
-        account: int,
-        user: Text,
-        provider: Text = None,
-        key_identifier: Text = None,
-        customer_identity: Text = None,
-    ):
-        CustomerKmsProcessor.assert_account_admin(account, user)
-        config = CustomerKmsProcessor.get_config(account)
-        if config is None:
-            raise AppException("No key configuration exists for this account")
-        new_provider = provider or config.provider
-        new_key = key_identifier or config.key_identifier
-        new_identity = customer_identity.strip() if customer_identity else config.customer_identity
-        CustomerKmsProcessor.validate_provider_and_key(new_provider, new_key)
-        if new_provider != config.provider or new_key != config.key_identifier:
-            dependents = CustomerKmsProcessor.count_dependents(config)
-            if dependents:
-                raise AppException(
-                    f"Provider and key identifier cannot change while {dependents} secret(s) "
-                    "are encrypted under this key"
-                )
-        CustomerKmsProcessor.check_key_access(new_provider, new_key, new_identity)
-        config.provider = new_provider
-        config.key_identifier = new_key
-        config.customer_identity = new_identity
-        config.user = user
-        config.save()
-        return config
+    def change_setup(bot: Text, user: Text, provider: Text = None, key_identifier: Text = None,
+                     customer_identity: Text = None):
+        KmsManagerProcessor.assert_bot_admin(bot, user)
+        entry = KmsManagerProcessor._require_entry(bot)
+        new_provider = provider or entry.provider
+        new_key = key_identifier or entry.key_identifier
+        new_identity = customer_identity.strip() if customer_identity else entry.customer_identity
+        KmsManagerProcessor.validate_provider_and_key(new_provider, new_key)
+        if (new_provider != entry.provider or new_key != entry.key_identifier) and entry.secrets:
+            raise AppException(
+                f"Provider and key identifier cannot change while {len(entry.secrets)} secret item(s) exist"
+            )
+        KmsManagerProcessor.check_key_access(new_provider, new_key, new_identity)
+        entry.provider, entry.key_identifier, entry.customer_identity = new_provider, new_key, new_identity
+        entry.user, entry.updated_on = user, datetime.utcnow()
+        entry.save()
+        KmsManagerProcessor._audit(bot, entry.account, user, AuditlogActions.UPDATE, "entry_changed")
+        return entry
 
     @staticmethod
-    def count_dependents(config: CustomerKmsConfig) -> int:
-        from kairon.shared.kms import dependents
+    def remove_entry(bot: Text, user: Text):
+        """Erase every item and ciphertext. Only a deleted marker with no items may remain."""
+        KmsManagerProcessor.assert_bot_admin(bot, user)
+        entry = KmsManagerProcessor._require_entry(bot)
+        KmsManager._get_collection().update_one(
+            {"bot": bot},
+            {"$set": {"secrets": [], "status": KmsEntryStatus.deleted.value, "user": user,
+                      "updated_on": datetime.utcnow()}},
+        )
+        KmsManagerProcessor._audit(bot, entry.account, user, AuditlogActions.DELETE, "entry_removed")
 
-        return dependents.count_dependents(config)
+    # ----------------------------------------------------------------- items
+    @staticmethod
+    def _validate_item_key(llm_type: Text, field: Text):
+        if not llm_type or not str(llm_type).strip():
+            raise AppException("LLM type is required")
+        if field not in [f.value for f in SecretField]:
+            raise AppException(f"Field must be one of: {', '.join(f.value for f in SecretField)}")
 
     @staticmethod
-    def remove_config(account: int, user: Text) -> dict:
-        """
-        Start removal. With no dependent secrets the configuration is removed at once; with
-        dependents it enters draining (reads still work, writes go to legacy) until the count is zero.
-        """
-        CustomerKmsProcessor.assert_account_admin(account, user)
-        config = CustomerKmsProcessor.get_config(account)
-        if config is None:
-            raise AppException("No key configuration exists for this account")
-        dependents = CustomerKmsProcessor.count_dependents(config)
-        if dependents == 0:
-            config.delete(user=user)
-            return {"state": "removed", "dependent_secrets": 0}
-        if config.state != KmsConfigState.draining.value:
-            config.state = KmsConfigState.draining.value
-            config.user = user
-            config.save()
-        return {"state": KmsConfigState.draining.value, "dependent_secrets": dependents}
+    def put_item(bot: Text, user: Text, llm_type: Text, field: Text, value: Text):
+        """Add or replace the item for (llm_type, field). A failure writes nothing."""
+        KmsManagerProcessor.assert_bot_admin(bot, user)
+        KmsManagerProcessor._validate_item_key(llm_type, field)
+        if Utility.check_empty_string(value):
+            raise AppException("Secret value is required")
+        entry = KmsManagerProcessor._require_entry(bot)
+        item = envelope.encrypt_item(entry, llm_type, field, value)  # KMS failure raises before any write
+        pair = {"llm_type": llm_type, "field": field}
+        now = datetime.utcnow()
+        collection = KmsManager._get_collection()
+        document = item.to_mongo().to_dict()
+        base = {"bot": bot, "status": KmsEntryStatus.active.value}
+        # replace in place, or push only when the pair is absent, so a pair never has two items
+        replaced = collection.update_one(
+            {**base, "secrets": {"$elemMatch": pair}},
+            {"$set": {"secrets.$": document, "user": user, "updated_on": now}},
+        ).matched_count
+        action, what = AuditlogActions.UPDATE, "item_replaced"
+        if not replaced:
+            pushed = collection.update_one(
+                {**base, "secrets": {"$not": {"$elemMatch": pair}}},
+                {"$push": {"secrets": document}, "$set": {"user": user, "updated_on": now}},
+            ).matched_count
+            if not pushed:
+                raise AppException("The KMS manager entry changed during the save; nothing was stored")
+            action, what = AuditlogActions.SAVE, "item_added"
+        KmsManagerProcessor._audit(bot, entry.account, user, action, what, llm_type=llm_type, field=field)
 
     @staticmethod
-    def finish_removal_if_drained(account: int) -> bool:
-        """Complete removal once a draining configuration has no dependent secrets left."""
-        config = CustomerKmsProcessor.get_config(account)
-        if (
-            config is None
-            or config.state != KmsConfigState.draining.value
-            or CustomerKmsProcessor.count_dependents(config)
-        ):
-            return False
-        config.delete(user="system")
-        return True
+    def delete_item(bot: Text, user: Text, llm_type: Text, field: Text):
+        KmsManagerProcessor.assert_bot_admin(bot, user)
+        KmsManagerProcessor._validate_item_key(llm_type, field)
+        entry = KmsManagerProcessor._require_entry(bot)
+        pair = {"llm_type": llm_type, "field": field}
+        removed = KmsManager._get_collection().update_one(
+            {"bot": bot, "status": KmsEntryStatus.active.value, "secrets": {"$elemMatch": pair}},
+            {"$pull": {"secrets": pair}, "$set": {"user": user, "updated_on": datetime.utcnow()}},
+        )
+        if not removed.matched_count:
+            raise AppException("Secret item not found")
+        KmsManagerProcessor._audit(
+            bot, entry.account, user, AuditlogActions.DELETE, "item_deleted", llm_type=llm_type, field=field
+        )
 
+    # ------------------------------------------------------------------ view
     @staticmethod
-    def cancel_removal(account: int, user: Text):
-        """Return a draining configuration to active; the next covered write uses the customer key."""
-        CustomerKmsProcessor.assert_account_admin(account, user)
-        config = CustomerKmsProcessor.get_config(account)
-        if config is None:
-            raise AppException("No key configuration exists for this account")
-        if config.state != KmsConfigState.draining.value:
-            raise AppException("Key configuration is not draining")
-        config.state = KmsConfigState.active.value
-        config.user = user
-        config.save()
-        return config
+    def view_entry(bot: Text, user: Text) -> dict:
+        """Key setup plus item identity and timestamps. Never a ciphertext or a plaintext."""
+        KmsManagerProcessor.assert_bot_admin(bot, user)
+        identities = KmsManagerProcessor.kairon_identities()
+        entry = KmsManagerProcessor.get_entry(bot)
+        if entry is None:
+            return {"configured": False, "kairon_identities": identities}
+        return {
+            "configured": True,
+            "bot": entry.bot,
+            "account": entry.account,
+            "provider": entry.provider,
+            "key_identifier": entry.key_identifier,
+            "customer_identity": entry.customer_identity,
+            "kairon_identity": identities[entry.provider],
+            "status": entry.status,
+            "secrets": [
+                {"llm_type": i.llm_type, "field": i.field, "updated_on": i.updated_on} for i in entry.secrets
+            ],
+            "timestamp": entry.timestamp,
+            "updated_on": entry.updated_on,
+        }

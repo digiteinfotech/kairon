@@ -8,7 +8,6 @@ from kairon.exceptions import AppException
 from kairon.idp.constants import IDPURLConstants
 from kairon.idp.constants import KEYCLOAK_SUPPORTED_PROVIDER, IDPClientNames
 from kairon.idp.data_objects import IdpConfig
-from kairon.shared.kms import secret_values
 from kairon.idp.factory import IDPFactory
 from kairon.shared.account.processor import AccountProcessor
 from kairon.shared.auth import Authentication
@@ -85,9 +84,8 @@ class IDPProcessor:
             idp_config_data = IdpConfig.objects(account__contains=account, status=True).get()
             idp_config = idp_config_data.to_mongo().to_dict()
             result = idp_config.pop("config")
-            owner = idp_config_data.account[0]
-            result["client_id"] = secret_values.read(owner, result["client_id"])[:-5] + "*****"
-            result["client_secret"] = secret_values.read(owner, result["client_secret"])[:-5] + "*****"
+            result["client_id"] = Utility.decrypt_message(result["client_id"])[:-5] + "*****"
+            result["client_secret"] = Utility.decrypt_message(result["client_secret"])[:-5] + "*****"
             result["organization"] = idp_config_data.organization
             result["idp_redirect_uri"] = Utility.environment["idp"][
                                              "server_url"] + IDPURLConstants.BROAKER_REDIRECT_URI.value.format(

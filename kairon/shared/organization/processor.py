@@ -4,7 +4,6 @@ from mongoengine import DoesNotExist
 from kairon import Utility
 from kairon.exceptions import AppException
 from kairon.idp.data_objects import IdpConfig
-from kairon.shared.kms import secret_values
 from kairon.idp.processor import IDPProcessor
 from kairon.shared.account.data_objects import Organization
 from kairon.shared.data.constant import FeatureMappings
@@ -29,9 +28,8 @@ class OrgProcessor:
                 idp_config = IdpConfig.objects(account__contains=user.account, organization=old_org).get()
                 idp_config.organization = org_data.get("name")
                 result = idp_config.config("config")
-                owner = idp_config.account[0]
-                result["client_id"] = secret_values.read(owner, result["client_id"])
-                result["client_secret"] = secret_values.read(owner, result["client_secret"])
+                result["client_id"] = Utility.decrypt_message(result["client_id"])
+                result["client_secret"] = Utility.decrypt_message(result["client_secret"])
                 result["org"] = org_data.get("name")
                 idp_config.config = result
                 idp_config.save()

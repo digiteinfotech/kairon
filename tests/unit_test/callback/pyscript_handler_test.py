@@ -4368,6 +4368,13 @@ def test_delete_data_analytics_not_found():
         assert "does not exists" in str(exc.value)
 
 
+@pytest.fixture(autouse=True)
+def mock_llm_secret():
+    with patch("kairon.shared.admin.processor.Sysadmin.get_llm_secret",
+               return_value={"api_key": "test-llm-key"}) as mocked:
+        yield mocked
+
+
 def test_extract_data_success():
     mock_response = MagicMock()
     mock_response.status_code = 200
@@ -4503,22 +4510,15 @@ def test_extract_data_payload_structure():
         assert kwargs["json"]["high_res_ocr"]
         assert kwargs["json"]["language"] == "en"
         assert kwargs["json"]["llm_type"] == "openrouter"
+        assert kwargs["json"]["api_key"] == "test-llm-key"
 
 
 def test_process_instruction_embedding():
-    mock_secret = MagicMock()
-    mock_secret.api_key = "encrypted"
-
-    mock_qs = MagicMock()
-    mock_qs.first.return_value = mock_secret
-
     fake_response = MagicMock()
     fake_response.json.return_value = {"embedding": [1, 2, 3]}
     fake_response.raise_for_status = MagicMock()
 
-    with patch("kairon.shared.admin.data_objects.LLMSecret.objects", return_value=mock_qs), \
-         patch("kairon.shared.utils.Utility.decrypt_message", return_value="decrypted_key"), \
-         patch("requests.request", return_value=fake_response), \
+    with patch("requests.request", return_value=fake_response) as mock_request, \
          patch("kairon.shared.utils.Utility.environment", {"llm": {"url": "http://fake-llm"}}):
 
         result = CallbackScriptUtility.process_instruction(
@@ -4532,23 +4532,14 @@ def test_process_instruction_embedding():
 
         assert "embeddings" in result
         assert result["embeddings"] == {"embedding": [1, 2, 3]}
+        assert mock_request.call_args.kwargs["json"]["kwargs"]["api_key"] == "test-llm-key"
 
 def test_process_instruction_completion():
-    from kairon.shared.admin.data_objects import LLMSecret
-
-    mock_secret = MagicMock()
-    mock_secret.api_key = "encrypted"
-
-    mock_qs = MagicMock()
-    mock_qs.first.return_value = mock_secret
-
     fake_response = MagicMock()
     fake_response.json.return_value = {"formatted_response": "summary result"}
     fake_response.raise_for_status = MagicMock()
 
-    with patch("kairon.shared.admin.data_objects.LLMSecret.objects", return_value=mock_qs), \
-            patch("kairon.shared.utils.Utility.decrypt_message", return_value="decrypted_key"), \
-            patch("requests.request", return_value=fake_response), \
+    with patch("requests.request", return_value=fake_response) as mock_request, \
             patch("kairon.shared.utils.Utility.environment", {"llm": {"url": "http://fake-llm"}}):
         result = CallbackScriptUtility.process_instruction(
             data_list=["This is document"],
@@ -4560,6 +4551,7 @@ def test_process_instruction_completion():
         )
 
         assert result == "summary result"
+        assert mock_request.call_args.kwargs["json"]["api_key"] == "test-llm-key"
 
 PROCESS_INSTRUCTION_PATH = "kairon.shared.pyscript.callback_pyscript_utils.CallbackScriptUtility.process_instruction"
 FAKE_EMBEDDINGS = {"embeddings": [[0.1] * 3072]}
@@ -4986,7 +4978,8 @@ def test_get_decision_missing_user_and_invocation():
     assert mock_post.call_args.kwargs["json"] == {
         "decision_request": {"question": "approve?"},
         "user": None,
-        "invocation": {}
+        "invocation": {},
+        "api_key": "test-llm-key"
     }
 
 
