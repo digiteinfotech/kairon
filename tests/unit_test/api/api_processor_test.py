@@ -8,6 +8,8 @@ from unittest import mock
 from unittest.mock import patch
 from urllib.parse import urljoin
 
+from slack_sdk.audit_logs.v1.logs import AccountTypeRole #This import is unused
+
 from kairon.shared.utils import Utility, MailUtility
 Utility.load_system_metadata()
 
@@ -45,6 +47,9 @@ from kairon.shared.data.processor import MongoProcessor
 from kairon.shared.organization.processor import OrgProcessor
 from kairon.shared.sso.clients.facebook import FacebookSSO
 from kairon.shared.sso.clients.google import GoogleSSO
+from kairon.shared.data.constant import AuditlogActions
+from kairon.shared.models import User as UserModel
+from kairon.shared.authorization.data_objects import Integration
 
 os.environ["system_file"] = "./tests/testing_data/system.yaml"
 
@@ -444,6 +449,103 @@ class TestAccountProcessor:
         assert accessors[1]['bot_account'] == pytest.account
         assert accessors[1]['user'] == 'udit.pandey@digite.com'
         assert AccountProcessor.get_bot_and_validate_status(bot_id)['account'] == pytest.account
+
+    @pytest.mark.asyncio
+    async def test_process_leave_bot_creates_audit_log(self):
+        #Owner account = 1001, Designer Account = 1002
+        bot = Bot(name='test_bot', account=1001, user='roschlynn@aiai.com').save()
+        bot_id = str(bot.id)
+        designer = UserModel(
+            email='rosch@didi.com',
+            first_name='rosch',
+            last_name='dsouz',
+            account=1002,
+            is_onboarded=True,
+            active_bot=bot_id,
+            bot_account=1001,
+            status=True,
+            role=ACCESS_ROLES.DESIGNER.value
+        )
+        BotAccess(accessor_email='roschlynn@aiai.com', role=ACCESS_ROLES.OWNER.value, bot=bot_id,
+                  bot_account=1001, user='roschlynn@aiai.com', status=ACTIVITY_STATUS.ACTIVE.value).save()
+        BotAccess(accessor_email='rosch@didi.com', role=ACCESS_ROLES.DESIGNER.value, bot=bot_id,
+                  bot_account=1001, user='rosch@didi.com', status=ACTIVITY_STATUS.ACTIVE.value).save()
+        await AccountProcessor.process_leave_bot(bot_id, current_user=designer, account=designer.bot_account)
+        result = AuditLogData.objects(entity=UserActivityType.leave_bot.value,user=designer.email).first().to_mongo().to_dict()
+        assert result['action'] == AuditlogActions.ACTIVITY.value
+        assert result['data']['message'] == [f'User {designer.email} has left the bot.']
+
+    @pytest.mark.asyncio
+    async def test_process_leave_bot_owner_cannot_leave_bot_and_no_audit_log_made(self):
+        #Owner Account = 1001
+        bot = Bot(name='test_bot', account=1001, user='roschlynn@aiai.com').save()
+        bot_id = str(bot.id)
+        owner = UserModel(
+            email='roschlynn@aiai.com',
+            first_name='rosch',
+            last_name='dsouza',
+            account=1001,
+            is_onboarded=True,
+            active_bot=bot_id,
+            bot_account=1001,
+            status=True,
+            role=ACCESS_ROLES.OWNER.value
+        )
+        BotAccess(accessor_email='roschlynn@aiai.com', role=ACCESS_ROLES.OWNER.value, bot=bot_id,
+                  bot_account=1001, user='roschlynn@aiai.com', status=ACTIVITY_STATUS.ACTIVE.value).save()
+        with pytest.raises(AppException, match='Owner cannot leave the bot'):
+            await AccountProcessor.process_leave_bot(bot_id, current_user=owner, account=owner.bot_account)
+        result = AuditLogData.objects(entity=UserActivityType.leave_bot.value,user=owner.email, attributes__key="bot", attributes__value=bot_id)
+        assert result.count() == 0
+
+    @pytest.mark.asyncio
+    async def test_process_leave_bot_integration_token_no_audit_log_made(self):
+        bot = Bot(name='test_bot', account=1001, user='roschlynn@aiai.com').save()
+        bot_id = str(bot.id)
+        designer = UserModel(
+            email='rosch@didi.com',
+            first_name='rosch',
+            last_name='dsouz',
+            account=1002,
+            is_onboarded=True,
+            active_bot=bot_id,
+            bot_account=1001,
+            status=True,
+            role=ACCESS_ROLES.DESIGNER.value
+        )
+        BotAccess(accessor_email='roschlynn@aiai.com', role=ACCESS_ROLES.OWNER.value, bot=bot_id,
+                  bot_account=1001, user='roschlynn@aiai.com', status=ACTIVITY_STATUS.ACTIVE.value).save()
+        BotAccess(accessor_email='rosch@didi.com', role=ACCESS_ROLES.DESIGNER.value, bot=bot_id,
+                  bot_account=1001, user='rosch@didi.com', status=ACTIVITY_STATUS.ACTIVE.value).save()
+
+        Integration(name='test_token', bot=bot_id, user='rosch@didi.com',
+                    iat = datetime.datetime.utcnow(), role=ACCESS_ROLES.DESIGNER.value,
+                    status = INTEGRATION_STATUS.ACTIVE.value).save()
+        with pytest.raises(AppException, match="You must delete all your integration tokens before leaving the bot"):
+            await AccountProcessor.process_leave_bot(bot_id, current_user=designer, account=designer.bot_account)
+        result = AuditLogData.objects(entity=UserActivityType.leave_bot.value, user=designer.email,
+                                     attributes__key="bot", attributes__value=bot_id)
+        assert result.count() == 0
+
+    @pytest.mark.asyncio
+    async def test_process_leave_bot_does_not_exist_no_audit_log_made(self):
+        bot_id = str(ObjectId())
+        designer = UserModel(
+            email='rosch@didi.com',
+            first_name='rosch',
+            last_name='dsouz',
+            account=1002,
+            is_onboarded=True,
+            active_bot=bot_id,
+            bot_account=1001,
+            status=True,
+            role=ACCESS_ROLES.DESIGNER.value
+        )
+        with pytest.raises(DoesNotExist, match='Bot does not exists!'):
+            await AccountProcessor.process_leave_bot(bot_id, current_user=designer, account=designer.bot_account)
+        result = AuditLogData.objects(entity=UserActivityType.leave_bot.value, user=designer.email, attributes__key="bot",
+                                      attributes__value=bot_id)
+        assert result.count() == 0
 
     def test_transfer_ownership_to_non_member(self):
         bot_id = AccountProcessor.get_accessible_bot_details(pytest.account, "fshaikh@digite.com")['account_owned'][1][
