@@ -180,8 +180,8 @@ class TestReadPath:
                     src = open(os.path.join(root, name)).read()
                     if re.search(r"decrypt_message\([^)]*\.api_key", src) and "shared/kms" not in root:
                         offenders.append(os.path.join(root, name))
-        # get_llm_secret itself, and the platform-default openrouter lookup (no bot, so no entry applies)
-        assert sorted(offenders) == ["kairon/shared/admin/processor.py", "kairon/shared/pyscript/callback_pyscript_utils.py"]
+        # only get_llm_secret itself decrypts the record's api_key
+        assert sorted(offenders) == ["kairon/shared/admin/processor.py"]
 
     def test_no_consumer_returns_ciphertext_as_the_secret(self):
         ciphertexts = [i["ciphertext"] for i in KmsManager._get_collection().find_one({"bot": pytest.r_bot})["secrets"]]
