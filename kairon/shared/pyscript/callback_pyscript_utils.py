@@ -484,8 +484,10 @@ class CallbackScriptUtility:
                      user: str = None):
 
         import requests
+        from kairon.shared.admin.processor import Sysadmin
 
         llm_server_url = Utility.environment['llm']['url']
+        api_key = Sysadmin.get_llm_secret(llm_type, bot).get("api_key")
 
         payload = {
             "input_source": input_source,
@@ -495,7 +497,8 @@ class CallbackScriptUtility:
             "language": language,
             "parsing_instruction": prompt,
             "user": user,
-            "llm_type": llm_type
+            "llm_type": llm_type,
+            "api_key": api_key
         }
 
         response = requests.post(
@@ -522,10 +525,9 @@ class CallbackScriptUtility:
     @staticmethod
     def process_instruction(data_list, prompt, operation_type, model_id, llm_type: str = "openrouter",
                             bot: str = None, user: str = None):
-        from kairon.shared.admin.data_objects import LLMSecret
+        from kairon.shared.admin.processor import Sysadmin
 
-        doc = LLMSecret.objects(llm_type="openrouter").first()
-        api_key = Utility.decrypt_message(doc.api_key)
+        api_key = Sysadmin.get_llm_secret(llm_type, bot).get("api_key")
 
         if operation_type == "embedding":
 
@@ -556,7 +558,8 @@ class CallbackScriptUtility:
             payload = {
                 "user": user,
                 "hyperparameters": {"temperature": 0, "model": model_id},
-                "messages": [{"role": "user", "content": final_prompt}]
+                "messages": [{"role": "user", "content": final_prompt}],
+                "api_key": api_key
             }
             llm_server_url = Utility.environment['llm']['url']
             response = requests.request(method="POST",
@@ -667,11 +670,13 @@ class CallbackScriptUtility:
 
     @staticmethod
     def get_decision(llm_type: str, body: dict, bot: str = None):
+        from kairon.shared.admin.processor import Sysadmin
 
         payload = {
             "decision_request": body.get("decision_request"),
             "user": body.get("user"),
-            "invocation": body.get("invocation") or {}
+            "invocation": body.get("invocation") or {},
+            "api_key": Sysadmin.get_llm_secret(llm_type, bot).get("api_key")
         }
 
         rid = get_request_id()

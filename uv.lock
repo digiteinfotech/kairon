@@ -1339,6 +1339,22 @@ wheels = [
 ]
 
 [[package]]
+name = "google-cloud-kms"
+version = "2.24.2"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "google-api-core", extra = ["grpc"] },
+    { name = "google-auth" },
+    { name = "grpc-google-iam-v1" },
+    { name = "proto-plus" },
+    { name = "protobuf" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/0e/ba/26cfcae7549c75a920fb026c18cf2a193222c98b80b36d952380e73ecbf9/google_cloud_kms-2.24.2.tar.gz", hash = "sha256:e9e18bbfafd1a4035c76c03fb5ff03f4f57f596d08e1a9ede7e69ec0151b27a1", size = 285612, upload-time = "2024-07-30T21:24:51.63Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/2b/d4/b91367cce14225632565a3684f1d73f3bd462d32b4dc69150140a319a47b/google_cloud_kms-2.24.2-py2.py3-none-any.whl", hash = "sha256:368209b035dfac691a467c1cf50986d8b1b26cac1166bdfbaa25d738df91ff7b", size = 230726, upload-time = "2024-07-30T21:24:49.221Z" },
+]
+
+[[package]]
 name = "google-cloud-translate"
 version = "3.16.0"
 source = { registry = "https://pypi.org/simple" }
@@ -1908,6 +1924,7 @@ dependencies = [
     { name = "google-api-python-client" },
     { name = "google-apitools" },
     { name = "google-businessmessages" },
+    { name = "google-cloud-kms" },
     { name = "google-cloud-translate" },
     { name = "google-generativeai" },
     { name = "googlesearch-python" },
@@ -1958,6 +1975,7 @@ dependencies = [
     { name = "tensorflow-cpu", marker = "platform_machine == 'x86_64'" },
     { name = "tiktoken" },
     { name = "timeout-decorator" },
+    { name = "tink" },
     { name = "torch" },
     { name = "transformers" },
     { name = "twilio" },
@@ -2009,6 +2027,7 @@ requires-dist = [
     { name = "google-api-python-client", specifier = "==2.143.0" },
     { name = "google-apitools", specifier = "==0.5.32" },
     { name = "google-businessmessages", specifier = "==1.0.5" },
+    { name = "google-cloud-kms", specifier = "==2.24.2" },
     { name = "google-cloud-translate", specifier = "==3.16.0" },
     { name = "google-generativeai" },
     { name = "googlesearch-python", specifier = "==1.2.5" },
@@ -2059,6 +2078,7 @@ requires-dist = [
     { name = "tensorflow-cpu", marker = "platform_machine == 'x86_64'", specifier = "==2.12.0" },
     { name = "tiktoken", specifier = "==0.7.0" },
     { name = "timeout-decorator", specifier = "==0.5.0" },
+    { name = "tink", specifier = "==1.10.0" },
     { name = "torch", index = "https://download.pytorch.org/whl/cpu" },
     { name = "transformers", specifier = "==4.36.2" },
     { name = "twilio", specifier = ">=8.2.0" },
@@ -4579,6 +4599,20 @@ name = "timeout-decorator"
 version = "0.5.0"
 source = { registry = "https://pypi.org/simple" }
 sdist = { url = "https://files.pythonhosted.org/packages/80/f8/0802dd14c58b5d3d72bb9caa4315535f58787a1dc50b81bbbcaaa15451be/timeout-decorator-0.5.0.tar.gz", hash = "sha256:6a2f2f58db1c5b24a2cc79de6345760377ad8bdc13813f5265f6c3e63d16b3d7", size = 4754, upload-time = "2020-11-15T00:53:06.506Z" }
+
+[[package]]
+name = "tink"
+version = "1.10.0"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "absl-py" },
+    { name = "protobuf" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/fa/3a/aef82ff0cdb92418a42c1b889ef45a34d5ab5c9070508e4d0f449b1a915a/tink-1.10.0.tar.gz", hash = "sha256:43cf7dd1e77c3c55538083cd416c5c6f1958d601eaf11d8997d0d60f24f90653", size = 211411, upload-time = "2024-05-02T07:03:46.898Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/3a/ce/ab498df00dfb74488747d7d7f5fdf31dcb8d08b1553a4e17b71a6d9a54c0/tink-1.10.0-cp310-cp310-manylinux_2_17_aarch64.manylinux2014_aarch64.whl", hash = "sha256:6f7879047ca7ab386ff6ce02c95c267d895c27259b5d10dc9ca6b9627a151b84", size = 3105181, upload-time = "2024-05-02T07:03:06.668Z" },
+    { url = "https://files.pythonhosted.org/packages/4b/16/6f905bae0232f42669b44ae55ec9391f3208d918541b77187abae3665f88/tink-1.10.0-cp310-cp310-manylinux_2_17_x86_64.manylinux2014_x86_64.whl", hash = "sha256:f9c4993b89082943be973082c1dba6a777a128b2a116db3f265dc9c3f98f0f68", size = 3176305, upload-time = "2024-05-02T07:03:09.274Z" },
+]
 
 [[package]]
 name = "tokenizers"

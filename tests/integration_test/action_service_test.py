@@ -13200,6 +13200,7 @@ def test_prompt_action_response_action_with_prompt_question_from_slot_perplexity
             'invocation': "prompt_action",
             'media_ids': [],
             'should_process_media': False,
+            'api_key': mock.ANY,
         },
         headers={REQUEST_ID_HEADER: mock.ANY},
         timeout=Utility.environment['llm'].get('request_timeout', 30)

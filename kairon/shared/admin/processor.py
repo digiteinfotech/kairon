@@ -5,6 +5,7 @@ from kairon import Utility
 from kairon.exceptions import AppException
 from kairon.shared.actions.exception import ActionFailure
 from kairon.shared.admin.data_objects import BotSecrets, LLMSecret
+from kairon.shared.kms.reader import LlmSecretReader
 
 
 class Sysadmin:
@@ -50,7 +51,12 @@ class Sysadmin:
                 secret = LLMSecret.objects(llm_type=llm_type, bot__exists=False).get()
 
             result = {}
-            if not Utility.check_empty_string(secret.api_key):
+            # the bot's KMS manager item (if any) supplies the secret; everything else comes from the record.
+            # A KMS failure raises here on purpose: no fallback to the record's secret.
+            item_value = LlmSecretReader.read_item(bot, llm_type, "api_key")
+            if item_value is not None:
+                result['api_key'] = item_value
+            elif not Utility.check_empty_string(secret.api_key):
                 result['api_key'] = Utility.decrypt_message(secret.api_key)
             if not Utility.check_empty_string(secret.api_version):
                 result['api_version'] = secret.api_version
