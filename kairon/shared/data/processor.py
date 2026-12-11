@@ -8885,6 +8885,11 @@ class MongoProcessor:
         return bot_setting.get("pos_settings", {}).get("pos_enabled", False)
 
     @staticmethod
+    def is_crm_enabled(bot: str):
+        return Utility.is_exist(BotSettings, raise_error=False, check_base_fields=False, bot=bot, status=True,
+                                enable_crm=True)
+
+    @staticmethod
     def is_voice_enabled(bot: str):
         settings = MongoProcessor.get_bot_settings(bot, "")
         return settings.enable_voice or False

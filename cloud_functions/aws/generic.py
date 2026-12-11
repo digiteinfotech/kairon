@@ -50,15 +50,22 @@ def lambda_handler(event, context):
             },
         )
         print(task_response)
-        response = "success"
+        failures = task_response.get("failures") or []
+        if failures:
+            response = ", ".join(str(failure.get("reason")) for failure in failures)
+            status_code, status_description = 500, "500 Internal Server Error"
+        else:
+            response = "success"
+            status_code, status_description = 200, "200 OK"
     except Exception as e:
         response = str(e)
+        status_code, status_description = 500, "500 Internal Server Error"
         print(e)
 
 
     output = {
-        "statusCode": 200,
-        "statusDescription": "200 OK",
+        "statusCode": status_code,
+        "statusDescription": status_description,
         "isBase64Encoded": False,
         "headers": {
             "Content-Type": "text/html; charset=utf-8"

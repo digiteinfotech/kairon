@@ -36643,6 +36643,7 @@ def test_get_bot_settings():
                               'notification_scheduling_limit': 4,
                               'refresh_token_expiry': 60,
                               'rephrase_response': False,
+                              'enable_crm': False,
                               'live_agent_enabled': False,
                               'pos_settings': {
                                     'auto_accept': False,
@@ -36763,6 +36764,7 @@ def test_update_analytics_settings():
                               'notification_scheduling_limit': 4,
                               'refresh_token_expiry': 60,
                               'rephrase_response': False,
+                              'enable_crm': False,
                               'test_limit_per_day': 5,
                               'training_limit_per_day': 5, 'dynamic_broadcast_execution_timeout': 21600,
                               'website_data_generator_depth_search_limit': 2,

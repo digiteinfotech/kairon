@@ -1,5 +1,6 @@
 import ujson as json
 import os
+from unittest.mock import patch
 
 import moto
 import pytest
@@ -119,3 +120,18 @@ def test_upload_event_2():
     del os.environ["TASK_DEFINITION"]
     del os.environ["SUBNETS"]
     del os.environ["CONTAINER_NAME"]
+
+
+@pytest.mark.parametrize("outcome,status,body", [
+    ({"return_value": {"tasks": [{}], "failures": []}}, 200, "success"),
+    ({"return_value": {"tasks": [], "failures": [{"reason": "RESOURCE:MEMORY"}]}}, 500, "RESOURCE:MEMORY"),
+    ({"side_effect": RuntimeError("AccessDenied")}, 500, "AccessDenied"),
+])
+def test_a_task_that_did_not_start_is_reported_as_a_failure(outcome, status, body):
+    with patch.object(generic, "client") as ecs:
+        ecs.return_value.run_task.configure_mock(**outcome)
+        response = generic.lambda_handler([{"name": "BOT", "value": "b"}], None)
+
+    assert (response["statusCode"], response["body"]) == (status, body)
+    overrides = ecs.return_value.run_task.call_args.kwargs["overrides"]["containerOverrides"][0]
+    assert overrides["environment"] == [{"name": "BOT", "value": "b"}]
