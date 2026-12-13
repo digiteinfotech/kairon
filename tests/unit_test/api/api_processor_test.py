@@ -230,7 +230,7 @@ class TestAccountProcessor:
         assert Responses.objects(name='utter_default', bot=bot['_id'].__str__(), status=True).get()
 
     def test_add_member_already_exists(self):
-        bot_id = AccountProcessor.get_accessible_bot_details(pytest.account, "fshaikh@digite.com")['account_owned'][1][
+        bot_id = AccountProcessor.get_accessible_bot_details(pytest.account, "fshaikh@digite.com")['account_owned'][0][
             '_id']
         with pytest.raises(AppException, match='User is already a collaborator'):
             AccountProcessor.allow_bot_and_generate_invite_url(bot_id, "fshaikh@digite.com", 'testAdmin',
@@ -242,7 +242,7 @@ class TestAccountProcessor:
                                                                pytest.account)
 
     def test_list_bot_accessors_1(self):
-        bot_id = AccountProcessor.get_accessible_bot_details(pytest.account, "fshaikh@digite.com")['account_owned'][1][
+        bot_id = AccountProcessor.get_accessible_bot_details(pytest.account, "fshaikh@digite.com")['account_owned'][0][
             '_id']
         accessors = list(AccountProcessor.list_bot_accessors(bot_id))
         assert len(accessors) == 1
@@ -254,7 +254,7 @@ class TestAccountProcessor:
         assert accessors[0]['timestamp']
 
     def test_update_bot_access_modify_bot_owner_access(self):
-        bot_id = AccountProcessor.get_accessible_bot_details(pytest.account, "fshaikh@digite.com")['account_owned'][1][
+        bot_id = AccountProcessor.get_accessible_bot_details(pytest.account, "fshaikh@digite.com")['account_owned'][0][
             '_id']
         with pytest.raises(AppException, match='Ownership modification denied'):
             AccountProcessor.update_bot_access(bot_id, "fshaikh@digite.com", 'testAdmin',
@@ -264,7 +264,7 @@ class TestAccountProcessor:
                                                ACCESS_ROLES.ADMIN.value, ACTIVITY_STATUS.ACTIVE.value)
 
     def test_update_bot_access_user_not_exists(self):
-        bot_id = AccountProcessor.get_accessible_bot_details(pytest.account, "fshaikh@digite.com")['account_owned'][1][
+        bot_id = AccountProcessor.get_accessible_bot_details(pytest.account, "fshaikh@digite.com")['account_owned'][0][
             '_id']
         BotAccess(bot=bot_id, accessor_email="udit.pandey@digite.com", user='test',
                   role='designer', status='invite_not_accepted', bot_account=pytest.account).save()
@@ -274,7 +274,7 @@ class TestAccountProcessor:
 
     def test_update_bot_access_invite_not_accepted(self, monkeypatch):
         monkeypatch.setitem(Utility.email_conf["email"], "enable", True)
-        bot_id = AccountProcessor.get_accessible_bot_details(pytest.account, "fshaikh@digite.com")['account_owned'][1][
+        bot_id = AccountProcessor.get_accessible_bot_details(pytest.account, "fshaikh@digite.com")['account_owned'][0][
             '_id']
         User(email='udit.pandey@digite.com', first_name='udit', last_name='pandey', password='124556779', account=10,
              user='udit.pandey@digite.com').save()
@@ -291,7 +291,7 @@ class TestAccountProcessor:
         assert invite[0]['bot_name'] == 'test_version_2'
 
     def test_accept_bot_access_invite_user_not_exists(self):
-        bot_id = AccountProcessor.get_accessible_bot_details(pytest.account, "fshaikh@digite.com")['account_owned'][1][
+        bot_id = AccountProcessor.get_accessible_bot_details(pytest.account, "fshaikh@digite.com")['account_owned'][0][
             '_id']
         token = Utility.generate_token("pandey.udit867@gmail.com")
         with pytest.raises(DoesNotExist, match='User does not exist!'):
@@ -301,7 +301,7 @@ class TestAccountProcessor:
         AccountProcessor.add_account('pandey.udit867@gmail.com', 'pandey.udit867@gmail.com')
         User(email='pandey.udit867@gmail.com', first_name='udit', last_name='pandey', password='124556779', account=10,
              user='pandey.udit867@gmail.com').save()
-        bot_id = AccountProcessor.get_accessible_bot_details(pytest.account, "fshaikh@digite.com")['account_owned'][1][
+        bot_id = AccountProcessor.get_accessible_bot_details(pytest.account, "fshaikh@digite.com")['account_owned'][0][
             '_id']
         with pytest.raises(AppException, match='User not yet invited to collaborate'):
             AccountProcessor.update_bot_access(bot_id, "pandey.udit867@gmail.com",
@@ -313,7 +313,7 @@ class TestAccountProcessor:
 
         monkeypatch.setattr(AccountProcessor, 'get_user_details', _mock_get_user)
 
-        bot_id = AccountProcessor.get_accessible_bot_details(pytest.account, "fshaikh@digite.com")['account_owned'][1][
+        bot_id = AccountProcessor.get_accessible_bot_details(pytest.account, "fshaikh@digite.com")['account_owned'][0][
             '_id']
         token = Utility.generate_token("udit.pandey@digite.com")
         AccountProcessor.validate_request_and_accept_bot_access_invite(token, bot_id)
@@ -326,7 +326,7 @@ class TestAccountProcessor:
 
     def test_update_bot_access(self):
         account_bot_info = \
-            AccountProcessor.get_accessible_bot_details(pytest.account, "fshaikh@digite.com")['account_owned'][1]
+            AccountProcessor.get_accessible_bot_details(pytest.account, "fshaikh@digite.com")['account_owned'][0]
         assert account_bot_info['role'] == 'owner'
         bot_id = account_bot_info['_id']
 
@@ -349,7 +349,7 @@ class TestAccountProcessor:
 
     def test_update_bot_access_invalid_role(self):
         account_bot_info = \
-            AccountProcessor.get_accessible_bot_details(pytest.account, "fshaikh@digite.com")['account_owned'][1]
+            AccountProcessor.get_accessible_bot_details(pytest.account, "fshaikh@digite.com")['account_owned'][0]
         assert account_bot_info['role'] == 'owner'
         bot_id = account_bot_info['_id']
 
@@ -359,7 +359,7 @@ class TestAccountProcessor:
 
     def test_update_bot_access_to_same_role(self):
         account_bot_info = \
-            AccountProcessor.get_accessible_bot_details(pytest.account, "fshaikh@digite.com")['account_owned'][1]
+            AccountProcessor.get_accessible_bot_details(pytest.account, "fshaikh@digite.com")['account_owned'][0]
         assert account_bot_info['role'] == 'owner'
         bot_id = account_bot_info['_id']
 
@@ -373,14 +373,14 @@ class TestAccountProcessor:
 
         monkeypatch.setattr(AccountProcessor, 'get_user_details', _mock_get_user)
 
-        bot_id = AccountProcessor.get_accessible_bot_details(pytest.account, "fshaikh@digite.com")['account_owned'][1][
+        bot_id = AccountProcessor.get_accessible_bot_details(pytest.account, "fshaikh@digite.com")['account_owned'][0][
             '_id']
         token = Utility.generate_token("pandey.udit867@gmail.com")
         with pytest.raises(AppException, match='No pending invite found for this bot and user'):
             AccountProcessor.validate_request_and_accept_bot_access_invite(token, bot_id)
 
     def test_accept_bot_access_invite_token_expired(self):
-        bot_id = AccountProcessor.get_accessible_bot_details(pytest.account, "fshaikh@digite.com")['account_owned'][1][
+        bot_id = AccountProcessor.get_accessible_bot_details(pytest.account, "fshaikh@digite.com")['account_owned'][0][
             '_id']
         token = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxMjM0NTY3ODkwIiwibmFtZSI6InBhbmRleS51ZGl0ODY3QGdtYWlsLmNvbSIsImV4cCI6MTUxNjIzOTAyMn0.dP8a4rHXb9dBrPFKfKD3_tfKu4NdwfSz213F15qej18'
         with pytest.raises(AppException, match='Invalid token'):
@@ -392,7 +392,7 @@ class TestAccountProcessor:
             AccountProcessor.validate_request_and_accept_bot_access_invite(token, '61cb4e2f7c7ac78d2fa8fab7')
 
     def test_list_bot_accessors_2(self):
-        bot_id = AccountProcessor.get_accessible_bot_details(pytest.account, "fshaikh@digite.com")['account_owned'][1][
+        bot_id = AccountProcessor.get_accessible_bot_details(pytest.account, "fshaikh@digite.com")['account_owned'][0][
             '_id']
         accessors = list(AccountProcessor.list_bot_accessors(bot_id))
         assert accessors[0]['accessor_email'] == 'fshaikh@digite.com'
@@ -415,7 +415,7 @@ class TestAccountProcessor:
                                                                ACCESS_ROLES.OWNER.value)
 
     def test_transfer_ownership(self):
-        bot_id = AccountProcessor.get_accessible_bot_details(pytest.account, "fshaikh@digite.com")['account_owned'][1][
+        bot_id = AccountProcessor.get_accessible_bot_details(pytest.account, "fshaikh@digite.com")['account_owned'][0][
             '_id']
         AccountProcessor.transfer_ownership(pytest.account, bot_id, "fshaikh@digite.com", 'udit.pandey@digite.com')
         accessors = list(AccountProcessor.list_bot_accessors(bot_id))
@@ -445,8 +445,51 @@ class TestAccountProcessor:
         assert accessors[1]['user'] == 'udit.pandey@digite.com'
         assert AccountProcessor.get_bot_and_validate_status(bot_id)['account'] == pytest.account
 
+    def test_sorting_as_per_time_of_creation_for_own_bots(self):
+        timestamp1 = datetime.datetime(2026, 12, 10, 9, 30)
+        timestamp2 = datetime.datetime(2026, 12, 7, 12, 15)
+        timestamp3 = datetime.datetime(2026, 12, 9, 9, 45)
+
+        bot1 = Bot(name='newest_bot', account=9001, user='roschlynn@aidi.com', timestamp=timestamp1).save()
+        bot2 = Bot(name='oldest_bot', account=9001, user='roschlynn@aidi.com', timestamp=timestamp2).save()
+        bot3 = Bot(name='middle_bot', account=9001, user='roschlynn@aidi.com', timestamp=timestamp3).save()
+
+        all_bots = list(AccountProcessor.list_bots(9001))
+        assert len(all_bots) == 3
+        assert all_bots[0]['name'] == 'newest_bot'
+        assert all_bots[1]['name'] == 'middle_bot'
+        assert all_bots[2]['name'] == 'oldest_bot'
+        assert (all_bots[0]['timestamp'] > all_bots[1]['timestamp'] > all_bots[2]['timestamp'])
+
+    def test_sorting_as_per_time_of_creation_for_shared_bots(self):
+        timestamp1 = datetime.datetime(2026, 12, 3, 9, 15)
+        timestamp2 = datetime.datetime(2026, 12, 4, 5, 15)
+        timestamp3 = datetime.datetime(2026, 12, 1, 4, 20)
+
+        bot1 = Bot(name='middle_bot', account=9002, user='roschlynn@diai.com', timestamp=timestamp1).save()
+        bot2 = Bot(name='newest_bot', account=9002, user='roschlynn@diai.com', timestamp=timestamp2).save()
+        bot3 = Bot(name='oldest_bot', account=9002, user='roschlynn@diai.com', timestamp=timestamp3).save()
+
+        bot1_id = str(bot1.id)
+        bot2_id = str(bot2.id)
+        bot3_id = str(bot3.id)
+
+        BotAccess(accessor_email='roschlynn@abc.com', role=ACCESS_ROLES.DESIGNER.value, bot=bot1_id,
+                  bot_account=9002, user='roschlynn@abc.com', status=ACTIVITY_STATUS.ACTIVE.value).save()
+        BotAccess(accessor_email='roschlynn@abc.com', role=ACCESS_ROLES.DESIGNER.value, bot=bot2_id,
+                  bot_account=9002, user='roschlynn@abc.com', status=ACTIVITY_STATUS.ACTIVE.value).save()
+        BotAccess(accessor_email='roschlynn@abc.com', role=ACCESS_ROLES.DESIGNER.value, bot=bot3_id,
+                  bot_account=9002, user='roschlynn@abc.com', status=ACTIVITY_STATUS.ACTIVE.value).save()
+
+        shared_bots = AccountProcessor.get_accessible_bot_details(9004, 'roschlynn@abc.com')
+
+        assert shared_bots['shared'][0]['name'] == 'newest_bot'
+        assert shared_bots['shared'][1]['name'] == 'middle_bot'
+        assert shared_bots['shared'][2]['name'] == 'oldest_bot'
+        assert shared_bots['shared'][0]['timestamp'] > shared_bots['shared'][1]['timestamp'] > shared_bots['shared'][2]['timestamp']
+
     def test_transfer_ownership_to_non_member(self):
-        bot_id = AccountProcessor.get_accessible_bot_details(pytest.account, "fshaikh@digite.com")['account_owned'][1][
+        bot_id = AccountProcessor.get_accessible_bot_details(pytest.account, "fshaikh@digite.com")['account_owned'][0][
             '_id']
         User(email='udit@demo.ai', first_name='udit', last_name='pandey', password='124556779', account=10,
              user='udit@demo.ai').save()
@@ -454,13 +497,13 @@ class TestAccountProcessor:
             AccountProcessor.transfer_ownership(pytest.account, bot_id, "fshaikh@digite.com", 'udit@demo.ai')
 
     def test_remove_bot_access_not_a_member(self):
-        bot_id = AccountProcessor.get_accessible_bot_details(pytest.account, "fshaikh@digite.com")['account_owned'][1][
+        bot_id = AccountProcessor.get_accessible_bot_details(pytest.account, "fshaikh@digite.com")['account_owned'][0][
             '_id']
         with pytest.raises(AppException, match='User not a collaborator to this bot'):
             AccountProcessor.remove_bot_access(bot_id, accessor_email='pandey.udit867@gmail.com')
 
     def test_remove_bot_access(self):
-        bot_id = AccountProcessor.get_accessible_bot_details(pytest.account, "fshaikh@digite.com")['account_owned'][1][
+        bot_id = AccountProcessor.get_accessible_bot_details(pytest.account, "fshaikh@digite.com")['account_owned'][0][
             '_id']
         assert not AccountProcessor.remove_bot_access(bot_id, accessor_email='udit.pandey@digite.com')
         assert len(list(AccountProcessor.list_bot_accessors(bot_id))) == 1
@@ -481,16 +524,16 @@ class TestAccountProcessor:
 
     def test_list_bots_2(self):
         bot = list(AccountProcessor.list_bots(pytest.account))
-        assert bot[0]['name'] == 'test'
-        assert bot[0]['_id']
-        assert bot[1]['name'] == 'test_version_2'
+        assert bot[1]['name'] == 'test'
         assert bot[1]['_id']
+        assert bot[0]['name'] == 'test_version_2'
+        assert bot[0]['_id']
 
     def test_update_bot_name(self):
         AccountProcessor.update_bot(name='test_bot', bot=pytest.bot)
         bot = list(AccountProcessor.list_bots(pytest.account))
-        assert bot[0]['name'] == 'test_bot'
-        assert bot[0]['_id']
+        assert bot[1]['name'] == 'test_bot'
+        assert bot[1]['_id']
 
     def test_update_bot_not_exists(self):
         with pytest.raises(AppException):
@@ -506,7 +549,7 @@ class TestAccountProcessor:
 
     def test_delete_bot(self):
         bot = list(AccountProcessor.list_bots(pytest.account))
-        pytest.deleted_bot = bot[1]['_id']
+        pytest.deleted_bot = bot[0]['_id']
         AccountProcessor.delete_bot(pytest.deleted_bot)
         with pytest.raises(DoesNotExist):
             Bot.objects(id=pytest.deleted_bot, status=True).get()

@@ -1609,15 +1609,15 @@ def test_list_bots():
         "/api/account/bot",
         headers={"Authorization": pytest.token_type + " " + pytest.access_token},
     ).json()
-    pytest.bot = response["data"]["account_owned"][0]["_id"]
-    assert response["data"]["account_owned"][0]["user"] == "integration@demo.ai"
-    assert response["data"]["account_owned"][0]["timestamp"]
-    assert response["data"]["account_owned"][0]["name"] == "Hi-Hello"
-    assert response["data"]["account_owned"][0]["_id"]
+    pytest.bot = response["data"]["account_owned"][1]["_id"]
     assert response["data"]["account_owned"][1]["user"] == "integration@demo.ai"
     assert response["data"]["account_owned"][1]["timestamp"]
-    assert response["data"]["account_owned"][1]["name"] == "covid-bot"
+    assert response["data"]["account_owned"][1]["name"] == "Hi-Hello"
     assert response["data"]["account_owned"][1]["_id"]
+    assert response["data"]["account_owned"][0]["user"] == "integration@demo.ai"
+    assert response["data"]["account_owned"][0]["timestamp"]
+    assert response["data"]["account_owned"][0]["name"] == "covid-bot"
+    assert response["data"]["account_owned"][0]["_id"]
     assert response["data"]["shared"] == []
 
 
@@ -19443,9 +19443,9 @@ def test_update_bot_name():
         headers={"Authorization": pytest.token_type + " " + pytest.access_token},
     ).json()
     assert len(response["data"]) == 2
-    pytest.bot = response["data"]["account_owned"][0]["_id"]
-    assert response["data"]["account_owned"][0]["name"] == "Hi-Hello-bot"
-    assert response["data"]["account_owned"][1]["name"] == "covid-bot"
+    pytest.bot = response["data"]["account_owned"][1]["_id"]
+    assert response["data"]["account_owned"][1]["name"] == "Hi-Hello-bot"
+    assert response["data"]["account_owned"][0]["name"] == "covid-bot"
 
 
 @pytest.fixture()
@@ -25686,7 +25686,7 @@ def test_train_insufficient_data(monkeypatch):
         "/api/account/bot",
         headers={"Authorization": pytest.token_type + " " + pytest.access_token},
     ).json()
-    pytest.bot_sample = response["data"]["account_owned"][3]["_id"]
+    pytest.bot_sample = response["data"]["account_owned"][0]["_id"]
 
     response_story = client.get(
         f"/api/bot/{pytest.bot_sample}/stories",
@@ -25725,7 +25725,7 @@ def test_delete_bot():
         "/api/account/bot",
         headers={"Authorization": pytest.token_type + " " + pytest.access_token},
     ).json()
-    bot = response["data"]["account_owned"][1]["_id"]
+    bot = response["data"]["account_owned"][0]["_id"]
 
     response = client.delete(
         f"/api/account/bot/{bot}",
@@ -34741,7 +34741,7 @@ def test_integration_token_from_one_bot_on_another_bot():
     assert len(response["data"]["account_owned"]) == 1
     assert len(response["data"]["shared"]) == 3
     bot1 = response["data"]["account_owned"][0]["_id"]
-    bot2 = response["data"]["shared"][0]["_id"]
+    bot2 = response["data"]["shared"][2]["_id"]
 
     response = client.post(
         f"/api/auth/{bot2}/integration/token",
@@ -39594,7 +39594,7 @@ def test_generate_limited_access_temporary_token():
         "/api/account/bot",
         headers={"Authorization": pytest.token_type + " " + pytest.access_token},
     ).json()
-    bot_2 = response["data"]["account_owned"][1]["_id"]
+    bot_2 = response["data"]["account_owned"][0]["_id"]
 
     response = client.get(
         f"/api/bot/{bot_2}/chat/client/config/{token}",
@@ -42288,3 +42288,183 @@ def test_redoc_headers():
         "cross-origin-resource-policy": "same-origin",
         "access-control-allow-origin": "*"
     }
+
+def test_sorting_as_per_time_of_creation_for_own_bots():
+    response = client.post(
+        "/api/account/registration",
+        json={
+            "email": "rdsouza_admin@digite.com",
+            "first_name": "R",
+            "last_name": "Dsouza",
+            "password": "Welcome@10",
+            "confirm_password": "Welcome@10",
+            "account": "rdsouza_admin",
+            "accepted_privacy_policy": True,
+            "accepted_terms": True,
+            "accepted_ai_guidelines": True
+        },
+    )
+    actual = response.json()
+    assert actual["message"] == "Account Registered!"
+
+    response = client.post(
+        "/api/auth/login",
+        data={"username": "rdsouza_admin@digite.com", "password": "Welcome@10"},
+    )
+
+    actual = response.json()
+    assert "access_token" in actual["data"]
+    assert actual["success"]
+
+    response = client.post(
+        "/api/account/bot",
+        json={"name": "rdsouzabot1"},
+        headers={
+            "Authorization": f"{actual['data']['token_type']}" + " " + f"{actual['data']['access_token']}"
+        },
+    ).json()
+
+    response = client.post(
+        url="/api/account/bot",
+        json={"name": "rdsouzabot2"},
+        headers={
+            "Authorization": f"{actual['data']['token_type']}" + " " + f"{actual['data']['access_token']}"
+        },
+    ).json()
+
+    response = client.post(
+        url="/api/account/bot",
+        json={"name": "rdsouzabot3"},
+        headers={
+            "Authorization": f"{actual['data']['token_type']}" + " " + f"{actual['data']['access_token']}"
+        },
+    ).json()
+
+    response = client.get(
+        "/api/account/bot",
+        headers={"Authorization": f"{actual['data']['token_type']}" + " " + f"{actual['data']['access_token']}"},
+    ).json()
+
+    assert response["data"]["account_owned"][0]["name"] == "rdsouzabot3"
+    assert response["data"]["account_owned"][1]["name"] == "rdsouzabot2"
+    assert response["data"]["account_owned"][2]["name"] == "rdsouzabot1"
+
+def test_sorting_as_per_time_of_creation_for_shared_bots():
+    response = client.post(
+        "/api/account/registration",
+        json={
+            "email": "roschlynn@digite.com",
+            "first_name": "Roschlynn",
+            "last_name": "Dsouza",
+            "password": "Welcome@10",
+            "confirm_password": "Welcome@10",
+            "account": "Roschlynn_Owner",
+            "accepted_privacy_policy": True,
+            "accepted_terms": True,
+            "accepted_ai_guidelines": True
+        },
+    )
+    actual = response.json()
+    assert actual["message"] == "Account Registered!"
+
+    response = client.post(
+        "/api/auth/login",
+        data={"username": "roschlynn@digite.com", "password": "Welcome@10"},
+    )
+
+    actual = response.json()
+    assert "access_token" in actual["data"]
+    assert actual["success"]
+    owner_token_type = actual['data']['token_type']
+    owner_token_value = actual['data']['access_token']
+
+    response = client.post(
+        "/api/account/bot",
+        json={"name": "roschbot1"},
+        headers={
+            "Authorization": f"{owner_token_type}" + " " + f"{owner_token_value}"
+        },
+    ).json()
+
+    bot1_id = response['data']['bot_id']
+
+    response = client.post(
+        "/api/account/bot",
+        json={"name": "roschbot2"},
+        headers={
+            "Authorization": f"{owner_token_type}" + " " + f"{owner_token_value}"
+        },
+    ).json()
+    bot2_id = response['data']['bot_id']
+
+    response = client.post(
+        "/api/account/bot",
+        json={"name": "roschbot3"},
+        headers={
+            "Authorization": f"{owner_token_type}" + " " + f"{owner_token_value}"
+        },
+    ).json()
+    bot3_id = response['data']['bot_id']
+
+    response = client.post(
+        "/api/account/registration",
+        json={
+            "email": "michael@digite.com",
+            "first_name": "Michael",
+            "last_name": "Dsouza",
+            "password": "Welcome@20",
+            "confirm_password": "Welcome@20",
+            "account": "Michael_Collaborator",
+            "accepted_privacy_policy": True,
+            "accepted_terms": True,
+            "accepted_ai_guidelines": True
+        },
+    )
+    actual = response.json()
+    assert actual["message"] == "Account Registered!"
+
+    response = client.post(
+        "/api/auth/login",
+        data={"username": "michael@digite.com", "password": "Welcome@20"},
+    )
+
+    actual = response.json()
+    assert "access_token" in actual["data"]
+    assert actual["success"]
+    collaborator_token_type = actual['data']['token_type']
+    collaborator_token_value = actual['data']['access_token']
+
+    response = client.post(
+        f"/api/user/{bot1_id}/member",
+        json={"email": "michael@digite.com", "role": "tester"},
+        headers={
+            "Authorization": f"{owner_token_type}" + " " + f"{owner_token_value}"
+        },
+    ).json()
+
+    response = client.post(
+        f"/api/user/{bot2_id}/member",
+        json={"email": "michael@digite.com", "role": "tester"},
+        headers={
+            "Authorization": f"{owner_token_type}" + " " + f"{owner_token_value}"
+        }
+    ).json()
+
+    response = client.post(
+        f"/api/user/{bot3_id}/member",
+        json={"email": "michael@digite.com", "role": "tester"},
+        headers={
+            "Authorization": f"{owner_token_type}" + " " + f"{owner_token_value}"
+        },
+    ).json()
+
+    response = client.get(
+        "/api/account/bot",
+        headers={"Authorization": f"{collaborator_token_type}" + " " + f"{collaborator_token_value}"},
+    ).json()
+
+    assert len(response['data']['shared']) == 3
+    assert response['data']['shared'][0]['name'] == 'roschbot3'
+    assert response['data']['shared'][1]['name'] == 'roschbot2'
+    assert response['data']['shared'][2]['name'] == 'roschbot1'
+    assert response['data']['shared'][0]['timestamp'] > response['data']['shared'][1]['timestamp'] > response['data']['shared'][2]['timestamp']
