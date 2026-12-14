@@ -1716,3 +1716,35 @@ class TestRegisterCustomerIfNewHook:
                     handler = Whatsapp(self.CHANNEL_CONFIG)
                     await handler.handle_meta_payload(payment_payload, dict(self.META), self.BOT)
         reg_mock.assert_called_once_with(self.BOT, business_number)
+
+
+class TestSaveWhatsappAuditLogBroadcastHistory:
+
+    @pytest.mark.parametrize("payload,expected", [
+        ({"id": "wamid.1", "status": "sent"}, None),
+        ({"id": "wamid.1", "status": "delivered"}, None),
+        ({"id": "wamid.1", "status": "read"}, STATUSES.SUCCESS.value),
+        ({"id": "wamid.1", "status": "failed"}, STATUSES.FAIL.value),
+        ({"id": "wamid.1", "status": "failed", "errors": [{"code": 131026}]}, STATUSES.FAIL.value),
+        ({"id": "wamid.1", "status": "sent", "errors": [{"code": 1}]}, STATUSES.FAIL.value),
+        ({"status": "read"}, None),
+    ])
+    def test_webhook_status_to_history_mapping(self, payload, expected):
+        from kairon.shared.chat.processor import ChatDataProcessor
+        with patch("kairon.shared.chat.processor.ChannelLogs"), \
+             patch("kairon.shared.chat.processor.MessageBroadcastProcessor.get_campaign_id", return_value=None), \
+             patch("kairon.shared.chat.processor.MessageBroadcastProcessor.update_broadcast_history_status") as upd:
+            ChatDataProcessor.save_whatsapp_audit_log(dict(payload), "bot1", "9190001", "9190002", "whatsapp")
+        if expected is None:
+            upd.assert_not_called()
+        else:
+            upd.assert_called_once_with("bot1", "wamid.1", expected)
+
+    def test_gupshup_gs_id_used_for_history_update(self):
+        from kairon.shared.chat.processor import ChatDataProcessor
+        with patch("kairon.shared.chat.processor.ChannelLogs"), \
+             patch("kairon.shared.chat.processor.MessageBroadcastProcessor.get_campaign_id", return_value=None), \
+             patch("kairon.shared.chat.processor.MessageBroadcastProcessor.update_broadcast_history_status") as upd:
+            ChatDataProcessor.save_whatsapp_audit_log(
+                {"gs_id": "gs-1", "id": "wamid.9", "status": "read"}, "bot1", "9190001", "9190002", "whatsapp")
+        upd.assert_called_once_with("bot1", "gs-1", STATUSES.SUCCESS.value)

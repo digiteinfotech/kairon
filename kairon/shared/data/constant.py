@@ -116,6 +116,7 @@ class STATUSES(str, Enum):
     FAIL = "Failed"
     PARTIAL_SUCCESS = "Partial_Success"
     PASSED = "PASSED"
+    INITIATED = "Initiated"
 
 
 class SYNC_STATUS(str, Enum):
