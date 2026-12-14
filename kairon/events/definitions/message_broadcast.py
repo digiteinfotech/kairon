@@ -1,4 +1,3 @@
-import time
 from datetime import datetime
 from typing import Text, Dict
 from zoneinfo import ZoneInfo
@@ -75,12 +74,14 @@ class MessageBroadcastEvent(ScheduledEventsBase):
             exception = str(e)
             status = EVENT_STATUS.FAIL.value
         finally:
-            time.sleep(5)
-            MessageBroadcastProcessor.insert_status_received_on_channel_webhook(reference_id, config["name"],
-                                                                                config["retry_count"])
-            MessageBroadcastProcessor.add_event_log(
-                self.bot, MessageBroadcastLogType.common.value, reference_id, status=status, exception=exception
-            )
+            if reference_id and config:
+                MessageBroadcastProcessor.insert_status_received_on_channel_webhook(
+                    reference_id, config["name"], config.get("retry_count", 0))
+            if reference_id:
+                MessageBroadcastProcessor.add_event_log(
+                    self.bot, MessageBroadcastLogType.common.value, reference_id,
+                    status=status, exception=exception
+                )
             if config:
                 scheduler_config = config.get("scheduler_config")
                 if not scheduler_config or scheduler_config.get("expression_type") != "cron":

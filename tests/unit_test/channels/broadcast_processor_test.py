@@ -1,12 +1,14 @@
 import os
-from datetime import datetime, timedelta
 from unittest.mock import patch, MagicMock
 
+import mongomock
 import pytest
 from bson import ObjectId
 from mongoengine import connect, ValidationError, DoesNotExist
 
 from kairon.exceptions import AppException
+from kairon.shared.chat.data_objects import ChannelLogs
+from kairon.shared.constants import ChannelTypes
 from kairon.shared.chat.broadcast.data_objects import MessageBroadcastLogs, MessageBroadcastSettings
 from kairon.shared.chat.broadcast.processor import MessageBroadcastProcessor
 from kairon.shared.data.constant import STATUSES
@@ -650,6 +652,153 @@ class TestMessageBroadcastProcessor:
         ) as mock_factory:
             MessageBroadcastProcessor.fetch_broadcast_media_ids(bot, user)
         mock_factory.assert_called_once_with("360dialog")
+
+
+class TestBroadcastHistoryLifecycle:
+
+    @pytest.fixture(autouse=True, scope='class')
+    def setup(self):
+        os.environ["system_file"] = "./tests/testing_data/system.yaml"
+        Utility.load_environment()
+        Utility.load_system_metadata()
+        connect(**Utility.mongoengine_connection(Utility.environment['database']["url"]))
+
+    @pytest.fixture
+    def history(self):
+        coll = mongomock.MongoClient().get_database("conv").get_collection("flattened_conversations")
+        with patch.object(MessageBroadcastProcessor, "get_db_client", return_value=coll):
+            yield coll
+
+    @staticmethod
+    def _send_log(bot, ref, recipient, api_response, **extra):
+        return MessageBroadcastLogs(
+            reference_id=ref, log_type="send", bot=bot, api_response=api_response, recipient=recipient,
+            template_name="tmpl", template_params=[{"type": "body"}], template=[{"type": "BODY"}],
+            status="Success", retry_count=0, **extra).save()
+
+    @staticmethod
+    def _channel_log(bot, wamid, status, errors=None):
+        ChannelLogs(type=ChannelTypes.WHATSAPP.value, status=status, message_id=wamid, bot=bot,
+                    user="919000000000", errors=errors or []).save()
+
+    @staticmethod
+    def _seed(history, bot, wamid, sender="919000000001", status=STATUSES.INITIATED.value):
+        MessageBroadcastProcessor.log_broadcast_in_conversation_history(
+            "tmpl", sender, [], [], status, history, bot, message_id=wamid, reference_id="ref")
+
+    def test_history_created_initiated_for_each_recipient_without_webhook(self, history):
+        bot, ref = "bh_create", "ref_create"
+        self._send_log(bot, ref, "919000000001", {"messages": [{"id": "wamid.A1"}]})
+        self._send_log(bot, ref, "919000000002", {"messages": [{"id": "wamid.A2"}]})
+        MessageBroadcastProcessor.insert_status_received_on_channel_webhook(ref, "camp", 0)
+        docs = {d["message_id"]: d for d in history.find({"bot": bot})}
+        assert set(docs) == {"wamid.A1", "wamid.A2"}
+        assert docs["wamid.A1"]["sender_id"] == "919000000001"
+        assert docs["wamid.A2"]["sender_id"] == "919000000002"
+        for d in docs.values():
+            assert d["type"] == "broadcast"
+            assert d["status"] == STATUSES.INITIATED.value
+            assert d["reference_id"] == ref
+            assert d["data"] == {"name": "tmpl", "template": [{"type": "BODY"}],
+                                 "template_params": [{"type": "body"}]}
+
+    def test_reconcile_twice_does_not_duplicate_or_reset_status(self, history):
+        bot, ref = "bh_dup", "ref_dup"
+        self._send_log(bot, ref, "919000000001", {"messages": [{"id": "wamid.B1"}]})
+        MessageBroadcastProcessor.insert_status_received_on_channel_webhook(ref, "camp", 0)
+        history.update_one({"message_id": "wamid.B1"}, {"$set": {"status": STATUSES.SUCCESS.value}})
+        MessageBroadcastProcessor.insert_status_received_on_channel_webhook(ref, "camp", 0)
+        docs = list(history.find({"bot": bot}))
+        assert len(docs) == 1
+        assert docs[0]["status"] == STATUSES.SUCCESS.value
+
+    def test_sent_and_delivered_only_keep_initiated(self, history):
+        bot, ref = "bh_sd", "ref_sd"
+        self._send_log(bot, ref, "919000000001", {"messages": [{"id": "wamid.D1"}]})
+        self._channel_log(bot, "wamid.D1", "sent")
+        self._channel_log(bot, "wamid.D1", "delivered")
+        MessageBroadcastProcessor.insert_status_received_on_channel_webhook(ref, "camp", 0)
+        assert history.find_one({"bot": bot})["status"] == STATUSES.INITIATED.value
+
+    def test_read_already_received_sets_success_without_duplicates(self, history):
+        bot, ref = "bh_read", "ref_read"
+        self._send_log(bot, ref, "919000000001", {"messages": [{"id": "wamid.R1"}]})
+        for s in ("sent", "delivered", "read", "read"):
+            self._channel_log(bot, "wamid.R1", s)
+        MessageBroadcastProcessor.insert_status_received_on_channel_webhook(ref, "camp", 0)
+        docs = list(history.find({"bot": bot}))
+        assert len(docs) == 1
+        assert docs[0]["status"] == STATUSES.SUCCESS.value
+
+    def test_failed_without_read_sets_failed(self, history):
+        bot, ref = "bh_fail", "ref_fail"
+        self._send_log(bot, ref, "919000000001", {"messages": [{"id": "wamid.F1"}]})
+        self._channel_log(bot, "wamid.F1", "failed",
+                          errors=[{"code": 130472, "title": "t", "message": "m"}])
+        MessageBroadcastProcessor.insert_status_received_on_channel_webhook(ref, "camp", 0)
+        assert history.find_one({"bot": bot})["status"] == STATUSES.FAIL.value
+
+    def test_read_wins_over_failed_out_of_order(self, history):
+        bot, ref = "bh_ooo", "ref_ooo"
+        self._send_log(bot, ref, "919000000001", {"messages": [{"id": "wamid.O1"}]})
+        self._channel_log(bot, "wamid.O1", "failed", errors=[{"code": 1, "title": "t", "message": "m"}])
+        self._channel_log(bot, "wamid.O1", "read")
+        MessageBroadcastProcessor.insert_status_received_on_channel_webhook(ref, "camp", 0)
+        assert history.find_one({"bot": bot})["status"] == STATUSES.SUCCESS.value
+
+    def test_multiple_recipients_updated_independently(self, history):
+        bot, ref = "bh_multi", "ref_multi"
+        self._send_log(bot, ref, "919000000001", {"messages": [{"id": "wamid.M1"}]})
+        self._send_log(bot, ref, "919000000002", {"messages": [{"id": "wamid.M2"}]})
+        self._send_log(bot, ref, "919000000003", {"messages": [{"id": "wamid.M3"}]})
+        self._channel_log(bot, "wamid.M1", "read")
+        self._channel_log(bot, "wamid.M2", "failed", errors=[{"code": 1, "title": "t", "message": "m"}])
+        MessageBroadcastProcessor.insert_status_received_on_channel_webhook(ref, "camp", 0)
+        by_id = {d["message_id"]: d["status"] for d in history.find({"bot": bot})}
+        assert by_id == {"wamid.M1": STATUSES.SUCCESS.value, "wamid.M2": STATUSES.FAIL.value,
+                         "wamid.M3": STATUSES.INITIATED.value}
+
+    def test_send_failure_without_wamid_creates_failed_history(self, history):
+        bot, ref = "bh_nowamid", "ref_nowamid"
+        log = self._send_log(bot, ref, "919000000009", {"error": {"code": 131026, "message": "boom"}},
+                             errors=[{"code": 131026, "title": "t", "message": "boom"}])
+        MessageBroadcastProcessor.insert_status_received_on_channel_webhook(ref, "camp", 0)
+        docs = list(history.find({"bot": bot}))
+        assert len(docs) == 1
+        assert docs[0]["message_id"] == f"failed:{log.id}"
+        assert docs[0]["status"] == STATUSES.FAIL.value
+
+    def test_update_moves_initiated_to_success_once(self, history):
+        self._seed(history, "bh_up", "wamid.U1")
+        assert MessageBroadcastProcessor.update_broadcast_history_status("bh_up", "wamid.U1", STATUSES.SUCCESS.value) == 1
+        assert MessageBroadcastProcessor.update_broadcast_history_status("bh_up", "wamid.U1", STATUSES.SUCCESS.value) == 0
+        assert history.count_documents({"bot": "bh_up"}) == 1
+
+    def test_late_failed_does_not_overwrite_success(self, history):
+        self._seed(history, "bh_late", "wamid.L1")
+        MessageBroadcastProcessor.update_broadcast_history_status("bh_late", "wamid.L1", STATUSES.SUCCESS.value)
+        assert MessageBroadcastProcessor.update_broadcast_history_status("bh_late", "wamid.L1", STATUSES.FAIL.value) == 0
+        assert history.find_one({"bot": "bh_late"})["status"] == STATUSES.SUCCESS.value
+
+    def test_update_before_history_exists_does_not_upsert(self, history):
+        assert MessageBroadcastProcessor.update_broadcast_history_status("bh_pre", "wamid.P1", STATUSES.SUCCESS.value) == 0
+        assert history.count_documents({}) == 0
+
+    def test_update_ignores_other_bot_and_non_broadcast_rows(self, history):
+        self._seed(history, "bh_botA", "wamid.X1")
+        history.insert_one({"bot": "bh_botA", "type": "flattened", "message_id": "wamid.X2",
+                            "status": STATUSES.INITIATED.value})
+        assert MessageBroadcastProcessor.update_broadcast_history_status("bh_botB", "wamid.X1", STATUSES.SUCCESS.value) == 0
+        assert MessageBroadcastProcessor.update_broadcast_history_status("bh_botA", "wamid.X2", STATUSES.SUCCESS.value) == 0
+        assert history.find_one({"message_id": "wamid.X1"})["status"] == STATUSES.INITIATED.value
+        assert history.find_one({"message_id": "wamid.X2"})["status"] == STATUSES.INITIATED.value
+
+    def test_update_is_per_recipient(self, history):
+        self._seed(history, "bh_per", "wamid.Q1", sender="919000000001")
+        self._seed(history, "bh_per", "wamid.Q2", sender="919000000002")
+        MessageBroadcastProcessor.update_broadcast_history_status("bh_per", "wamid.Q1", STATUSES.SUCCESS.value)
+        assert history.find_one({"message_id": "wamid.Q1"})["status"] == STATUSES.SUCCESS.value
+        assert history.find_one({"message_id": "wamid.Q2"})["status"] == STATUSES.INITIATED.value
 
 
 
