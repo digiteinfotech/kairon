@@ -1286,3 +1286,12 @@ class TestGuessMediaExtension:
     def test_image_jpeg_unchanged(self):
         # jpg -> jpeg conversion is handled later in UserMedia.save_media_content
         assert Utility.guess_media_extension("image/jpeg") in (".jpg", ".jpeg")
+
+    @pytest.mark.parametrize("mime,allowed,expected", [
+        ("audio/opus", [".opus"], ".opus"),
+        ("audio/opus", [".opus", ".ogg"], ".ogg"),
+        ("audio/ogg; codecs=opus", [".opus"], ".opus"),
+        ("audio/ogg", [".ogg"], ".ogg"),
+    ])
+    def test_guess_media_extension_opus_compat(self, mime, allowed, expected):
+        assert Utility.guess_media_extension(mime, allowed) == expected

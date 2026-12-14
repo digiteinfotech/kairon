@@ -2395,7 +2395,7 @@ class Utility:
                 logger.exception(f"Failure while loadig model: {ex}")
 
     @staticmethod
-    def guess_media_extension(mime_type: str) -> str:
+    def guess_media_extension(mime_type: str, allowed_extensions: list = None) -> str:
             """
             Guess a file extension (with leading dot) for a media mime type.
 
@@ -2418,7 +2418,16 @@ class Utility:
                     "video/3gpp": ".3gp",
                 }
             base_type = (mime_type or "").split(";")[0].strip().lower()
-            return media_extensions.get(base_type) or mimetypes.guess_extension(base_type) or ""
+            extension = media_extensions.get(base_type) or mimetypes.guess_extension(base_type) or ""
+
+            if allowed_extensions is None:
+                allowed_extensions = Utility.environment["storage"]["user_media"].get("allowed_extensions", [])
+            allowed = {e.lower() for e in allowed_extensions}
+
+            # Back-compat: configs that allow .opus but not .ogg keep working
+            if extension == ".ogg" and ".ogg" not in allowed and ".opus" in allowed:
+                return ".opus"
+            return extension
 
 
     @staticmethod
