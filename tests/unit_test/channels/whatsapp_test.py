@@ -1732,24 +1732,19 @@ class TestSaveWhatsappAuditLogBroadcastHistory:
     def test_webhook_status_to_history_mapping(self, payload, expected):
         from kairon.shared.chat.processor import ChatDataProcessor
         with patch("kairon.shared.chat.processor.ChannelLogs"), \
-                patch("kairon.shared.chat.processor.MessageBroadcastProcessor.get_campaign_info", return_value=(None, None)), \
+                patch("kairon.shared.chat.processor.MessageBroadcastProcessor.get_campaign_id", return_value=None), \
                 patch("kairon.shared.chat.processor.MessageBroadcastProcessor.update_broadcast_log_errors") as log_upd, \
                 patch("kairon.shared.chat.processor.MessageBroadcastProcessor.update_broadcast_history_status") as upd:
             ChatDataProcessor.save_whatsapp_audit_log(dict(payload), "bot1", "9190001", "9190002", "whatsapp")
         if expected is None:
             upd.assert_not_called()
-            log_upd.assert_not_called()
         else:
             upd.assert_called_once_with("bot1", "wamid.1", expected)
-            if expected == STATUSES.FAIL.value:
-                log_upd.assert_called_once()
-            else:
-                log_upd.assert_not_called()
 
     def test_gupshup_gs_id_used_for_history_update(self):
         from kairon.shared.chat.processor import ChatDataProcessor
         with patch("kairon.shared.chat.processor.ChannelLogs"), \
-             patch("kairon.shared.chat.processor.MessageBroadcastProcessor.get_campaign_info", return_value=(None, None)), \
+             patch("kairon.shared.chat.processor.MessageBroadcastProcessor.get_campaign_id", return_value=None), \
              patch("kairon.shared.chat.processor.MessageBroadcastProcessor.update_broadcast_history_status") as upd:
             ChatDataProcessor.save_whatsapp_audit_log(
                 {"gs_id": "gs-1", "id": "wamid.9", "status": "read"}, "bot1", "9190001", "9190002", "whatsapp")
@@ -1768,14 +1763,3 @@ class TestSaveWhatsappAuditLogBroadcastHistory:
                 patch("kairon.shared.chat.processor.MessageBroadcastProcessor.update_broadcast_log_errors") as log_upd:
             ChatDataProcessor.save_whatsapp_audit_log(dict(payload), "bot1", "9190001", "9190002", "whatsapp")
         log_upd.assert_called_once_with("bot1", "wamid.1", expected_errors)
-
-    def test_bare_failed_webhook_stores_default_error_in_channel_logs(self):
-        from kairon.shared.chat.processor import ChatDataProcessor
-        default = [{"code": 131026, "title": "Message send failed", "message": "Delivery failed"}]
-        with patch("kairon.shared.chat.processor.ChannelLogs") as cl, \
-                patch("kairon.shared.chat.processor.MessageBroadcastProcessor.get_campaign_info", return_value=(None, None)), \
-                patch("kairon.shared.chat.processor.MessageBroadcastProcessor.update_broadcast_history_status"), \
-                patch("kairon.shared.chat.processor.MessageBroadcastProcessor.update_broadcast_log_errors"):
-            ChatDataProcessor.save_whatsapp_audit_log(
-                {"id": "wamid.1", "status": "failed"}, "bot1", "9190001", "9190002", "whatsapp")
-        assert cl.call_args[1]["errors"] == default

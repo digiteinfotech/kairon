@@ -234,19 +234,14 @@ class ChatDataProcessor:
         :param channel_type: channel type
         :return: None
         """
-        campaign_id, retry_count = None, None
+        campaign_id = None
         status = status_data.get('status')
         msg_id = status_data.get('gs_id') or status_data.get('id')
-        errors = status_data.get('errors') or []
-        is_failure = status == "failed" or bool(errors)
-        if is_failure and not errors:
-            errors = [{"code": 131026, "title": "Message send failed", "message": "Delivery failed"}]
 
-        if msg_id and (status in {"delivered", "read"} or is_failure):
-            campaign_id, retry_count = MessageBroadcastProcessor.get_campaign_info(bot, msg_id)
+        if msg_id and status in {"delivered", "read"}:
+            campaign_id = MessageBroadcastProcessor.get_campaign_id(msg_id)
 
         data = status_data.get('payment') if status == "captured" else status_data.get('conversation')
-        campaign_fields = {"retry_count": retry_count} if retry_count is not None else {}
 
         ChannelLogs(
             type=channel_type,
@@ -254,19 +249,21 @@ class ChatDataProcessor:
             data=data,
             initiator=status_data.get('conversation', {}).get('origin', {}).get('type'),
             message_id=msg_id,
-            errors=errors,
+            errors=status_data.get('errors', []),
             bot=bot,
             user=user,
             recipient=recipient,
             user_id=status_data.get('recipient_user_id'),
-            campaign_id=campaign_id,
-            **campaign_fields
+            campaign_id=campaign_id
         ).save()
 
         if msg_id and status == "read":
             MessageBroadcastProcessor.update_broadcast_history_status(bot, msg_id, STATUSES.SUCCESS.value)
-        elif msg_id and is_failure:
+        elif msg_id and (status == "failed" or status_data.get('errors')):
             MessageBroadcastProcessor.update_broadcast_history_status(bot, msg_id, STATUSES.FAIL.value)
+            errors = status_data.get('errors') or [
+                {"code": 131026, "title": "Message send failed", "message": "Delivery failed"}
+            ]
             MessageBroadcastProcessor.update_broadcast_log_errors(bot, msg_id, errors)
 
     @staticmethod
