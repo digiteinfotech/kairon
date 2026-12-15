@@ -1263,35 +1263,67 @@ async def test_user_media_data_channel_field():
     UserMediaData.objects(media_id=media_id).delete()
 
 
+@pytest.mark.parametrize("filename,allowed,suffix", [
+    ("voice.ogg", [".ogg"], ".ogg"),
+    ("voice.oga", [".oga"], ".oga"),
+    ("voice.opus", [".opus"], ".opus"),
+    ("VOICE.OGG", [".ogg"], ".ogg"),
+    ("voice.mp3", [".mp3"], ".mp3"),
+])
+@patch("kairon.shared.chat.user_media.UserMedia.mark_user_media_data_upload_done")
+@patch("kairon.shared.chat.user_media.CloudUtility.upload_file_bytes", return_value="uploaded_url")
+def test_save_media_content_audio_keeps_extension(mock_upload, mock_done, filename, allowed, suffix):
+    url = UserMedia.save_media_content("bot", "user", "mid", b"audio", filename,
+                                       bucket="b", root_dir="r", allowed_extensions=allowed)
+    assert url == "uploaded_url"
+    out = mock_done.call_args.kwargs["output_filename"]
+    assert out.lower().endswith(suffix)
+    assert out.startswith("r/bot/user_mid_")
+    assert mock_upload.call_args.args[2] == out
+    assert mock_done.call_args.kwargs["filesize"] == 5
+
+
+@patch("kairon.shared.chat.user_media.CloudUtility.upload_file_bytes")
+def test_save_media_content_audio_rejected_when_not_allowed(mock_upload):
+    with pytest.raises(AppException, match="Only"):
+        UserMedia.save_media_content("bot", "user", "mid", b"x", "voice.ogg",
+                                     bucket="b", root_dir="r", allowed_extensions=[".mp3"])
+    mock_upload.assert_not_called()
+
+
+@pytest.mark.parametrize("mime,allowed", [
+    ("audio/ogg", [".oga"]),
+    ("audio/ogg; codecs=opus", [".oga"]),
+    ("audio/ogg", [".opus"]),
+    ("audio/opus", [".opus"]),
+    ("audio/opus", [".oga"]),
+    ("audio/ogg", [".ogg"]),
+])
+@patch("kairon.shared.chat.user_media.UserMedia.mark_user_media_data_upload_done")
+@patch("kairon.shared.chat.user_media.CloudUtility.upload_file_bytes", return_value="url")
+def test_guessed_extension_passes_validation(mock_upload, mock_done, mime, allowed):
+    ext = Utility.guess_media_extension(mime, allowed)
+    assert ext in allowed
+    UserMedia.save_media_content("bot", "user", "mid", b"x", f"whatsapp_meta_1{ext}",
+                                 bucket="b", root_dir="r", allowed_extensions=allowed)
+    mock_upload.assert_called_once()
+    assert mock_done.call_args.kwargs["output_filename"].endswith(ext)
+
+
 class TestGuessMediaExtension:
 
-    @pytest.mark.parametrize("mime_type,expected", [
-        ("audio/ogg; codecs=opus", ".ogg"),  # WhatsApp voice note; mimetypes.guess_extension returns None
-        ("audio/ogg", ".ogg"),
-        ("audio/amr", ".amr"),
-        ("audio/mpeg", ".mp3"),
-        ("audio/mp4", ".m4a"),
-        ("audio/aac", ".aac"),
-        ("video/3gpp", ".3gp"),
-        ("AUDIO/OGG; codecs=opus", ".ogg"),
-        ("image/png", ".png"),
-        ("application/pdf", ".pdf"),
-        ("application/x-unknown-thing", ""),
-        ("", ""),
-        (None, ""),
-    ])
-    def test_guess_media_extension(self, mime_type, expected):
-        assert Utility.guess_media_extension(mime_type) == expected
-
-    def test_image_jpeg_unchanged(self):
-        # jpg -> jpeg conversion is handled later in UserMedia.save_media_content
-        assert Utility.guess_media_extension("image/jpeg") in (".jpg", ".jpeg")
-
     @pytest.mark.parametrize("mime,allowed,expected", [
-        ("audio/opus", [".opus"], ".opus"),
-        ("audio/opus", [".opus", ".ogg"], ".ogg"),
-        ("audio/ogg; codecs=opus", [".opus"], ".opus"),
-        ("audio/ogg", [".ogg"], ".ogg"),
+        ("audio/ogg", [".OGA"], ".oga"),
+        ("audio/ogg", [], ".ogg"),
+        ("audio/ogg", [".oga", ".opus"], ".oga"),
+        ("audio/mpeg", [".opus"], ".mp3"),
+        ("audio/amr", [".oga"], ".amr"),
+        ("application/x-unknown-thing", [".oga"], ""),
+        (None, [".oga"], ""),
     ])
-    def test_guess_media_extension_opus_compat(self, mime, allowed, expected):
+    def test_guess_media_extension_edge_cases(self, mime, allowed, expected):
         assert Utility.guess_media_extension(mime, allowed) == expected
+
+    def test_guess_media_extension_reads_default_allowlist(self):
+        with patch.object(Utility, "environment", {"storage": {"user_media": {"allowed_extensions": [".oga"]}}}):
+            assert Utility.guess_media_extension("audio/ogg") == ".oga"

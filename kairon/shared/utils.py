@@ -2424,9 +2424,11 @@ class Utility:
                 allowed_extensions = Utility.environment["storage"]["user_media"].get("allowed_extensions", [])
             allowed = {e.lower() for e in allowed_extensions}
 
-            # Back-compat: configs that allow .opus but not .ogg keep working
-            if extension == ".ogg" and ".ogg" not in allowed and ".opus" in allowed:
-                return ".opus"
+            ogg_family = (".ogg", ".oga", ".opus")
+            if extension in ogg_family and extension not in allowed:
+                for alt in ogg_family:
+                    if alt in allowed:
+                        return alt
             return extension
 
 
