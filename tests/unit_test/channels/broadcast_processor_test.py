@@ -855,3 +855,36 @@ class TestBroadcastHistoryLifecycle:
         assert len(eligible) == 1 and eligible[0].errors[0]["code"] == 131000
         assert history.find_one({"bot": bot})["status"] == STATUSES.FAIL.value
 
+    def test_bare_failed_webhook_survives_reconcile(self, history):
+        from kairon.shared.chat.processor import ChatDataProcessor
+        bot, ref = "bh_bare", "ref_bare"
+        self._seed(history, bot, "wamid.B1")
+        self._send_log(bot, ref, "919000000001", {"messages": [{"id": "wamid.B1"}]})
+        ChatDataProcessor.save_whatsapp_audit_log(
+            {"id": "wamid.B1", "status": "failed"}, bot, "9190001", "919000000001",
+            ChannelTypes.WHATSAPP.value)
+        MessageBroadcastProcessor.insert_status_received_on_channel_webhook(ref, "camp", 0)
+        logs = MessageBroadcastProcessor.extract_message_ids_from_broadcast_logs(ref, 0)
+        assert logs["wamid.B1"].errors[0]["code"] == 131026
+        assert history.find_one({"bot": bot})["status"] == STATUSES.FAIL.value
+
+    def test_get_campaign_info_send_and_resend(self, history):
+        self._send_log("bh_ci", "ref_ci", "919000000001", {"messages": [{"id": "wamid.CI1"}]})
+        MessageBroadcastLogs(reference_id="ref_ci", log_type="resend", bot="bh_ci", retry_count=2,
+                             api_response={"messageId": "gs-CI2"}, recipient="919000000001").save()
+        assert MessageBroadcastProcessor.get_campaign_info("bh_ci", "wamid.CI1") == ("ref_ci", 0)
+        assert MessageBroadcastProcessor.get_campaign_info("bh_ci", "gs-CI2") == ("ref_ci", 2)
+        assert MessageBroadcastProcessor.get_campaign_info("other_bot", "wamid.CI1") == (None, None)
+        assert MessageBroadcastProcessor.get_campaign_info("bh_ci", "unknown") == (None, None)
+
+    def test_late_failed_webhook_tagged_with_campaign_and_retry_count(self, history):
+        from kairon.shared.chat.processor import ChatDataProcessor
+        MessageBroadcastLogs(reference_id="ref_tag", log_type="resend", bot="bh_tag", retry_count=1,
+                             api_response={"messages": [{"id": "wamid.TG1"}]},
+                             recipient="919000000001").save()
+        ChatDataProcessor.save_whatsapp_audit_log(
+            {"id": "wamid.TG1", "status": "failed", "errors": [{"code": 131000}]},
+            "bh_tag", "9190001", "919000000001", ChannelTypes.WHATSAPP.value)
+        row = ChannelLogs.objects(message_id="wamid.TG1").first()
+        assert row.campaign_id == "ref_tag" and row.retry_count == 1
+

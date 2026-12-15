@@ -385,18 +385,21 @@ class MessageBroadcastProcessor:
         return result
 
     @staticmethod
-    def get_campaign_id(message_id: Text):
-        campaign_id = None
+    def get_campaign_info(bot: Text, message_id: Text):
         try:
-            log = MessageBroadcastLogs.objects(api_response__messages__id=message_id, log_type=MessageBroadcastLogType.send.value)
-            if not log:
-                log = MessageBroadcastLogs.objects(api_response__messageId=message_id, log_type=MessageBroadcastLogType.send.value)
+            log = MessageBroadcastLogs.objects(__raw__={
+                "bot": bot,
+                "log_type": {"$in": [MessageBroadcastLogType.send.value, MessageBroadcastLogType.resend.value]},
+                "$or": [
+                    {"api_response.messages.id": message_id},
+                    {"api_response.messageId": message_id},
+                ],
+            }).first()
             if log:
-                campaign_id = log[0].reference_id
+                return log.reference_id, log.retry_count
         except Exception as e:
             logger.debug(e)
-
-        return campaign_id
+        return None, None
 
     @staticmethod
     def fetch_media_ids(bot: Text, user: Text):
