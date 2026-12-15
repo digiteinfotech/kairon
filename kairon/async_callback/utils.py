@@ -3,7 +3,6 @@ from blacksheep import JSONContent, TextContent, Response as BSResponse
 from kairon.exceptions import AppException
 from kairon.shared.actions.models import ActionParameterType
 from requests import Response
-from functools import partial
 from types import ModuleType
 from typing import Text, Dict, Callable
 import requests
@@ -20,6 +19,7 @@ from urllib.parse import urlparse
 
 from kairon.shared.pyscript.callback_pyscript_utils import CallbackScriptUtility
 from kairon.shared.pyscript.shared_pyscript_utils import PyscriptSharedUtility
+from kairon.shared.pyscript.binding_utils import _bind
 
 allow_module("datetime")
 allow_module("time")
@@ -243,14 +243,3 @@ class CallbackUtility:
             ]
 
         )
-
-def _bind(fn, **bound):
-    """Bind bot/sender_id/channel so a script can't override them."""
-
-    def wrapper(*args, **kwargs):
-        for key, value in bound.items():
-            if kwargs.pop(key, value) != value:
-                raise AppException(f"'{key}' cannot be overridden in callback scripts")
-        return fn(*args, **bound, **kwargs)
-
-    return wrapper

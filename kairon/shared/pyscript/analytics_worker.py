@@ -2,7 +2,6 @@ import html
 import sys
 import json
 import traceback
-from functools import partial
 import os
 import bs4
 import requests
@@ -13,6 +12,7 @@ from kairon.exceptions import AppException
 from kairon.shared.concurrency.actors.utils import PyscriptUtility
 from kairon.shared.pyscript.shared_pyscript_utils import PyscriptSharedUtility
 from kairon.shared.pyscript.callback_pyscript_utils import CallbackScriptUtility
+from kairon.shared.pyscript.binding_utils import _bind
 
 
 def _cleanup_and_exit(exit_code: int):
@@ -28,7 +28,6 @@ def _cleanup_and_exit(exit_code: int):
 
 
 def main():
-    from kairon.async_callback.utils import _bind
     exit_code = 0
     try:
         raw = sys.stdin.readline().strip()

@@ -1,5 +1,4 @@
 import traceback
-from functools import partial
 from types import ModuleType
 from typing import Text, Dict, Optional, Callable
 from datetime import datetime, date
@@ -14,6 +13,7 @@ from kairon.exceptions import AppException
 from ..actors.base import BaseActor
 from AccessControl.SecurityInfo import allow_module
 from kairon.shared.concurrency.actors.utils import PyscriptUtility
+from kairon.shared.pyscript.binding_utils import _bind
 
 
 allow_module("datetime")
@@ -90,7 +90,6 @@ class PyScriptRunner(BaseActor):
         will also be present in local dict which is returned as is from this method.
         """
         from kairon.shared.pyscript.shared_pyscript_utils import PyscriptSharedUtility
-        from kairon.async_callback.utils import _bind
 
         local_vars = {}
         script_timeout = kwargs.get("timeout")

@@ -4725,6 +4725,31 @@ def test_analytics_worker_handles_app_exception(monkeypatch, capsys):
     assert '"message": "LLM is disabled, please enable it"' in captured.out
 
 
+@pytest.mark.parametrize("script_bot, expect_success", [("other_bot", False), ("bot1", True)])
+def test_analytics_worker_bot_override(monkeypatch, capsys, script_bot, expect_success):
+    payload = {
+        "source_code": f'res = add_data(user="u", payload={{}}, bot="{script_bot}")',
+        "safe_globals": ["add_data"],
+        "bot": "bot1",
+    }
+    monkeypatch.setattr("sys.stdin", io.StringIO(json.dumps(payload)))
+    monkeypatch.setattr(analytics_worker, "connect", lambda **kw: None)
+    monkeypatch.setattr(analytics_worker, "_cleanup_and_exit", lambda *a, **k: None)
+
+    with patch.object(PyscriptSharedUtility, "add_data", return_value="ok") as add_data:
+        analytics_worker.main()
+
+    out = json.loads(capsys.readouterr().out.strip())
+    if expect_success:
+        assert out["success"] is True
+        assert out["data"]["res"] == "ok"
+        add_data.assert_called_once_with(user="u", payload={}, bot="bot1")
+    else:
+        assert out["success"] is False
+        assert out["message"] == "'bot' cannot be overridden in scripts"
+        add_data.assert_not_called()
+
+
 def test_create_vector_collection_embedding_size_from_process_instruction():
     mock_client = MagicMock()
     mock_client.get_collections.return_value.collections = []
