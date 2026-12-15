@@ -261,7 +261,10 @@ class ChatDataProcessor:
             MessageBroadcastProcessor.update_broadcast_history_status(bot, msg_id, STATUSES.SUCCESS.value)
         elif msg_id and (status == "failed" or status_data.get('errors')):
             MessageBroadcastProcessor.update_broadcast_history_status(bot, msg_id, STATUSES.FAIL.value)
-
+            errors = status_data.get('errors') or [
+                {"code": 131026, "title": "Message send failed", "message": "Delivery failed"}
+            ]
+            MessageBroadcastProcessor.update_broadcast_log_errors(bot, msg_id, errors)
 
     @staticmethod
     def save_whatsapp_failed_messages(resp: Dict, bot: Text, recipient: Text, channel_type: Text, **kwargs):

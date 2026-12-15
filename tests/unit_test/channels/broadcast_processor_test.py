@@ -800,5 +800,58 @@ class TestBroadcastHistoryLifecycle:
         assert history.find_one({"message_id": "wamid.Q1"})["status"] == STATUSES.SUCCESS.value
         assert history.find_one({"message_id": "wamid.Q2"})["status"] == STATUSES.INITIATED.value
 
+    def test_read_corrects_failed_history(self, history):
+        self._seed(history, "bh_fix", "wamid.F1")
+        assert MessageBroadcastProcessor.update_broadcast_history_status("bh_fix", "wamid.F1", STATUSES.FAIL.value) == 1
+        assert MessageBroadcastProcessor.update_broadcast_history_status("bh_fix", "wamid.F1",
+                                                                         STATUSES.SUCCESS.value) == 1
+        assert history.find_one({"bot": "bh_fix"})["status"] == STATUSES.SUCCESS.value
 
+    def test_late_failed_webhook_updates_send_log_errors(self, history):
+        bot, ref = "bh_late_err", "ref_late_err"
+        self._send_log(bot, ref, "919000000001", {"messages": [{"id": "wamid.E1"}]})
+        errs = [{"code": 131000, "title": "x"}]
+        MessageBroadcastProcessor.update_broadcast_log_errors(bot, "wamid.E1", errs)
+        logs = MessageBroadcastProcessor.extract_message_ids_from_broadcast_logs(ref, 0)
+        assert logs["wamid.E1"].errors == errs
+
+
+    def test_log_errors_matches_message_id_shape(self, history):
+        bot, ref = "bh_mid", "ref_mid"
+        self._send_log(bot, ref, "919000000001", {"messageId": "gs-1"})
+        errs = [{"code": 131000, "title": "x"}]
+        MessageBroadcastProcessor.update_broadcast_log_errors(bot, "gs-1", errs)
+        logs = MessageBroadcastProcessor.extract_message_ids_from_broadcast_logs(ref, 0)
+        assert logs["gs-1"].errors == errs
+
+
+    def test_log_errors_ignores_other_bot_and_unknown_id(self, history):
+        bot, ref = "bh_iso", "ref_iso"
+        self._send_log(bot, ref, "919000000001", {"messages": [{"id": "wamid.I1"}]})
+        MessageBroadcastProcessor.update_broadcast_log_errors("other_bot", "wamid.I1", [{"code": 1}])
+        MessageBroadcastProcessor.update_broadcast_log_errors(bot, "wamid.unknown", [{"code": 1}])
+        logs = MessageBroadcastProcessor.extract_message_ids_from_broadcast_logs(ref, 0)
+        assert not getattr(logs["wamid.I1"], "errors", None)
+
+
+    def test_failed_twice_is_noop(self, history):
+        self._seed(history, "bh_ff", "wamid.FF1")
+        assert MessageBroadcastProcessor.update_broadcast_history_status("bh_ff", "wamid.FF1", STATUSES.FAIL.value) == 1
+        assert MessageBroadcastProcessor.update_broadcast_history_status("bh_ff", "wamid.FF1", STATUSES.FAIL.value) == 0
+
+    def test_late_failed_webhook_makes_recipient_eligible_for_resend(self, history):
+        from kairon.shared.chat.processor import ChatDataProcessor
+        bot, ref = "bh_e2e", "ref_e2e"
+        self._seed(history, bot, "wamid.R1")
+        self._send_log(bot, ref, "919000000001", {"messages": [{"id": "wamid.R1"}]})
+
+        with patch("kairon.shared.chat.processor.ChannelLogs"):
+            ChatDataProcessor.save_whatsapp_audit_log(
+                {"id": "wamid.R1", "status": "failed", "errors": [{"code": 131000, "title": "x"}]},
+                bot, "9190001", "919000000001", "whatsapp")
+
+        logs = MessageBroadcastProcessor.extract_message_ids_from_broadcast_logs(ref, 0)
+        eligible = [l for l in logs.values() if getattr(l, "errors", None)]
+        assert len(eligible) == 1 and eligible[0].errors[0]["code"] == 131000
+        assert history.find_one({"bot": bot})["status"] == STATUSES.FAIL.value
 
