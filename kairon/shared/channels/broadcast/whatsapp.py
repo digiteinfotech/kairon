@@ -479,6 +479,8 @@ class WhatsappBroadcast(MessageBroadcastFromConfig):
 
         codes_to_exclude = Utility.environment["channels"]["360dialog"]["error_codes"]
         required_logs = [log for log in broadcast_logs if log["errors"][0]["code"] not in codes_to_exclude]
+        if not required_logs:
+            raise AppException("No failed recipients eligible for resend")
         retry_count += 1
         total = len(required_logs)
         skipped_count = len(broadcast_logs) - total

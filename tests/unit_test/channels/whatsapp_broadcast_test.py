@@ -3,6 +3,7 @@ from unittest.mock import patch, MagicMock, AsyncMock
 import pytest
 from aiohttp import ClientConnectionError, ClientError
 from aioresponses import aioresponses
+from kairon.exceptions import AppException
 from mongoengine import connect, disconnect
 from kairon import Utility
 from kairon.chat.handlers.channels.clients.whatsapp.cloud import WhatsappCloud
@@ -1170,3 +1171,18 @@ def test_prepare_template_params_gupshup_button_preserves_sub_type_and_index():
     assert button["index"] == "1"
     assert button["parameters"] == [{"type": "text", "text": "ORD234"}]
 
+
+def test_resend_broadcast_raises_when_no_eligible_recipients():
+    excluded_log = MessageBroadcastLogs(
+        reference_id="ref", log_type="send", bot="test_bot",
+        errors=[{"code": 131021, "title": "t", "message": "m"}],
+    )
+    with patch.object(MessageBroadcastProcessor, 'get_settings', return_value={"retry_count": 0}), \
+            patch.object(MessageBroadcastProcessor, 'extract_message_ids_from_broadcast_logs',
+                         return_value={"wamid.1": excluded_log}), \
+            patch.dict(Utility.environment["channels"]["360dialog"], {"error_codes": [131021]}):
+        broadcast = WhatsappBroadcast(
+            config={}, bot="test_bot", user="test_user",
+            event_id="64d23a6b3cd4567a12345678", reference_id="ref")
+        with pytest.raises(AppException, match="No failed recipients eligible for resend"):
+            broadcast.resend_broadcast()

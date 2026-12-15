@@ -261,10 +261,13 @@ class MessageBroadcastProcessor:
             mongo_client.insert_one(doc)
 
     @staticmethod
-    def update_broadcast_history_status(bot: Text, message_id: Text, status: Text, initiated: Text = STATUSES.INITIATED.value):
+    def update_broadcast_history_status(bot: Text, message_id: Text, status: Text):
+        initiated = ([STATUSES.INITIATED.value, STATUSES.FAIL.value]
+        if status == STATUSES.SUCCESS.value
+        else [STATUSES.INITIATED.value])
         try:
             client = MessageBroadcastProcessor.get_db_client(FLATTENED_CONVERSATIONS)
-            result = client.update_one({"bot": bot, "type": "broadcast", "message_id": message_id, "status": initiated},
+            result = client.update_one({"bot": bot, "type": "broadcast", "message_id": message_id, "status": {"$in":initiated}},
                                        {"$set":{"status":status}},)
             return result.modified_count
         except Exception as e:
@@ -415,4 +418,16 @@ class MessageBroadcastProcessor:
         bsp_class = BusinessServiceProviderFactory.get_instance(bsp_type)(bot, user)
         return bsp_class.fetch_broadcast_media_ids(bot)
 
-
+    @staticmethod
+    def update_broadcast_log_errors(bot: Text, message_id: Text, errors: list):
+        try:
+            MessageBroadcastLogs.objects(__raw__={
+                "bot": bot,
+                "log_type": {"$in": [MessageBroadcastLogType.send.value, MessageBroadcastLogType.resend.value]},
+                "$or": [
+                    {"api_response.messages.id": message_id},
+                    {"api_response.messageId": message_id},
+                ],
+            }).update(__raw__={"$set": {"errors": errors, "status": STATUSES.FAIL.value}})
+        except Exception as e:
+            logger.exception(e)
