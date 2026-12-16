@@ -73,7 +73,8 @@ class CustomerOrderProcessor:
                 "/api/bot/.+/customer_data/.*",
                 "/api/bot/.+/store_page/metadata",
                 "/api/bot/.+/data/collection/.*",
-                "/api/bot/.+/store_page/exec/flow"
+                "/api/bot/.+/store_page/exec/flow",
+                "/api/bot/.+/chat$",
             ],
         )
         url = f"{catalog_base}/{page_name}/{bot}/{encrypted_id}/{token}"
