@@ -214,7 +214,7 @@ class AccountProcessor:
 
     @staticmethod
     def list_bots(account_id: int):
-        for bot in Bot.objects(account=account_id, status=True):
+        for bot in Bot.objects(account=account_id, status=True).order_by("-timestamp", "-id"):
             bot = bot.to_mongo().to_dict()
             bot.pop("status")
             bot["role"] = ACCESS_ROLES.OWNER.value
@@ -344,6 +344,7 @@ class AccountProcessor:
             bot_setting = bot_setting_obj.to_mongo().to_dict() if bot_setting_obj else {}
             bot_details["pos_enabled"] = bot_setting.get("pos_settings", {}).get("pos_enabled", False)
             shared_bots.append(bot_details)
+        shared_bots.sort(key=lambda u: (u.get('timestamp') or datetime.min, u.get("_id", "")), reverse=True)
         return {"account_owned": account_bots, "shared": shared_bots}
 
     @staticmethod
