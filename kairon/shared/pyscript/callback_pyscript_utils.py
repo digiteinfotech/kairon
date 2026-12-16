@@ -667,10 +667,7 @@ class CallbackScriptUtility:
 
     @staticmethod
     def get_decision(llm_type: str, body: dict, bot: str = None):
-        bot_settings = ActionUtility.get_bot_settings(bot=bot)
-        if not bot_settings.get("llm_settings", {}).get("enable_faq", False):
-            raise AppException("LLM/FAQ feature is disabled for this bot!")
-
+        ActionUtility.validate_faq_enabled(bot)
         payload = {
             "decision_request": body.get("decision_request"),
             "user": body.get("user"),
@@ -723,10 +720,7 @@ class CallbackScriptUtility:
 
     @staticmethod
     def get_completion(llm_type: str, body: dict, bot: str = None):
-        bot_settings = ActionUtility.get_bot_settings(bot=bot)
-        if not bot_settings.get("llm_settings", {}).get("enable_faq", False):
-            raise AppException("LLM/FAQ feature is disabled for this bot!")
-
+        ActionUtility.validate_faq_enabled(bot)
         rid = get_request_id()
         headers = {REQUEST_ID_HEADER: rid} if rid else None
 
@@ -750,10 +744,7 @@ class CallbackScriptUtility:
 
     @staticmethod
     def get_transcription(llm_type: str, body: dict, bot: str = None):
-        bot_settings = ActionUtility.get_bot_settings(bot=bot)
-        if not bot_settings.get("llm_settings", {}).get("enable_faq", False):
-            raise AppException("LLM/FAQ feature is disabled for this bot!")
-
+        ActionUtility.validate_faq_enabled(bot)
         payload = {
             "transcription_request": body.get("transcription_request"),
             "user": body.get("user"),
