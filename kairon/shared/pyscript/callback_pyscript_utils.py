@@ -483,7 +483,6 @@ class CallbackScriptUtility:
                      bot: str = None,
                      user: str = None):
 
-        import requests
 
         llm_server_url = Utility.environment['llm']['url']
 
