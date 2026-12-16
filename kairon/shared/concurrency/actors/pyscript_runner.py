@@ -13,7 +13,6 @@ from kairon.exceptions import AppException
 from ..actors.base import BaseActor
 from AccessControl.SecurityInfo import allow_module
 from kairon.shared.concurrency.actors.utils import PyscriptUtility
-from kairon.shared.pyscript.binding_utils import _bind
 
 
 allow_module("datetime")
@@ -90,37 +89,38 @@ class PyScriptRunner(BaseActor):
         will also be present in local dict which is returned as is from this method.
         """
         from kairon.shared.pyscript.shared_pyscript_utils import PyscriptSharedUtility
+        from kairon.shared.pyscript.callback_pyscript_utils import CallbackScriptUtility
 
         local_vars = {}
         script_timeout = kwargs.get("timeout")
         if predefined_objects:
             local_vars = predefined_objects.copy()
 
-        bot = predefined_objects.get("slot", {}).get("bot")
+        bot = (predefined_objects or {}).get("slot", {}).get("bot")
 
-        global_safe['add_data'] = _bind(PyscriptSharedUtility.add_data, bot=bot)
-        global_safe['get_data'] = _bind(PyscriptSharedUtility.get_data, bot=bot)
-        global_safe['delete_data'] = _bind(PyscriptSharedUtility.delete_data, bot=bot)
-        global_safe['update_data'] = _bind(PyscriptSharedUtility.update_data, bot=bot)
-        global_safe['get_crud_metadata'] = _bind(PyscriptSharedUtility.get_crud_metadata, bot=bot)
-        global_safe['get_order_details'] = _bind(PyscriptSharedUtility.get_order_details, bot=bot)
-        global_safe['get_customer_details'] = _bind(PyscriptSharedUtility.get_customer_details, bot=bot)
-        global_safe['upsert_customer'] = _bind(PyscriptSharedUtility.upsert_customer, bot=bot)
-        global_safe['update_order'] = _bind(PyscriptSharedUtility.update_order, bot=bot)
-        global_safe['update_order_status'] = _bind(PyscriptSharedUtility.update_order_status, bot=bot)
-        global_safe['delete_schedule_job'] = _bind(PyscriptSharedUtility.delete_schedule_job, bot=bot)
-        global_safe['get_db_action_data'] = _bind(PyscriptUtility.get_db_action_data, bot=bot,
+        global_safe['add_data'] = CallbackScriptUtility._bind(PyscriptSharedUtility.add_data, bot=bot)
+        global_safe['get_data'] = CallbackScriptUtility._bind(PyscriptSharedUtility.get_data, bot=bot)
+        global_safe['delete_data'] = CallbackScriptUtility._bind(PyscriptSharedUtility.delete_data, bot=bot)
+        global_safe['update_data'] = CallbackScriptUtility._bind(PyscriptSharedUtility.update_data, bot=bot)
+        global_safe['get_crud_metadata'] = CallbackScriptUtility._bind(PyscriptSharedUtility.get_crud_metadata, bot=bot)
+        global_safe['get_order_details'] = CallbackScriptUtility._bind(PyscriptSharedUtility.get_order_details, bot=bot)
+        global_safe['get_customer_details'] = CallbackScriptUtility._bind(PyscriptSharedUtility.get_customer_details, bot=bot)
+        global_safe['upsert_customer'] = CallbackScriptUtility._bind(PyscriptSharedUtility.upsert_customer, bot=bot)
+        global_safe['update_order'] = CallbackScriptUtility._bind(PyscriptSharedUtility.update_order, bot=bot)
+        global_safe['update_order_status'] = CallbackScriptUtility._bind(PyscriptSharedUtility.update_order_status, bot=bot)
+        global_safe['delete_schedule_job'] = CallbackScriptUtility._bind(PyscriptSharedUtility.delete_schedule_job, bot=bot)
+        global_safe['get_db_action_data'] = CallbackScriptUtility._bind(PyscriptUtility.get_db_action_data, bot=bot,
                                                     predefined_objects=predefined_objects)
-        global_safe['api_call'] = _bind(PyscriptUtility.api_call, bot=bot,
+        global_safe['api_call'] = CallbackScriptUtility._bind(PyscriptUtility.api_call, bot=bot,
                                           predefined_objects=predefined_objects)
-        global_safe['send_waba_message'] = _bind(PyscriptUtility.send_waba_message, bot=bot,
+        global_safe['send_waba_message'] = CallbackScriptUtility._bind(PyscriptUtility.send_waba_message, bot=bot,
                                           predefined_objects=predefined_objects)
-        global_safe['send_waba_message_bsp'] = _bind(PyscriptUtility.send_waba_message_bsp, bot=bot,
+        global_safe['send_waba_message_bsp'] = CallbackScriptUtility._bind(PyscriptUtility.send_waba_message_bsp, bot=bot,
                                                        predefined_objects=predefined_objects)
         global_safe['upload_media_to_bsp'] = PyscriptUtility.upload_media_to_bsp
         global_safe['upload_media_to_360dialog'] = PyscriptUtility.upload_media_to_360dialog
-        global_safe['get_media_content'] = _bind(PyscriptUtility.get_media_content, bot=bot)
-        global_safe['fetch_media_ids'] = _bind(PyscriptUtility.fetch_media_ids, bot=bot)
+        global_safe['get_media_content'] = CallbackScriptUtility._bind(PyscriptUtility.get_media_content, bot=bot)
+        global_safe['fetch_media_ids'] = CallbackScriptUtility._bind(PyscriptUtility.fetch_media_ids, bot=bot)
 
 
         @timeout_decorator.timeout(script_timeout, use_signals=False)

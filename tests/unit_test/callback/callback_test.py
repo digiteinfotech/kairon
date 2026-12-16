@@ -952,7 +952,7 @@ async def test_process_async_callback_request_sync_failure_generic_message_and_f
 
 def test_bind_uses_bound_bot_when_not_passed():
     fn = MagicMock(return_value="ok")
-    wrapped = _bind(fn, bot="test_bot")
+    wrapped = CallbackScriptUtility._bind(fn, bot="test_bot")
 
     assert wrapped(status=True) == "ok"
     fn.assert_called_once_with(status=True, bot="test_bot")
@@ -960,7 +960,7 @@ def test_bind_uses_bound_bot_when_not_passed():
 
 def test_bind_allows_same_bot_override():
     fn = MagicMock(return_value="ok")
-    wrapped = _bind(fn, bot="test_bot")
+    wrapped = CallbackScriptUtility._bind(fn, bot="test_bot")
 
     assert wrapped(bot="test_bot", status=True) == "ok"
     fn.assert_called_once_with(status=True, bot="test_bot")
@@ -968,7 +968,7 @@ def test_bind_allows_same_bot_override():
 
 def test_bind_rejects_different_bot():
     fn = MagicMock()
-    wrapped = _bind(fn, bot="test_bot")
+    wrapped = CallbackScriptUtility._bind(fn, bot="test_bot")
 
     with pytest.raises(AppException, match="'bot' cannot be overridden in scripts"):
         wrapped(bot="other_bot")
@@ -1003,6 +1003,39 @@ def test_execute_script_rejects_different_bot_override():
         with pytest.raises(AppException, match="'bot' cannot be overridden in scripts"):
             CallbackUtility.execute_script('res = add_data(user="u", payload={}, bot="other_bot")',
                                            {"bot": "bot1"})
+
+
+def test_runner_binds_bot_from_slot_and_allows_same_bot():
+    from kairon.shared.concurrency.actors.pyscript_runner import PyScriptRunner
+    from kairon.shared.pyscript.shared_pyscript_utils import PyscriptSharedUtility
+
+    with patch.object(PyscriptSharedUtility, "get_data", return_value=[{"id": 1}]) as mock_get:
+        out = PyScriptRunner().execute(
+            'res = get_data("customers", "user", {}, bot="B")\n'
+            'res2 = get_data("customers", "user", {})',
+            {"slot": {"bot": "B"}}, timeout=10)
+
+    assert out["res"] == [{"id": 1}]
+    assert out["res2"] == [{"id": 1}]
+    assert all(c.kwargs["bot"] == "B" for c in mock_get.call_args_list)
+
+
+def test_runner_rejects_other_bot_when_slot_present():
+    from kairon.shared.concurrency.actors.pyscript_runner import PyScriptRunner
+    from kairon.shared.pyscript.shared_pyscript_utils import PyscriptSharedUtility
+
+    with patch.object(PyscriptSharedUtility, "get_data") as mock_get:
+        with pytest.raises(AppException, match="'bot' cannot be overridden in scripts"):
+            PyScriptRunner().execute(
+                'res = get_data("customers", "user", {}, bot="A")',
+                {"slot": {"bot": "B"}}, timeout=10)
+    mock_get.assert_not_called()
+
+
+def test_runner_without_predefined_objects_does_not_crash():
+    from kairon.shared.concurrency.actors.pyscript_runner import PyScriptRunner
+
+    assert PyScriptRunner().execute("x = 1", None, timeout=10)["x"] == 1
 
 
 def test_execute_script_allows_same_bot_override():

@@ -39,6 +39,18 @@ from urllib.parse import urljoin
 class CallbackScriptUtility:
 
     @staticmethod
+    def _bind(fn, **bound):
+        """Bind application-provided context so scripts cannot override it."""
+
+        def wrapper(*args, **kwargs):
+            for key, value in bound.items():
+                if kwargs.pop(key, value) != value:
+                    raise AppException(f"'{key}' cannot be overridden in scripts")
+            return fn(*args, **bound, **kwargs)
+
+        return wrapper
+
+    @staticmethod
     def generate_id():
         return uuid7().hex
 

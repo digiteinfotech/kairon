@@ -12,7 +12,6 @@ from kairon.exceptions import AppException
 from kairon.shared.concurrency.actors.utils import PyscriptUtility
 from kairon.shared.pyscript.shared_pyscript_utils import PyscriptSharedUtility
 from kairon.shared.pyscript.callback_pyscript_utils import CallbackScriptUtility
-from kairon.shared.pyscript.binding_utils import _bind
 
 
 def _cleanup_and_exit(exit_code: int):
@@ -42,19 +41,19 @@ def main():
 
         if isinstance(safe_globals, list):
             allowed = {
-                "add_data": _bind(PyscriptSharedUtility.add_data, bot=bot),
-                "get_data": _bind(PyscriptSharedUtility.get_data, bot=bot),
-                "delete_data": _bind(PyscriptSharedUtility.delete_data, bot=bot),
-                "update_data": _bind(PyscriptSharedUtility.update_data, bot=bot),
-                "add_data_analytics": _bind(CallbackScriptUtility.add_data_analytics, bot=bot),
-                "get_data_analytics": _bind(CallbackScriptUtility.get_data_analytics, bot=bot),
-                "mark_as_processed": _bind(CallbackScriptUtility.mark_as_processed, bot=bot),
-                "update_data_analytics": _bind(CallbackScriptUtility.update_data_analytics, bot=bot),
-                "delete_data_analytics": _bind(CallbackScriptUtility.delete_data_analytics, bot=bot),
+                "add_data": CallbackScriptUtility._bind(PyscriptSharedUtility.add_data, bot=bot),
+                "get_data": CallbackScriptUtility._bind(PyscriptSharedUtility.get_data, bot=bot),
+                "delete_data": CallbackScriptUtility._bind(PyscriptSharedUtility.delete_data, bot=bot),
+                "update_data": CallbackScriptUtility._bind(PyscriptSharedUtility.update_data, bot=bot),
+                "add_data_analytics": CallbackScriptUtility._bind(CallbackScriptUtility.add_data_analytics, bot=bot),
+                "get_data_analytics": CallbackScriptUtility._bind(CallbackScriptUtility.get_data_analytics, bot=bot),
+                "mark_as_processed": CallbackScriptUtility._bind(CallbackScriptUtility.mark_as_processed, bot=bot),
+                "update_data_analytics": CallbackScriptUtility._bind(CallbackScriptUtility.update_data_analytics, bot=bot),
+                "delete_data_analytics": CallbackScriptUtility._bind(CallbackScriptUtility.delete_data_analytics, bot=bot),
                 "extract_data": CallbackScriptUtility.extract_data,
                 "process_instruction": CallbackScriptUtility.process_instruction,
                 "create_vector_collection": CallbackScriptUtility.create_vector_collection,
-                "send_email": _bind(CallbackScriptUtility.send_email, bot=bot),
+                "send_email": CallbackScriptUtility._bind(CallbackScriptUtility.send_email, bot=bot),
                 "srtp_time": PyscriptUtility.srtptime,
                 "srtf_time": PyscriptUtility.srtftime,
                 "url_parse": PyscriptUtility.url_parse_quote_plus,
