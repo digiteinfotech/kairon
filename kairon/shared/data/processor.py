@@ -1561,7 +1561,10 @@ class MongoProcessor:
 
         validate_actions = [action for action in actions if action.startswith("validate_")]
         required_actions =MongoProcessor.extract_action_names_from_story_graph(story_graphs)
-        return [action for action in actions if action in required_actions] + validate_actions
+        return [
+            action for action in actions
+            if action in required_actions or MongoProcessor.__is_fallback_action(bot, action)
+        ] + validate_actions
 
 
     @staticmethod

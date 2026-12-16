@@ -537,6 +537,43 @@ class TestKaironVoiceDisconnect:
         with pytest.raises(AppException, match="does not exists"):
             MongoProcessor().save_component_properties({"action_fallback": "not_a_real_action"}, self.BOT, "tester")
 
+    @staticmethod
+    def _graph_without_it():
+        from rasa.shared.core.events import ActionExecuted
+        from rasa.shared.core.training_data.structures import StoryGraph, StoryStep
+        step = StoryStep("s")
+        step.events = [ActionExecuted("utter_greet")]
+        return StoryGraph([step])
+
+    def test_fallback_only_action_is_kept_in_training_actions(self, clean):
+        processor = MongoProcessor()
+        processor.save_component_properties({"action_fallback": self.NAME}, self.BOT, "tester")
+        actions = processor._MongoProcessor__prepare_training_actions(self.BOT, [self._graph_without_it()])
+        assert actions.count(self.NAME) == 1
+
+    def test_unused_unconfigured_action_is_not_in_training_actions(self, clean):
+        processor = MongoProcessor()
+        actions = processor._MongoProcessor__prepare_training_actions(self.BOT, [self._graph_without_it()])
+        assert self.NAME not in actions
+
+    @pytest.fixture()
+    def parallel_bot(self, clean):
+        from kairon.shared.actions.data_objects import ParallelActionConfig
+        BotSettings(bot=self.BOT, user="tester", max_actions_per_parallel_action=5).save()
+        ParallelActionConfig.objects(bot=self.BOT).delete()
+        yield
+        ParallelActionConfig.objects(bot=self.BOT).delete()
+        BotSettings.objects(bot=self.BOT).delete()
+
+    def test_parallel_action_does_not_accept_it(self, parallel_bot):
+        """Hanging up makes no sense next to other actions running in parallel."""
+        with pytest.raises(AppException, match="does not exist"):
+            MongoProcessor().add_parallel_action({"name": "par_vd", "actions": [self.NAME]}, self.BOT, "tester")
+
+    def test_parallel_action_still_rejects_unknown_member(self, parallel_bot):
+        with pytest.raises(AppException, match="does not exist"):
+            MongoProcessor().add_parallel_action({"name": "par_x", "actions": ["nope"]}, self.BOT, "tester")
+
     @pytest.mark.parametrize("flow_type, model_name", [("STORY", "Stories"), ("RULE", "Rules")])
     def test_saving_a_story_or_rule_fixes_the_step_name(self, clean, flow_type, model_name):
         from kairon.shared.data import data_objects
