@@ -490,6 +490,17 @@ class TestGupshupGetMediaInfo:
             with pytest.raises(AppException, match="Failed to get media info"):
                 gupshup_client.get_media_info("bad_id", config={})
 
+    @pytest.mark.parametrize("mime,suffix", [
+        ("audio/ogg; codecs=opus", ".ogg"),
+        ("audio/ogg", ".ogg"),
+        ("audio/amr", ".amr"),
+        ("audio/mpeg", ".mp3"),
+    ])
+    def test_get_media_info_audio_extension(self, gupshup_client, mime, suffix):
+        media_data = {"url": "https://cdn.gupshup.io/media/v", "mime_type": mime}
+        _, _, file_path = gupshup_client.get_media_info("vid1", config={}, media_data=media_data)
+        assert file_path == f"whatsapp_gupshup_vid1{suffix}"
+
 
 # ---------------------------------------------------------------------------
 # WhatsappBroadcast — Gupshup routing
