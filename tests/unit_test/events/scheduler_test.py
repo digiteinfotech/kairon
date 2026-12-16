@@ -720,10 +720,13 @@ class TestSchedulerWatchdog:
             kscheduler._build_watchdog(scheduler)
         target = mock_thread.call_args.kwargs["target"]
         side_effect = [None] * (sleeps - 1) + [self._StopLoop()]
-        with patch.object(kscheduler.time, "sleep", side_effect=side_effect) as mock_sleep:
+        # Patch the module's `time` reference, not the global time.sleep: leaked real watchdog
+        # threads would otherwise consume side_effect items and cause StopIteration.
+        with patch.object(kscheduler, "time") as mock_time:
+            mock_time.sleep.side_effect = side_effect
             with pytest.raises(self._StopLoop):
                 target()
-        return mock_thread, mock_sleep
+        return mock_thread, mock_time.sleep
 
     def test_thread_is_daemon_and_started(self):
         from kairon.events.scheduler import kscheduler
