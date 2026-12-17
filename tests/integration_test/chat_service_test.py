@@ -4384,6 +4384,148 @@ async def test_store_page_agentic_flow_api_call_requires_store_page_token(mock_e
     mock_exec_rule.assert_not_awaited()
 
 
+STORE_PAGE_CHAT_SENDER = "27832222222"
+
+
+async def _store_page_token_from_action(bot_id: str, sender_id: str) -> str:
+    """Token as issued by ActionStorePage.execute."""
+    from kairon.actions.definitions.store_page import ActionStorePage
+    from kairon.shared.actions.data_objects import StorePageAction
+    from rasa_sdk.executor import CollectingDispatcher
+
+    StorePageAction.objects(bot=bot_id, name="chat_token_action").delete()
+    StorePageAction(name="chat_token_action", page_name="product_page", identifier_slot="product_id",
+                    bot=bot_id, user="test@chat.com").save()
+    tracker = MagicMock()
+    tracker.sender_id = sender_id
+    tracker.get_slot.side_effect = lambda k: {"product_id": "P-001"}.get(k)
+    tracker.get_intent_of_latest_message.return_value = "test_intent"
+    tracker.latest_message = {"text": "show catalog"}
+    with patch("kairon.shared.actions.data_objects.ActionServerLogs.save"):
+        slots = await ActionStorePage(bot_id, "chat_token_action").execute(
+            CollectingDispatcher(), tracker, {}, action_call={})
+    return slots["temp_token"]
+
+
+def _store_page_token_from_order_url(bot_id: str, sender_id: str) -> str:
+    """Token as issued in the order-payment store page URL."""
+    from kairon.shared.data.customer_order_processor import CustomerOrderProcessor
+
+    url = CustomerOrderProcessor._generate_store_page_url(bot_id, sender_id, "product_page")
+    return url.rsplit("/", 1)[-1]
+
+
+@pytest.fixture
+def registered_store_page_customer():
+    from kairon.shared.data.data_objects import CustomerDetails
+    CustomerDetails.objects(bot=bot, sender_id=STORE_PAGE_CHAT_SENDER).delete()
+    CustomerDetails(bot=bot, sender_id=STORE_PAGE_CHAT_SENDER).save()
+    yield
+    CustomerDetails.objects(bot=bot, sender_id=STORE_PAGE_CHAT_SENDER).delete()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("producer", ["action", "order_url"])
+@patch("kairon.chat.utils.ChatUtils.chat", new_callable=AsyncMock)
+async def test_store_page_chat_with_token_from_each_producer(mock_chat, producer, registered_store_page_customer):
+    """Store page token has a customer sender id as `sub` (no application account) and must reach /store_page/chat."""
+    mock_chat.return_value = {"response": [{"text": "Hello"}]}
+    if producer == "action":
+        store_token = await _store_page_token_from_action(bot, STORE_PAGE_CHAT_SENDER)
+    else:
+        store_token = _store_page_token_from_order_url(bot, STORE_PAGE_CHAT_SENDER)
+
+    response = client.post(
+        f"/api/bot/{bot}/store_page/chat",
+        json={"data": "Hi"},
+        headers={"Authorization": "Bearer " + store_token},
+    )
+    actual = response.json()
+    assert actual["success"], actual
+    assert actual["error_code"] == 0
+    assert actual["data"] == {"response": [{"text": "Hello"}]}
+    args = mock_chat.call_args[0]
+    assert args[0] == "Hi"
+    assert args[1] == AccountProcessor.get_bot(bot)["account"]
+    assert args[2] == bot
+    assert args[3] == STORE_PAGE_CHAT_SENDER
+    assert args[4] is False
+
+
+@pytest.mark.asyncio
+@patch("kairon.chat.utils.ChatUtils.chat", new_callable=AsyncMock)
+async def test_store_page_chat_token_bound_to_other_bot(mock_chat, registered_store_page_customer):
+    store_token = _store_page_token_from_order_url(bot, STORE_PAGE_CHAT_SENDER)
+    other_bot = "6a0000000000000000000001"
+    response = client.post(
+        f"/api/bot/{other_bot}/store_page/chat",
+        json={"data": "Hi"},
+        headers={"Authorization": "Bearer " + store_token},
+    )
+    actual = response.json()
+    assert not actual["success"]
+    assert actual["error_code"] in (401, 403)
+    mock_chat.assert_not_awaited()
+
+
+@pytest.mark.asyncio
+@patch("kairon.chat.utils.ChatUtils.chat", new_callable=AsyncMock)
+async def test_store_page_chat_token_unregistered_customer(mock_chat):
+    from kairon.shared.data.data_objects import CustomerDetails
+    CustomerDetails.objects(bot=bot, sender_id=STORE_PAGE_CHAT_SENDER).delete()
+    store_token = _store_page_token_from_order_url(bot, STORE_PAGE_CHAT_SENDER)
+    response = client.post(
+        f"/api/bot/{bot}/store_page/chat",
+        json={"data": "Hi"},
+        headers={"Authorization": "Bearer " + store_token},
+    )
+    actual = response.json()
+    assert not actual["success"]
+    assert actual["error_code"] in (401, 403)
+    mock_chat.assert_not_awaited()
+
+
+@pytest.mark.asyncio
+@patch("kairon.chat.utils.ChatUtils.chat", new_callable=AsyncMock)
+async def test_store_page_chat_token_denied_on_sub_path(mock_chat, registered_store_page_customer):
+    store_token = _store_page_token_from_order_url(bot, STORE_PAGE_CHAT_SENDER)
+    response = client.post(
+        f"/api/bot/{bot}/store_page/chat/media",
+        data={"data": "{}", "metadata": "{}"},
+        files={"files": ("a.txt", b"x")},
+        headers={"Authorization": "Bearer " + store_token},
+    )
+    assert not response.json()["success"]
+    mock_chat.assert_not_awaited()
+
+
+@pytest.mark.asyncio
+@patch("kairon.chat.utils.ChatUtils.chat", new_callable=AsyncMock)
+async def test_store_page_token_denied_on_legacy_chat(mock_chat, registered_store_page_customer):
+    store_token = _store_page_token_from_order_url(bot, STORE_PAGE_CHAT_SENDER)
+    response = client.post(
+        f"/api/bot/{bot}/chat",
+        json={"data": "Hi"},
+        headers={"Authorization": "Bearer " + store_token},
+    )
+    assert not response.json()["success"]
+    mock_chat.assert_not_awaited()
+
+
+@pytest.mark.asyncio
+@patch("kairon.chat.utils.ChatUtils.chat", new_callable=AsyncMock)
+async def test_store_page_chat_rejects_login_token(mock_chat):
+    response = client.post(
+        f"/api/bot/{bot}/store_page/chat",
+        json={"data": "Hi"},
+        headers={"Authorization": token_type + " " + token},
+    )
+    actual = response.json()
+    assert not actual["success"]
+    assert actual["error_code"] == 401
+    mock_chat.assert_not_awaited()
+
+
 @pytest.mark.asyncio
 @patch("kairon.shared.chat.agent.agent_flow.AgenticFlow.execute_rule", new_callable=AsyncMock)
 async def test_store_page_agentic_flow_api_call_rejects_login_token(mock_exec_rule):

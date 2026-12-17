@@ -237,7 +237,7 @@ _EXISTING_ENTRIES = {
     "/api/bot/.+/data/collection/.*",
     "/api/bot/.+/store_page/exec/flow",
 }
-_CHAT_ENTRY = "/api/bot/.+/chat$"
+_CHAT_ENTRY = "/api/bot/.+/store_page/chat$"
 
 
 def _capture_order_site_access_limit():
@@ -282,12 +282,13 @@ class TestStorePageChatAccessLimit:
 
     @pytest.mark.parametrize("bot", ["6a71a7db6b25cd774bbc0646", "other_bot", "b1"])
     def test_chat_endpoint_allowed(self, bot):
-        req = MockRequest(bot=bot, path=f"/api/bot/{bot}/chat")
+        req = MockRequest(bot=bot, path=f"/api/bot/{bot}/store_page/chat")
         Authentication.validate_limited_access_token(req, [_CHAT_ENTRY])
 
     @pytest.mark.parametrize("path", [
-        "/api/bot/b1/chat/client/config",
-        "/api/bot/b1/chatter",
+        "/api/bot/b1/chat",
+        "/api/bot/b1/store_page/chat/media",
+        "/api/bot/b1/store_page/chatter",
     ])
     def test_chat_sub_and_prefix_paths_denied(self, path):
         req = MockRequest(bot="b1", path=path)
@@ -296,7 +297,7 @@ class TestStorePageChatAccessLimit:
         assert exc_info.value.status_code == 422
 
     def test_existing_entries_do_not_cover_chat_subpath(self):
-        req = MockRequest(bot="b1", path="/api/bot/b1/chat/client/config")
+        req = MockRequest(bot="b1", path="/api/bot/b1/store_page/chat")
         with pytest.raises(HTTPException):
             Authentication.validate_limited_access_token(req, list(_EXISTING_ENTRIES))
 

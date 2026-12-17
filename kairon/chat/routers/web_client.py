@@ -8,6 +8,7 @@ from starlette.responses import StreamingResponse
 
 from kairon import Utility
 from kairon.api.models import Response, TextData
+from kairon.shared.account.processor import AccountProcessor
 from kairon.chat.utils import ChatUtils
 from kairon.live_agent.live_agent import LiveAgent
 from kairon.shared.auth import Authentication
@@ -37,6 +38,26 @@ async def get_agent_response_for_web_client(request: ChatRequest,
                                     current_user.get_user(),
                                     current_user.is_integration_user, request.metadata)
     return {"data": response}
+
+@router.post("/store_page/chat", response_model=Response)
+async def get_agent_response_for_store_page(request: ChatRequest,
+                                            x_telemetry_uid: Text = Header(None),
+                                            x_telemetry_sid: Text = Header(None),
+                                            bot: Text = Path(description="Bot id"),
+                                            current_user: CustomerDetails = Security(
+                                                Authentication.validate_store_page_token,
+                                                scopes=CHAT_ACCESS)):
+    """
+    Retrieves agent response for user message sent from a Store Page.
+    The token `sub` is a customer sender id, so no application account lookup is done.
+    """
+
+    request.metadata = ChatUtils.add_telemetry_metadata(x_telemetry_uid, x_telemetry_sid, request.metadata)
+    account = AccountProcessor.get_bot_and_validate_status(bot)["account"]
+    response = await ChatUtils.chat(request.data, account, bot, current_user.sender_id,
+                                    False, request.metadata)
+    return {"data": response}
+
 
 @router.post("/chat/media", response_model=Response)
 async def get_agent_response_for_web_client2(

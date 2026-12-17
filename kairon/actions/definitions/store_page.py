@@ -57,7 +57,7 @@ class ActionStorePage(ActionsBase):
                     "/api/bot/.+/store_page/metadata",
                     "/api/bot/.+/data/collection/.*",
                     "/api/bot/.+/store_page/exec/flow",
-                    "/api/bot/.+/chat$",
+                    "/api/bot/.+/store_page/chat$",
                 ],
             )
 
