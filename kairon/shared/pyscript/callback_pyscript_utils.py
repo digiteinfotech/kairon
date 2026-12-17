@@ -483,7 +483,6 @@ class CallbackScriptUtility:
                      bot: str = None,
                      user: str = None):
 
-        import requests
 
         llm_server_url = Utility.environment['llm']['url']
 
@@ -667,7 +666,7 @@ class CallbackScriptUtility:
 
     @staticmethod
     def get_decision(llm_type: str, body: dict, bot: str = None):
-
+        ActionUtility.validate_faq_enabled(bot)
         payload = {
             "decision_request": body.get("decision_request"),
             "user": body.get("user"),
@@ -717,3 +716,57 @@ class CallbackScriptUtility:
             raise AppException(f"Branch '{branch_id}' not found in store page metadata for this bot.")
 
         return f"Status updated for branch {branch_id}"
+
+    @staticmethod
+    def get_completion(llm_type: str, body: dict, bot: str = None):
+        ActionUtility.validate_faq_enabled(bot)
+        rid = get_request_id()
+        headers = {REQUEST_ID_HEADER: rid} if rid else None
+
+        timeout = Utility.environment["llm"].get("request_timeout", 30)
+
+        response = requests.post(
+            url=(
+                f"{Utility.environment['llm']['url']}/"
+                f"{urllib.parse.quote(bot)}/"
+                f"completion/{llm_type}"
+            ),
+            json=body,
+            headers=headers,
+            timeout=timeout
+        )
+        logger.info("completed")
+
+        response.raise_for_status()
+
+        return response.json()
+
+    @staticmethod
+    def get_transcription(llm_type: str, body: dict, bot: str = None):
+        ActionUtility.validate_faq_enabled(bot)
+        payload = {
+            "transcription_request": body.get("transcription_request"),
+            "user": body.get("user"),
+            "invocation": body.get("invocation") or {}
+        }
+
+        rid = get_request_id()
+        headers = {REQUEST_ID_HEADER: rid} if rid else None
+
+        timeout = Utility.environment["llm"].get("request_timeout", 30)
+
+        response = requests.post(
+            url=(
+                f"{Utility.environment['llm']['url']}/"
+                f"{urllib.parse.quote(bot)}/"
+                f"transcription/{llm_type}"
+            ),
+            json=payload,
+            headers=headers,
+            timeout=timeout
+        )
+        logger.info("completed")
+
+        response.raise_for_status()
+
+        return response.json()

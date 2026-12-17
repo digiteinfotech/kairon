@@ -5489,6 +5489,52 @@ class TestActions:
         coroutine = mock_create_task.call_args.args[0]
         coroutine.close()
 
+    def test_validate_faq_enabled(self):
+        bot = "test_bot"
+
+        with patch.object(
+                ActionUtility,
+                "get_bot_settings",
+                return_value={"llm_settings": {"enable_faq": True}}
+        ) as mock_settings:
+            ActionUtility.validate_faq_enabled(bot)
+
+            mock_settings.assert_called_once_with(bot=bot)
+
+    def test_validate_faq_disabled(self):
+        bot = "test_bot"
+
+        with patch.object(
+                ActionUtility,
+                "get_bot_settings",
+                return_value={"llm_settings": {"enable_faq": False}}
+        ):
+            with pytest.raises(AppException, match="LLM/FAQ feature is disabled for this bot!"):
+                ActionUtility.validate_faq_enabled(bot)
+
+    def test_validate_faq_when_llm_settings_missing(self):
+        bot = "test_bot"
+
+        with patch.object(
+                ActionUtility,
+                "get_bot_settings",
+                return_value={}
+        ):
+            with pytest.raises(AppException, match="LLM/FAQ feature is disabled for this bot!"):
+                ActionUtility.validate_faq_enabled(bot)
+
+    def test_validate_faq_when_enable_faq_key_missing(self):
+        bot = "test_bot"
+
+        with patch.object(
+                ActionUtility,
+                "get_bot_settings",
+                return_value={"llm_settings": {}}
+        ):
+            with pytest.raises(AppException, match="LLM/FAQ feature is disabled for this bot!"):
+                ActionUtility.validate_faq_enabled(bot)
+
+
     @patch("kairon.shared.actions.utils.logger.exception")
     @patch("kairon.shared.actions.utils.Bot")
     def test_trigger_action_failure_mail_bot_lookup_exception(
