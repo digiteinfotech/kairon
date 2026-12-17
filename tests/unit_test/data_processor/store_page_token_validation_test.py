@@ -229,3 +229,83 @@ class TestGetCurrentUserOrStorePageToken:
 
         mock_user_auth.assert_called_once_with(mock_security_scopes, req, "")
         assert result is mock_user
+
+
+_EXISTING_ENTRIES = {
+    "/api/bot/.+/customer_data/.*",
+    "/api/bot/.+/store_page/metadata",
+    "/api/bot/.+/data/collection/.*",
+    "/api/bot/.+/store_page/exec/flow",
+}
+_CHAT_ENTRY = "/api/bot/.+/store_page/chat$"
+
+
+def _capture_order_site_access_limit():
+    captured = {}
+
+    def spy(**kwargs):
+        captured["access_limit"] = kwargs["access_limit"]
+        return "tok"
+
+    with patch.object(Authentication, "create_store_page_token", side_effect=spy), \
+            patch.object(Utility, "encrypt_message", return_value="enc"), \
+            patch.dict(Utility.environment, {"store_page": {"url": "https://store.test"}}):
+        CustomerOrderProcessor._generate_store_page_url("bot1", "sender1", "page1")
+    return captured["access_limit"]
+
+
+async def _capture_action_site_access_limit():
+    from kairon.actions.definitions.store_page import ActionStorePage
+
+    captured = {}
+
+    def spy(**kwargs):
+        captured["access_limit"] = kwargs["access_limit"]
+        return "tok"
+
+    tracker = MagicMock()
+    tracker.sender_id = "sender1"
+    tracker.get_slot.return_value = "slot_value"
+    tracker.get_intent_of_latest_message.return_value = "intent"
+    tracker.latest_message = {"text": "hi"}
+    action = ActionStorePage("sp_chat_limit_bot", "sp_chat_limit_action")
+    config = {"page_name": "page1", "identifier_slot": "slot1", "callback_identifier": "cb"}
+    with patch.object(ActionStorePage, "retrieve_config", return_value=config), \
+            patch.object(Authentication, "create_store_page_token", side_effect=spy), \
+            patch.object(Utility, "encrypt_message", return_value="enc"):
+        await action.execute(MagicMock(), tracker, {})
+    return captured["access_limit"]
+
+
+class TestStorePageChatAccessLimit:
+    """cavekit-store-page-token-access R1/R2."""
+
+    @pytest.mark.parametrize("bot", ["6a71a7db6b25cd774bbc0646", "other_bot", "b1"])
+    def test_chat_endpoint_allowed(self, bot):
+        req = MockRequest(bot=bot, path=f"/api/bot/{bot}/store_page/chat")
+        Authentication.validate_limited_access_token(req, [_CHAT_ENTRY])
+
+    @pytest.mark.parametrize("path", [
+        "/api/bot/b1/chat",
+        "/api/bot/b1/store_page/chat/media",
+        "/api/bot/b1/store_page/chatter",
+    ])
+    def test_chat_sub_and_prefix_paths_denied(self, path):
+        req = MockRequest(bot="b1", path=path)
+        with pytest.raises(HTTPException) as exc_info:
+            Authentication.validate_limited_access_token(req, [_CHAT_ENTRY])
+        assert exc_info.value.status_code == 422
+
+    def test_existing_entries_do_not_cover_chat_subpath(self):
+        req = MockRequest(bot="b1", path="/api/bot/b1/store_page/chat")
+        with pytest.raises(HTTPException):
+            Authentication.validate_limited_access_token(req, list(_EXISTING_ENTRIES))
+
+    @pytest.mark.asyncio
+    async def test_both_creation_sites_issue_same_limits(self):
+        order_limit = _capture_order_site_access_limit()
+        action_limit = await _capture_action_site_access_limit()
+        for limit in (order_limit, action_limit):
+            assert _CHAT_ENTRY in limit
+            assert _EXISTING_ENTRIES <= set(limit)
+        assert set(order_limit) == set(action_limit)
