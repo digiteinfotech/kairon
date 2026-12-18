@@ -25,7 +25,6 @@ from kairon.shared.utils import Utility
 
 Utility.load_system_metadata()
 
-from kairon.shared.channels.broadcast.whatsapp import WhatsappBroadcast
 from kairon.shared.chat.data_objects import ChannelLogs
 
 os.environ["system_file"] = "./tests/testing_data/system.yaml"
@@ -3191,10 +3190,13 @@ class TestEventExecution:
             'template_params': [{'body': 'Udit Pandey'}],
         }
         assert history[0]['sender_id'] == '918958030541'
+        assert history[0]['status'] == STATUSES.FAIL.value
+        assert history[0]['message_id'] == 'wamid.HBgLMTIxMTU1NTc5NDcVAgARGBIyRkQxREUxRDJFQUJGMkQ3NDIZ'
 
         assert len(logs[0]) == logs[1] == 2
         logs[0][1].pop("timestamp")
         reference_id = logs[0][1].pop("reference_id")
+        assert history[0]['reference_id'] == reference_id
         logged_config = logs[0][1].pop("config")
         logged_config.pop('pyscript_timeout')
         logged_config.pop('bsp_type', None)
@@ -6499,4 +6501,7 @@ class TestEventExecution:
                     }
                 ]
             },
-            'status': 'Success'}
+            'status': STATUSES.SUCCESS.value,
+            'message_id': 'wamid.HBgMOTE5NTE1OTkxNjg1FQIAERgSODFFNEM0QkM5MEJBODM4MjIBB==',
+            'reference_id': reference_id,
+        }

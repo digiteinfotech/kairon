@@ -10,7 +10,7 @@ from kairon.shared.utils import Utility
 from .broadcast.processor import MessageBroadcastProcessor
 from .data_objects import Channels, ChannelLogs
 from ..constants import ChannelTypes
-from ..data.constant import MIME_TYPE_LIMITS
+from ..data.constant import MIME_TYPE_LIMITS, STATUSES
 from ..data.data_objects import UserMediaData
 from ..data.utils import DataUtility
 from ..models import UserMediaUploadStatus
@@ -256,6 +256,15 @@ class ChatDataProcessor:
             user_id=status_data.get('recipient_user_id'),
             campaign_id=campaign_id
         ).save()
+
+        if msg_id and status == "read":
+            MessageBroadcastProcessor.update_broadcast_history_status(bot, msg_id, STATUSES.SUCCESS.value)
+        elif msg_id and (status == "failed" or status_data.get('errors')):
+            MessageBroadcastProcessor.update_broadcast_history_status(bot, msg_id, STATUSES.FAIL.value)
+            errors = status_data.get('errors') or [
+                {"code": 131026, "title": "Message send failed", "message": "Delivery failed"}
+            ]
+            MessageBroadcastProcessor.update_broadcast_log_errors(bot, msg_id, errors)
 
     @staticmethod
     def save_whatsapp_failed_messages(resp: Dict, bot: Text, recipient: Text, channel_type: Text, **kwargs):

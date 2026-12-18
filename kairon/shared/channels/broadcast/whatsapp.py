@@ -96,16 +96,25 @@ class WhatsappBroadcast(MessageBroadcastFromConfig):
         status_flag, status_code, response = await self.channel_client.send_broadcast_template_async(
             template_id, recipient, language_code, components, namespace
         )
-        status = EVENT_STATUS.FAIL.value if response.get("error") else STATUSES.SUCCESS.value
 
-        if status == EVENT_STATUS.FAIL.value:
-            return status_flag, status_code, response
+        error = response.get("error")
+        status = EVENT_STATUS.FAIL.value if error else STATUSES.SUCCESS.value
 
-        MessageBroadcastProcessor.add_event_log(
-            self.bot, MessageBroadcastLogType.send.value, self.reference_id, api_response=response,
-            status=status, recipient=recipient, template_params=components,
+        log_kwargs = dict(
+            api_response=response, status=status, recipient=recipient, template_params=components,
             event_id=self.event_id, template_name=template_id, language_code=language_code, namespace=namespace,
             retry_count=0, status_code=status_code
+        )
+        if error:
+            err = error if isinstance(error, dict) else {"message": str(error)}
+            log_kwargs["errors"] = [{
+                "code": err.get("code", 131026),
+                "title": err.get("type") or err.get("title") or "Message send failed",
+                "message": err.get("message") or err.get("details") or str(err)
+            }]
+
+        MessageBroadcastProcessor.add_event_log(
+            self.bot, MessageBroadcastLogType.send.value, self.reference_id, **log_kwargs
         )
 
         return status_flag, status_code, response
@@ -470,6 +479,8 @@ class WhatsappBroadcast(MessageBroadcastFromConfig):
 
         codes_to_exclude = Utility.environment["channels"]["360dialog"]["error_codes"]
         required_logs = [log for log in broadcast_logs if log["errors"][0]["code"] not in codes_to_exclude]
+        if not required_logs:
+            raise AppException("No failed recipients eligible for resend")
         retry_count += 1
         total = len(required_logs)
         skipped_count = len(broadcast_logs) - total

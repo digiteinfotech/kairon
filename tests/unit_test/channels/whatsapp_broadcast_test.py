@@ -1,9 +1,9 @@
-import asyncio
 import os
 from unittest.mock import patch, MagicMock, AsyncMock
 import pytest
 from aiohttp import ClientConnectionError, ClientError
 from aioresponses import aioresponses
+from kairon.exceptions import AppException
 from mongoengine import connect, disconnect
 from kairon import Utility
 from kairon.chat.handlers.channels.clients.whatsapp.cloud import WhatsappCloud
@@ -14,7 +14,7 @@ from kairon.shared.chat.broadcast.constants import MessageBroadcastLogType
 from kairon.shared.chat.broadcast.data_objects import MessageBroadcastLogs
 from kairon.shared.chat.broadcast.processor import MessageBroadcastProcessor
 from kairon.shared.constants import WhatsappBSPTypes
-from kairon.shared.data.constant import EVENT_STATUS
+from kairon.shared.data.constant import EVENT_STATUS, STATUSES
 
 
 @pytest.fixture(scope="module", autouse=True)
@@ -609,50 +609,56 @@ async def test_send_using_flow():
 
 
 
+
 @pytest.mark.asyncio
-async def test_send_template_message_success_with_flow():
+async def test_send_template_message_success_with_flow_logs_send_without_errors():
     template_id = "template_id_1"
     recipient = "recipient_1"
     language_code = "en"
-    components = {"param": "value"}
+    components = [{"param": "value"}]
     namespace = "namespace_1"
     flowname = "test_flow"
 
     bot = "test_bot"
     user = "test_user"
-    config = {
-        "broadcast": {},
-        "notifications": {}
-    }
+    config = {"broadcast": {}, "notifications": {}}
     event_id = "test_event_id"
     reference_id = "test_reference_id"
 
     whatsapp_broadcast = WhatsappBroadcast(bot, user, config, event_id, reference_id)
+    api_response = {"messages": [{"id": "wamid.OK1"}]}
 
     async def mock_send_template_message_async(*args, **kwargs):
-        return True, 200, {}
+        return True, 200, api_response
 
     async def mock_execute_rule(*args, **kwargs):
         return [{"text": '{"param": "value"}'}], None
 
-    with patch.object(WhatsappBroadcast, '_WhatsappBroadcast__get_client', return_value=MagicMock()) as mock_get_client, \
-         patch.object(whatsapp_broadcast, 'channel_client', new_callable=MagicMock) as mock_channel_client, \
-         patch.object(whatsapp_broadcast.channel_client, 'send_broadcast_template_async', new=AsyncMock(side_effect=mock_send_template_message_async)) as mock_send_broadcast, \
-         patch.object(MessageBroadcastProcessor, 'add_event_log') as mock_add_event_log, \
-            patch.object(AgenticFlow, '__init__', return_value=None) as mock_init, \
-            patch.object(AgenticFlow, 'execute_rule', side_effect=mock_execute_rule) as mock_execute_rule:
-
-        status_flag, status_code, response = await whatsapp_broadcast.send_template_message(template_id, recipient, language_code, components, namespace, flowname)
+    with patch.object(WhatsappBroadcast, '_WhatsappBroadcast__get_client', return_value=MagicMock()), \
+            patch.object(whatsapp_broadcast, 'channel_client', new_callable=MagicMock), \
+            patch.object(whatsapp_broadcast.channel_client, 'send_broadcast_template_async',
+                         new=AsyncMock(side_effect=mock_send_template_message_async)) as mock_send_broadcast, \
+            patch.object(MessageBroadcastProcessor, 'add_event_log') as mock_add_event_log, \
+            patch.object(AgenticFlow, '__init__', return_value=None), \
+            patch.object(AgenticFlow, 'execute_rule', side_effect=mock_execute_rule):
+        status_flag, status_code, response = await whatsapp_broadcast.send_template_message(
+            template_id, recipient, language_code, components, namespace, flowname)
 
         assert status_flag is True
         assert status_code == 200
-        assert response == {}
-
+        assert response == api_response
         mock_send_broadcast.assert_called_once_with(template_id, recipient, language_code, components, namespace)
+
         mock_add_event_log.assert_called_once()
+        args, kwargs = mock_add_event_log.call_args
+        assert args == (bot, MessageBroadcastLogType.send.value, reference_id)
+        assert kwargs["status"] == STATUSES.SUCCESS.value
+        assert kwargs["api_response"] == api_response
+        assert "errors" not in kwargs
+
 
 @pytest.mark.asyncio
-async def test_send_template_message_success_with_flow():
+async def test_send_template_message_error_with_flow_logs_failed_send():
     template_id = "template_id_1"
     recipient = "recipient_1"
     language_code = "en"
@@ -677,21 +683,29 @@ async def test_send_template_message_success_with_flow():
     async def mock_execute_rule(*args, **kwargs):
         return [{"text": '{"param": "value"}'}], None
 
-    with patch.object(WhatsappBroadcast, '_WhatsappBroadcast__get_client', return_value=MagicMock()) as mock_get_client, \
-         patch.object(whatsapp_broadcast, 'channel_client', new_callable=MagicMock) as mock_channel_client, \
-         patch.object(whatsapp_broadcast.channel_client, 'send_broadcast_template_async', new=AsyncMock(side_effect=mock_send_template_message_async)) as mock_send_broadcast, \
-         patch.object(MessageBroadcastProcessor, 'add_event_log') as mock_add_event_log, \
-        patch.object(AgenticFlow, '__init__', return_value=None) as mock_init, \
-         patch.object(AgenticFlow, 'execute_rule', side_effect=mock_execute_rule) as mock_execute_rule:
-
-        status_flag, status_code, response = await whatsapp_broadcast.send_template_message(template_id, recipient, language_code, components, namespace, flowname)
+    with patch.object(WhatsappBroadcast, '_WhatsappBroadcast__get_client', return_value=MagicMock()), \
+            patch.object(whatsapp_broadcast, 'channel_client', new_callable=MagicMock), \
+            patch.object(whatsapp_broadcast.channel_client, 'send_broadcast_template_async',
+                         new=AsyncMock(side_effect=mock_send_template_message_async)) as mock_send_broadcast, \
+            patch.object(MessageBroadcastProcessor, 'add_event_log') as mock_add_event_log, \
+            patch.object(AgenticFlow, '__init__', return_value=None), \
+            patch.object(AgenticFlow, 'execute_rule', side_effect=mock_execute_rule):
+        status_flag, status_code, response = await whatsapp_broadcast.send_template_message(
+            template_id, recipient, language_code, components, namespace, flowname)
 
         assert status_flag is False
         assert status_code == 500
         assert response == {"error": "Some error"}
-
         mock_send_broadcast.assert_called_once_with(template_id, recipient, language_code, components, namespace)
-        mock_add_event_log.assert_not_called()
+
+        mock_add_event_log.assert_called_once()
+        args, kwargs = mock_add_event_log.call_args
+        assert args == (bot, MessageBroadcastLogType.send.value, reference_id)
+        assert kwargs["status"] == EVENT_STATUS.FAIL.value
+        assert kwargs["api_response"] == {"error": "Some error"}
+        assert kwargs["recipient"] == recipient
+        assert kwargs["errors"] == [{"code": 131026, "title": "Message send failed", "message": "Some error"}]
+
 
 @pytest.mark.parametrize("should_fail", [False, True])
 def test_resend_broadcast_status_transition(should_fail):
@@ -1157,3 +1171,18 @@ def test_prepare_template_params_gupshup_button_preserves_sub_type_and_index():
     assert button["index"] == "1"
     assert button["parameters"] == [{"type": "text", "text": "ORD234"}]
 
+
+def test_resend_broadcast_raises_when_no_eligible_recipients():
+    excluded_log = MessageBroadcastLogs(
+        reference_id="ref", log_type="send", bot="test_bot",
+        errors=[{"code": 131021, "title": "t", "message": "m"}],
+    )
+    with patch.object(MessageBroadcastProcessor, 'get_settings', return_value={"retry_count": 0}), \
+            patch.object(MessageBroadcastProcessor, 'extract_message_ids_from_broadcast_logs',
+                         return_value={"wamid.1": excluded_log}), \
+            patch.dict(Utility.environment["channels"]["360dialog"], {"error_codes": [131021]}):
+        broadcast = WhatsappBroadcast(
+            config={}, bot="test_bot", user="test_user",
+            event_id="64d23a6b3cd4567a12345678", reference_id="ref")
+        with pytest.raises(AppException, match="No failed recipients eligible for resend"):
+            broadcast.resend_broadcast()
