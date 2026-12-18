@@ -1,19 +1,16 @@
-import html
 import json
 import sys
 import subprocess
-from functools import partial
 from types import ModuleType
 from datetime import datetime, date
 from typing import Dict, Optional, Text, Callable
 
-import bs4
-import requests
 from RestrictedPython import compile_restricted
 from loguru import logger
 
 from kairon.exceptions import AppException
 from kairon.shared.constants import TriggerCondition
+
 
 class AnalyticsRunner():
 
@@ -34,9 +31,6 @@ class AnalyticsRunner():
     }
 
     def execute(self, source_code: Text, predefined_objects: Optional[Dict] = None, **kwargs):
-        from kairon.shared.pyscript.callback_pyscript_utils import CallbackScriptUtility
-        from kairon.shared.concurrency.actors.utils import PyscriptUtility
-        from kairon.shared.pyscript.shared_pyscript_utils import PyscriptSharedUtility
         from kairon.shared.analytics.analytics_pipeline_processor import AnalyticsPipelineProcessor
         predefined_objects = predefined_objects or {}
 
@@ -49,33 +43,33 @@ class AnalyticsRunner():
         bot = predefined_objects.get("slot", {}).get("bot")
         user = predefined_objects.get("slot", {}).get("user")
 
-        safe_objects = {
-            "add_data": partial(PyscriptSharedUtility.add_data, bot=bot),
-            "get_data": partial(PyscriptSharedUtility.get_data, bot=bot),
-            "delete_data": partial(PyscriptSharedUtility.delete_data, bot=bot),
-            "update_data": partial(PyscriptSharedUtility.update_data, bot=bot),
-            "add_data_analytics": partial(CallbackScriptUtility.add_data_analytics, bot=bot),
-            "get_data_analytics": partial(CallbackScriptUtility.get_data_analytics, bot=bot),
-            "mark_as_processed": partial(CallbackScriptUtility.mark_as_processed, bot=bot),
-            "update_data_analytics": partial(CallbackScriptUtility.update_data_analytics, bot=bot),
-            "delete_data_analytics": partial(CallbackScriptUtility.delete_data_analytics, bot=bot),
-            "extract_data": partial(CallbackScriptUtility.extract_data, bot=bot, user=user),
-            "process_instruction": partial(CallbackScriptUtility.process_instruction, bot=bot, user=user),
-            "create_vector_collection": partial(CallbackScriptUtility.create_vector_collection, bot=bot),
-            "send_email": partial(CallbackScriptUtility.send_email, bot=bot),
-            "srtp_time": PyscriptUtility.srtptime,
-            "srtf_time": PyscriptUtility.srtftime,
-            "url_parse": PyscriptUtility.url_parse_quote_plus,
-            "bs4": bs4,
-            "html": html,
-            "requests": requests,
-            "json": json,
-            "__builtins__": self.allowed_builtins,
-        }
+        safe_globals = [
+            "add_data",
+            "get_data",
+            "delete_data",
+            "update_data",
+            "add_data_analytics",
+            "get_data_analytics",
+            "mark_as_processed",
+            "update_data_analytics",
+            "delete_data_analytics",
+            "extract_data",
+            "process_instruction",
+            "create_vector_collection",
+            "send_email",
+            "srtp_time",
+            "srtf_time",
+            "url_parse",
+            "bs4",
+            "html",
+            "requests",
+            "json",
+            "__builtins__",
+        ]
 
         input_payload = json.dumps({
             "source_code": source_code,
-            "safe_globals": list(safe_objects.keys()),
+            "safe_globals": safe_globals,
             "predefined_objects":predefined_objects,
             "bot": bot,
         }, default=str)

@@ -1,4 +1,3 @@
-import asyncio
 import os
 from unittest.mock import patch, MagicMock, AsyncMock
 import pytest
@@ -568,7 +567,34 @@ def test_log_failed_messages():
             assert kwargs['errors'] == [{'code': 131026, 'title': "Message undeliverable", 'message': error_msg}]
 
 
+def test_send_using_pyscript_passes_trusted_bot():
+    from kairon.shared.concurrency.orchestrator import ActorOrchestrator
 
+    config = {
+        "pyscript": "pass",
+        "notifications": {},
+        "template_name": "test_template",
+        "language_code": "en"
+    }
+
+    broadcast = WhatsappBroadcast(
+        bot="test_bot",
+        user="test_user",
+        config=config,
+        event_id="test_event_id",
+        reference_id="test_reference_id"
+    )
+
+    with patch.object(ActorOrchestrator, "run", return_value={
+        "messages_list": [],
+        "recipients_list": []
+    }) as mock_run, \
+         patch.object(WhatsappBroadcast, "initiate_broadcast", return_value=(0, [])):
+
+        broadcast._WhatsappBroadcast__send_using_pyscript()
+
+    mock_run.assert_called_once()
+    assert mock_run.call_args.kwargs["predefined_objects"]["slot"] == {"bot": "test_bot"}
 
 
 @pytest.mark.asyncio

@@ -3,7 +3,7 @@ import os
 import pytest
 from unittest.mock import patch, MagicMock
 
-from kairon.async_callback.utils import CallbackUtility
+from kairon.async_callback.utils import CallbackUtility, CallbackScriptUtility
 from kairon.shared.actions.models import ActionParameterType
 from mongoengine import connect
 from kairon import Utility
@@ -157,7 +157,6 @@ def test_get_value_from_json():
     path = "key1.key2.key3"
     with pytest.raises(CallbackException):
         CallbackData.get_value_from_json(json_obj, path)
-
 
 
 
@@ -952,29 +951,26 @@ async def test_process_async_callback_request_sync_failure_generic_message_and_f
     mock_mail.assert_called_once()
 
 def test_bind_uses_bound_bot_when_not_passed():
-    from kairon.async_callback.utils import _bind
     fn = MagicMock(return_value="ok")
-    wrapped = _bind(fn, bot="test_bot")
+    wrapped = CallbackScriptUtility._bind(fn, bot="test_bot")
 
     assert wrapped(status=True) == "ok"
     fn.assert_called_once_with(status=True, bot="test_bot")
 
 
 def test_bind_allows_same_bot_override():
-    from kairon.async_callback.utils import _bind
     fn = MagicMock(return_value="ok")
-    wrapped = _bind(fn, bot="test_bot")
+    wrapped = CallbackScriptUtility._bind(fn, bot="test_bot")
 
     assert wrapped(bot="test_bot", status=True) == "ok"
     fn.assert_called_once_with(status=True, bot="test_bot")
 
 
 def test_bind_rejects_different_bot():
-    from kairon.async_callback.utils import _bind
     fn = MagicMock()
-    wrapped = _bind(fn, bot="test_bot")
+    wrapped = CallbackScriptUtility._bind(fn, bot="test_bot")
 
-    with pytest.raises(AppException, match="'bot' cannot be overridden in callback scripts"):
+    with pytest.raises(AppException, match="'bot' cannot be overridden in scripts"):
         wrapped(bot="other_bot")
     fn.assert_not_called()
 
@@ -993,3 +989,87 @@ def test_execute_script_binds_bot_for_helpers(name):
 
         with pytest.raises(AppException, match="'bot' cannot be overridden"):
             bound(bot="other_bot")
+
+
+def _run_real_pyscript(actor_type, source_code, predefined_objects, **kwargs):
+    from kairon.shared.concurrency.actors.pyscript_runner import PyScriptRunner
+    return PyScriptRunner().execute(source_code, predefined_objects, timeout=kwargs.get("timeout", 10))
+
+
+def test_execute_script_rejects_different_bot_override():
+    from kairon.shared.pyscript.shared_pyscript_utils import PyscriptSharedUtility
+    with patch("kairon.async_callback.utils.ActorOrchestrator.run", side_effect=_run_real_pyscript), \
+         patch.object(PyscriptSharedUtility, "add_data", return_value="ok"):
+        with pytest.raises(AppException, match="'bot' cannot be overridden in scripts"):
+            CallbackUtility.execute_script('res = add_data(user="u", payload={}, bot="other_bot")',
+                                           {"bot": "bot1"})
+
+
+def test_runner_binds_bot_from_slot_and_allows_same_bot():
+    from kairon.shared.concurrency.actors.pyscript_runner import PyScriptRunner
+    from kairon.shared.pyscript.shared_pyscript_utils import PyscriptSharedUtility
+
+    with patch.object(PyscriptSharedUtility, "get_data",
+                      side_effect=lambda *a, **kw: {"bot": kw["bot"]}):
+        out = PyScriptRunner().execute(
+            'res = get_data("customers", "user", {}, bot="B")\n'
+            'res2 = get_data("customers", "user", {})',
+            {"slot": {"bot": "B"}}, timeout=10)
+
+    assert out["res"] == {"bot": "B"}
+    assert out["res2"] == {"bot": "B"}
+
+
+def test_runner_top_level_bot_takes_precedence_over_slot_bot():
+    from kairon.shared.concurrency.actors.pyscript_runner import PyScriptRunner
+    from kairon.shared.pyscript.shared_pyscript_utils import PyscriptSharedUtility
+
+    with patch.object(PyscriptSharedUtility, "get_data",
+                      side_effect=lambda *a, **kw: {"bot": kw["bot"]}):
+        out = PyScriptRunner().execute(
+            'res = get_data("customers", "user", {})',
+            {"bot": "B", "slot": {"bot": "A"}}, timeout=10)
+
+    assert out["res"] == {"bot": "B"}
+
+    with patch.object(PyscriptSharedUtility, "get_data") as mock_get:
+        with pytest.raises(AppException, match="'bot' cannot be overridden in scripts"):
+            PyScriptRunner().execute(
+                'res = get_data("customers", "user", {}, bot="A")',
+                {"bot": "B", "slot": {"bot": "A"}}, timeout=10)
+    mock_get.assert_not_called()
+
+
+def test_runner_rejects_other_bot_when_slot_present():
+    from kairon.shared.concurrency.actors.pyscript_runner import PyScriptRunner
+    from kairon.shared.pyscript.shared_pyscript_utils import PyscriptSharedUtility
+
+    with patch.object(PyscriptSharedUtility, "get_data") as mock_get:
+        with pytest.raises(AppException, match="'bot' cannot be overridden in scripts"):
+            PyScriptRunner().execute(
+                'res = get_data("customers", "user", {}, bot="A")',
+                {"slot": {"bot": "B"}}, timeout=10)
+    mock_get.assert_not_called()
+
+
+def test_runner_without_predefined_objects_does_not_crash():
+    from kairon.shared.concurrency.actors.pyscript_runner import PyScriptRunner
+
+    assert PyScriptRunner().execute("x = 1", None, timeout=10)["x"] == 1
+
+
+def test_execute_script_allows_same_bot_override():
+    from kairon.shared.pyscript.shared_pyscript_utils import PyscriptSharedUtility
+    with patch("kairon.async_callback.utils.ActorOrchestrator.run", side_effect=_run_real_pyscript), \
+         patch.object(PyscriptSharedUtility, "add_data", side_effect=lambda *a, **kw: kw["bot"]):
+        result = CallbackUtility.execute_script('res = add_data(user="u", payload={}, bot="bot1")',
+                                                {"bot": "bot1"})
+    assert result["res"] == "bot1"
+
+
+def test_execute_script_rejects_different_sender_id_for_create_callback():
+    with patch("kairon.async_callback.utils.ActorOrchestrator.run", side_effect=_run_real_pyscript), \
+         patch.object(CallbackScriptUtility, "create_callback", return_value="ok"):
+        with pytest.raises(AppException, match="'sender_id' cannot be overridden in scripts"):
+            CallbackUtility.execute_script('res = create_callback(sender_id="other")',
+                                           {"bot": "bot1", "sender_id": "s1", "channel": "c1"})

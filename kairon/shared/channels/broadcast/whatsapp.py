@@ -232,7 +232,7 @@ class WhatsappBroadcast(MessageBroadcastFromConfig):
         script_variables = ActorOrchestrator.run(
             ActorType.pyscript_runner.value, source_code=script, timeout=timeout,
             predefined_objects={"requests": requests, "json": json, "send_msg": partial(send_msg, self.messages_list, self.recipients_list),
-                                "log": log, "messages_list": self.messages_list, "recipients_list": self.recipients_list}
+                                "log": log, "messages_list": self.messages_list, "recipients_list": self.recipients_list, "slot": {"bot": self.bot}}
         )
 
         self.messages_list = script_variables.get("messages_list", [])

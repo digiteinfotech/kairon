@@ -3,7 +3,6 @@ from blacksheep import JSONContent, TextContent, Response as BSResponse
 from kairon.exceptions import AppException
 from kairon.shared.actions.models import ActionParameterType
 from requests import Response
-from functools import partial
 from types import ModuleType
 from typing import Text, Dict, Callable
 import requests
@@ -67,34 +66,34 @@ class CallbackUtility:
         predefined_objects['requests']=requests
         predefined_objects['json'] = json
         predefined_objects['datetime']= datetime
-        predefined_objects['add_schedule_job'] = partial(CallbackScriptUtility.add_schedule_job, bot=bot)
-        predefined_objects['delete_schedule_job'] = partial(PyscriptSharedUtility.delete_schedule_job, bot=bot)
-        predefined_objects['send_email'] = partial(CallbackScriptUtility.send_email, bot=bot)
-        predefined_objects['add_data'] = partial(PyscriptSharedUtility.add_data, bot=bot)
-        predefined_objects['get_data'] = partial(PyscriptSharedUtility.get_data, bot=bot)
-        predefined_objects['get_crud_metadata'] = partial(PyscriptSharedUtility.get_crud_metadata, bot=bot)
-        predefined_objects['delete_data'] = partial(PyscriptSharedUtility.delete_data, bot=bot)
-        predefined_objects['update_data'] = partial(PyscriptSharedUtility.update_data, bot=bot)
+        predefined_objects['add_schedule_job'] = CallbackScriptUtility._bind(CallbackScriptUtility.add_schedule_job, bot=bot)
+        predefined_objects['delete_schedule_job'] = CallbackScriptUtility._bind(PyscriptSharedUtility.delete_schedule_job, bot=bot)
+        predefined_objects['send_email'] = CallbackScriptUtility._bind(CallbackScriptUtility.send_email, bot=bot)
+        predefined_objects['add_data'] = CallbackScriptUtility._bind(PyscriptSharedUtility.add_data, bot=bot)
+        predefined_objects['get_data'] = CallbackScriptUtility._bind(PyscriptSharedUtility.get_data, bot=bot)
+        predefined_objects['get_crud_metadata'] = CallbackScriptUtility._bind(PyscriptSharedUtility.get_crud_metadata, bot=bot)
+        predefined_objects['delete_data'] = CallbackScriptUtility._bind(PyscriptSharedUtility.delete_data, bot=bot)
+        predefined_objects['update_data'] = CallbackScriptUtility._bind(PyscriptSharedUtility.update_data, bot=bot)
         predefined_objects["generate_id"] = CallbackScriptUtility.generate_id
         predefined_objects["datetime_to_utc_timestamp"]=CallbackScriptUtility.datetime_to_utc_timestamp
         predefined_objects['decrypt_request'] = CallbackScriptUtility.decrypt_request
         predefined_objects['encrypt_response'] = CallbackScriptUtility.encrypt_response
-        predefined_objects['create_callback'] = partial(CallbackScriptUtility.create_callback,
+        predefined_objects['create_callback'] = CallbackScriptUtility._bind(CallbackScriptUtility.create_callback,
                                                             bot=bot,
                                                             sender_id=sender_id,
                                                            channel=channel)
-        predefined_objects['save_as_pdf'] = partial(CallbackScriptUtility.save_as_pdf,
+        predefined_objects['save_as_pdf'] = CallbackScriptUtility._bind(CallbackScriptUtility.save_as_pdf,
                                                             bot=bot, sender_id=sender_id)
-        predefined_objects['add_data_analytics'] = partial(CallbackScriptUtility.add_data_analytics, bot=bot)
-        predefined_objects['get_data_analytics'] = partial(CallbackScriptUtility.get_data_analytics, bot=bot)
-        predefined_objects['mark_as_processed'] = partial(CallbackScriptUtility.mark_as_processed, bot=bot)
-        predefined_objects['delete_data_analytics'] = partial(CallbackScriptUtility.delete_data_analytics, bot=bot)
-        predefined_objects['update_data_analytics'] = partial(CallbackScriptUtility.update_data_analytics, bot=bot)
-        predefined_objects['get_decision'] = _bind(CallbackScriptUtility.get_decision, bot=bot)
-        predefined_objects['get_completion'] = _bind(CallbackScriptUtility.get_completion, bot=bot)
-        predefined_objects['get_transcription'] = _bind(CallbackScriptUtility.get_transcription, bot=bot)
-        predefined_objects['set_store_branch_status'] = _bind(CallbackScriptUtility.set_store_branch_status, bot=bot)
-        predefined_objects["invoke_agentic_flow"] = partial(CallbackScriptUtility.invoke_agentic_flow,
+        predefined_objects['get_completion'] = CallbackScriptUtility._bind(CallbackScriptUtility.get_completion, bot=bot)
+        predefined_objects['get_transcription'] = CallbackScriptUtility._bind(CallbackScriptUtility.get_transcription, bot=bot)
+        predefined_objects['add_data_analytics'] = CallbackScriptUtility._bind(CallbackScriptUtility.add_data_analytics, bot=bot)
+        predefined_objects['get_data_analytics'] = CallbackScriptUtility._bind(CallbackScriptUtility.get_data_analytics, bot=bot)
+        predefined_objects['mark_as_processed'] = CallbackScriptUtility._bind(CallbackScriptUtility.mark_as_processed, bot=bot)
+        predefined_objects['delete_data_analytics'] = CallbackScriptUtility._bind(CallbackScriptUtility.delete_data_analytics, bot=bot)
+        predefined_objects['update_data_analytics'] = CallbackScriptUtility._bind(CallbackScriptUtility.update_data_analytics, bot=bot)
+        predefined_objects['get_decision'] = CallbackScriptUtility._bind(CallbackScriptUtility.get_decision, bot=bot)
+        predefined_objects['set_store_branch_status'] = CallbackScriptUtility._bind(CallbackScriptUtility.set_store_branch_status, bot=bot)
+        predefined_objects["invoke_agentic_flow"] = CallbackScriptUtility._bind(CallbackScriptUtility.invoke_agentic_flow,
                                                             bot=bot,
                                                             sender_id=sender_id,
                                                             channel=channel
@@ -242,14 +241,3 @@ class CallbackUtility:
             ]
 
         )
-
-def _bind(fn, **bound):
-    """Bind bot/sender_id/channel so a script can't override them."""
-
-    def wrapper(*args, **kwargs):
-        for key, value in bound.items():
-            if kwargs.pop(key, value) != value:
-                raise AppException(f"'{key}' cannot be overridden in callback scripts")
-        return fn(*args, **bound, **kwargs)
-
-    return wrapper

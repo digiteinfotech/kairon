@@ -28,6 +28,7 @@ from kairon.shared.admin.processor import Sysadmin
 from kairon.shared.data.data_objects import UserMediaData, BotSettings
 from kairon.shared.utils import Utility
 from kairon.shared.analytics.analytics_pipeline_processor import AnalyticsPipelineProcessor
+from kairon.shared.pyscript.shared_pyscript_utils import PyscriptSharedUtility
 
 class TestActors:
 
@@ -926,6 +927,24 @@ def test_script_exception_wrapped():
             timeout=5
         )
     assert "Script execution error" in str(exc_info.value)
+
+
+@pytest.mark.parametrize("fn_name", ["add_data", "get_data", "delete_data"])
+def test_pyscript_runner_rejects_different_bot_override(fn_name):
+    runner = PyScriptRunner()
+    script = f'res = {fn_name}(bot="other_bot")'
+    with patch.object(PyscriptSharedUtility, fn_name, return_value="ok"):
+        with pytest.raises(AppException, match="'bot' cannot be overridden in scripts"):
+            runner.execute(script, predefined_objects={"slot": {"bot": "bot123"}}, timeout=10)
+
+
+@pytest.mark.parametrize("fn_name", ["add_data", "get_data", "delete_data"])
+def test_pyscript_runner_allows_same_bot_override(fn_name):
+    runner = PyScriptRunner()
+    script = f'res = {fn_name}(bot="bot123")'
+    with patch.object(PyscriptSharedUtility, fn_name, return_value="ok"):
+        result = runner.execute(script, predefined_objects={"slot": {"bot": "bot123"}}, timeout=10)
+    assert result["res"] == "ok"
 
 
 def test_fetch_media_ids_success():
