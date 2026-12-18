@@ -96,7 +96,11 @@ class PyScriptRunner(BaseActor):
         if predefined_objects:
             local_vars = predefined_objects.copy()
 
-        bot = (predefined_objects or {}).get("slot", {}).get("bot")
+        predefined_objects = predefined_objects or {}
+        bot = predefined_objects.get("bot")
+        if bot is None:
+            slot = predefined_objects.get("slot") or {}
+            bot = slot.get("bot")
 
         global_safe['add_data'] = CallbackScriptUtility._bind(PyscriptSharedUtility.add_data, bot=bot)
         global_safe['get_data'] = CallbackScriptUtility._bind(PyscriptSharedUtility.get_data, bot=bot)

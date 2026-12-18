@@ -1009,15 +1009,35 @@ def test_runner_binds_bot_from_slot_and_allows_same_bot():
     from kairon.shared.concurrency.actors.pyscript_runner import PyScriptRunner
     from kairon.shared.pyscript.shared_pyscript_utils import PyscriptSharedUtility
 
-    with patch.object(PyscriptSharedUtility, "get_data", return_value=[{"id": 1}]) as mock_get:
+    with patch.object(PyscriptSharedUtility, "get_data",
+                      side_effect=lambda *a, **kw: {"bot": kw["bot"]}):
         out = PyScriptRunner().execute(
             'res = get_data("customers", "user", {}, bot="B")\n'
             'res2 = get_data("customers", "user", {})',
             {"slot": {"bot": "B"}}, timeout=10)
 
-    assert out["res"] == [{"id": 1}]
-    assert out["res2"] == [{"id": 1}]
-    assert all(c.kwargs["bot"] == "B" for c in mock_get.call_args_list)
+    assert out["res"] == {"bot": "B"}
+    assert out["res2"] == {"bot": "B"}
+
+
+def test_runner_top_level_bot_takes_precedence_over_slot_bot():
+    from kairon.shared.concurrency.actors.pyscript_runner import PyScriptRunner
+    from kairon.shared.pyscript.shared_pyscript_utils import PyscriptSharedUtility
+
+    with patch.object(PyscriptSharedUtility, "get_data",
+                      side_effect=lambda *a, **kw: {"bot": kw["bot"]}):
+        out = PyScriptRunner().execute(
+            'res = get_data("customers", "user", {})',
+            {"bot": "B", "slot": {"bot": "A"}}, timeout=10)
+
+    assert out["res"] == {"bot": "B"}
+
+    with patch.object(PyscriptSharedUtility, "get_data") as mock_get:
+        with pytest.raises(AppException, match="'bot' cannot be overridden in scripts"):
+            PyScriptRunner().execute(
+                'res = get_data("customers", "user", {}, bot="A")',
+                {"bot": "B", "slot": {"bot": "A"}}, timeout=10)
+    mock_get.assert_not_called()
 
 
 def test_runner_rejects_other_bot_when_slot_present():
@@ -1041,10 +1061,10 @@ def test_runner_without_predefined_objects_does_not_crash():
 def test_execute_script_allows_same_bot_override():
     from kairon.shared.pyscript.shared_pyscript_utils import PyscriptSharedUtility
     with patch("kairon.async_callback.utils.ActorOrchestrator.run", side_effect=_run_real_pyscript), \
-         patch.object(PyscriptSharedUtility, "add_data", return_value="ok"):
+         patch.object(PyscriptSharedUtility, "add_data", side_effect=lambda *a, **kw: kw["bot"]):
         result = CallbackUtility.execute_script('res = add_data(user="u", payload={}, bot="bot1")',
                                                 {"bot": "bot1"})
-    assert result["res"] == "ok"
+    assert result["res"] == "bot1"
 
 
 def test_execute_script_rejects_different_sender_id_for_create_callback():

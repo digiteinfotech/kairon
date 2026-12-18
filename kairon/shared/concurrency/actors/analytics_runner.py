@@ -14,6 +14,22 @@ from kairon.shared.constants import TriggerCondition
 
 class AnalyticsRunner():
 
+    allowed_builtins = {
+        "len": len,
+        "range": range,
+        "sorted": sorted,
+        "min": min,
+        "max": max,
+        "sum": sum,
+        "str": str,
+        "int": int,
+        "float": float,
+        "bool": bool,
+        "dict": dict,
+        "list": list,
+        "print": print,
+    }
+
     def execute(self, source_code: Text, predefined_objects: Optional[Dict] = None, **kwargs):
         from kairon.shared.analytics.analytics_pipeline_processor import AnalyticsPipelineProcessor
         predefined_objects = predefined_objects or {}
