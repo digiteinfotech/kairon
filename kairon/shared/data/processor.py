@@ -1077,7 +1077,7 @@ class MongoProcessor:
                 self.__extract_training_examples(training_examples, bot, user)
             )
             if new_examples:
-                TrainingExamples.objects.insert(new_examples)
+                TrainingExamples.insert(new_examples)
 
     def check_training_example_exists(self, text: Text, bot: Text):
         try:
@@ -1154,7 +1154,7 @@ class MongoProcessor:
         if entity_synonyms:
             new_synonyms = list(self.__extract_synonyms(entity_synonyms, bot, user))
             if new_synonyms:
-                EntitySynonyms.objects.insert(new_synonyms)
+                EntitySynonyms.insert(new_synonyms)
 
     def fetch_synonyms(self, bot: Text, status=True):
         """
@@ -1251,7 +1251,7 @@ class MongoProcessor:
         if lookup_tables:
             new_lookup = list(self.__extract_lookup_tables(lookup_tables, bot, user))
             if new_lookup:
-                LookupTables.objects.insert(new_lookup)
+                LookupTables.insert(new_lookup)
 
     def fetch_lookup_tables(self, bot: Text, status=True):
         """
@@ -1295,7 +1295,7 @@ class MongoProcessor:
                 self.__extract_regex_features(regex_features, bot, user)
             )
             if new_regex_patterns:
-                RegexFeatures.objects.insert(new_regex_patterns)
+                RegexFeatures.insert(new_regex_patterns)
 
     def fetch_regex_features(self, bot: Text, status=True):
         """
@@ -1335,7 +1335,7 @@ class MongoProcessor:
         if intents:
             new_intents = list(self.__extract_intents(intents, bot, user))
             if new_intents:
-                Intents.objects.insert(new_intents)
+                Intents.insert(new_intents)
 
     def fetch_intents(self, bot: Text, status=True):
         """
@@ -1377,7 +1377,7 @@ class MongoProcessor:
         if entities:
             new_entities = list(self.__extract_domain_entities(entities, bot, user))
             if new_entities:
-                Entities.objects.insert(new_entities)
+                Entities.insert(new_entities)
 
     def fetch_domain_entities(self, bot: Text, status=True):
         """
@@ -1446,13 +1446,13 @@ class MongoProcessor:
                             )
                         )
         if mapping_to_save:
-            SlotMapping.objects.insert(mapping_to_save)
+            SlotMapping.insert(mapping_to_save)
 
     def __save_forms(self, forms, bot: Text, user: Text):
         if forms:
             new_forms = list(self.__extract_forms(forms, bot, user))
             if new_forms:
-                Forms.objects.insert(new_forms)
+                Forms.insert(new_forms)
 
     def fetch_forms(self, bot: Text, status=True):
         """
@@ -1502,7 +1502,7 @@ class MongoProcessor:
         if actions:
             new_actions = list(self.__extract_actions(actions, bot, user))
             if new_actions:
-                Actions.objects.insert(new_actions)
+                Actions.insert(new_actions)
 
     def fetch_actions(self, bot: Text, status=True):
         """
@@ -1638,7 +1638,7 @@ class MongoProcessor:
         if responses:
             new_responses = self.__extract_response(responses, bot, user)
             if new_responses:
-                Responses.objects.insert(new_responses)
+                Responses.insert(new_responses)
 
     def save_utterances(self, utterances, bot: Text, user: Text):
         if utterances:
@@ -1652,7 +1652,7 @@ class MongoProcessor:
                     new_utter.clean()
                     new_utterances.append(new_utter)
             if new_utterances:
-                Utterances.objects.insert(new_utterances)
+                Utterances.insert(new_utterances)
 
     def __prepare_response_Text(self, texts: List[Dict]):
         for text in texts:
@@ -1721,7 +1721,7 @@ class MongoProcessor:
         if slots:
             new_slots = list(self.__extract_slots(slots, bot, user))
             if new_slots:
-                Slots.objects.insert(new_slots)
+                Slots.insert(new_slots)
 
     def add_system_required_slots(self, bot: Text, user: Text):
         non_conversational_slots = {
@@ -1897,7 +1897,7 @@ class MongoProcessor:
         if story_steps:
             new_stories = list(self.__extract_story_step(story_steps, bot, user))
             if new_stories:
-                Stories.objects.insert(new_stories)
+                Stories.insert(new_stories)
 
     def __prepare_training_story_events(self, events, timestamp, bot):
         for event in events:
@@ -2091,7 +2091,7 @@ class MongoProcessor:
             self.__extract_multiflow_story_step(multiflow_stories, bot, user)
         )
         if new_multiflow_stories:
-            MultiflowStories.objects.insert(new_multiflow_stories)
+            MultiflowStories.insert(new_multiflow_stories)
 
     def __prepare_training_multiflow_story_events(self, events, metadata, timestamp):
         roots = []
@@ -3128,7 +3128,7 @@ class MongoProcessor:
                 slots.append(slot)
 
         if slots:
-            Slots.objects.insert(slots)
+            Slots.insert(slots)
 
     def add_text_response(
             self,
@@ -5309,7 +5309,7 @@ class MongoProcessor:
         if story_steps:
             new_rules = list(self.__extract_rules(story_steps, bot, user))
             if new_rules:
-                Rules.objects.insert(new_rules)
+                Rules.insert(new_rules)
 
     def delete_rules(self, bot: Text, user: Text):
         """
@@ -8861,11 +8861,13 @@ class MongoProcessor:
         if not self.is_live_agent_enabled(bot, False):
             raise AppException("Live agent service is not available for the bot")
 
-        live_agent = LiveAgentActionConfig.objects(bot=bot).update(
-            **{'set__' + k: v for k, v in request_data.items()}
-        )
+        live_agent = LiveAgentActionConfig.objects(bot=bot).first()
         if not live_agent:
             raise AppException("Live agent not enabled for the bot")
+        for k, v in request_data.items():
+            setattr(live_agent, k, v)
+        live_agent.user = user
+        live_agent.save()
 
     def disable_live_agent(self, bot: Text, user: str = None):
         Utility.hard_delete_document([Actions], bot, name__iexact="live_agent_action")
@@ -8889,7 +8891,7 @@ class MongoProcessor:
         settings = MongoProcessor.get_bot_settings(bot, "")
         return settings.enable_voice or False
 
-    def add_callback(self, request_data: dict, bot: Text):
+    def add_callback(self, request_data: dict, bot: Text, user: Text = None):
         """
         Add callback config.
 
@@ -8920,11 +8922,13 @@ class MongoProcessor:
                                              standalone_id_path,
                                              response_type,
                                              redirect_enabled,
-                                             redirect)
+                                             redirect,
+                                             **{"user": user} if user else {})
         config.pop('_id')
+        config.pop('user', None)
         return config
 
-    def edit_callback(self, request_data: dict, bot: Text):
+    def edit_callback(self, request_data: dict, bot: Text, user: Text = None):
         """
         Edit callback config.
 
@@ -8936,17 +8940,18 @@ class MongoProcessor:
         if pyscript_code := request_data.get('pyscript_code'):
             if compile_error := DataValidation.validate_python_script_compile_time(pyscript_code):
                 raise AppException(f"source code syntax error: {compile_error}")
-        config = CallbackConfig.edit(bot, name, **request_data)
+        config = CallbackConfig.edit(bot, name, user=user, **request_data)
         config.pop('_id')
+        config.pop('user', None)
         return config
 
-    def delete_callback(self, bot: str, name: str):
+    def delete_callback(self, bot: str, name: str, user: str = None):
         """
         Delete callback config.
         :param bot: bot id
         :param name: callback name
         """
-        CallbackConfig.delete_entry(bot, name)
+        CallbackConfig.delete_entry(bot, name, user=user)
 
     def get_all_callback_names(self, bot: Text):
         """

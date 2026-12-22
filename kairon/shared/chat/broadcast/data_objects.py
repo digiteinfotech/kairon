@@ -5,7 +5,7 @@ from mongoengine import Document, StringField, DateTimeField, DynamicDocument, E
 from kairon import Utility
 from kairon.shared.constants import WhatsappBSPTypes
 from kairon.shared.data.audit.data_objects import Auditlog
-from kairon.shared.data.signals import push_notification
+from kairon.shared.data.signals import push_notification, auditlogger
 from datetime import datetime
 from kairon.shared.chat.broadcast.constants import MessageBroadcastLogType, MessageBroadcastType
 from croniter import croniter
@@ -102,6 +102,7 @@ class TemplateConfiguration(EmbeddedDocument):
 
 
 @push_notification.apply
+@auditlogger.log
 class MessageBroadcastSettings(Auditlog):
     name = StringField(required=True)
     connector_type = StringField(required=True)

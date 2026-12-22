@@ -3,6 +3,8 @@ import os
 import pytest
 from unittest.mock import patch, MagicMock
 
+from mongomock.object_id import ObjectId
+
 from kairon.async_callback.utils import CallbackUtility
 from kairon.shared.actions.models import ActionParameterType
 from mongoengine import connect
@@ -11,6 +13,10 @@ from kairon.async_callback.exceptions import CallbackException
 
 os.environ["system_file"] = "./tests/testing_data/system.yaml"
 Utility.load_environment()
+
+from kairon.shared.data.audit.data_objects import AuditLogData
+from kairon.shared.data.constant import AuditlogActions
+from kairon.shared.data.processor import MongoProcessor
 
 from kairon.chat.handlers.channels.whatsapp import Whatsapp
 from kairon.exceptions import AppException
@@ -977,3 +983,121 @@ def test_bind_rejects_different_bot():
     with pytest.raises(AppException, match="'bot' cannot be overridden in callback scripts"):
         wrapped(bot="other_bot")
     fn.assert_not_called()
+
+def test_add_callback_creates_audit_log():
+    AuditLogData.objects(entity="CallbackConfig").delete()
+    bot_id = str(ObjectId())
+    request_data = {
+        "name": "audit_cb_add",
+        "pyscript_code": "bot_response = 123",
+        "execution_mode": "async",
+        "expire_in": 30,
+        "shorten_token": False,
+        "standalone": False,
+        "standalone_id_path": ""
+    }
+    MongoProcessor().add_callback(request_data=request_data, bot=bot_id, user="creator1@demo.com")
+    result = AuditLogData.objects(entity="CallbackConfig", action=AuditlogActions.SAVE.value, user="creator1@demo.com")
+    assert result.count() == 1
+    assert result.first().data['name'] == request_data['name']
+
+def test_edit_callback_creates_audit_log():
+    AuditLogData.objects(entity="CallbackConfig").delete()
+    bot_id = str(ObjectId())
+    request_data = {
+        "name": "audit_cb_edit",
+        "pyscript_code": "bot_response = 456",
+        "execution_mode": "async",
+        "expire_in": 30,
+        "shorten_token": False,
+        "standalone": False,
+        "standalone_id_path": ""
+    }
+    MongoProcessor().add_callback(request_data=request_data, bot=bot_id, user="creator2@demo.com")
+    result = AuditLogData.objects(entity="CallbackConfig", action=AuditlogActions.SAVE.value, user="creator2@demo.com")
+    assert result.count() == 1
+    new_request_data = {
+        "name": "audit_cb_edit",
+        "pyscript_code": "bot_response = 654",
+        "execution_mode": "sync",
+        "expire_in": 60,
+        "shorten_token": False,
+        "standalone": False,
+        "standalone_id_path": ""
+    }
+    MongoProcessor().edit_callback(request_data=new_request_data, bot=bot_id, user="creator2@demo.com")
+    result = AuditLogData.objects(entity="CallbackConfig", action=AuditlogActions.UPDATE.value, user="creator2@demo.com")
+    assert result.count() == 1
+    assert result.first().data['pyscript_code'] == new_request_data['pyscript_code']
+
+def test_delete_callback_creates_audit_log():
+    AuditLogData.objects(entity="CallbackConfig").delete()
+    bot_id = str(ObjectId())
+    request_data = {
+        "name": "audit_cb_delete",
+        "pyscript_code": "bot_response = 661",
+        "execution_mode": "async",
+        "expire_in": 30,
+        "shorten_token": False,
+        "standalone": False,
+        "standalone_id_path": ""
+    }
+    MongoProcessor().add_callback(request_data=request_data, bot=bot_id, user="creator3@demo.com")
+    result = AuditLogData.objects(entity="CallbackConfig", action=AuditlogActions.SAVE.value, user="creator3@demo.com")
+    assert result.count() == 1
+    MongoProcessor().delete_callback(bot=bot_id, name=str(request_data['name']), user="creator3@demo.com")
+    result = AuditLogData.objects(entity="CallbackConfig", action=AuditlogActions.DELETE.value, user="creator3@demo.com")
+    assert result.count() == 1
+
+def test_edit_callback_with_user_none_creates_audit_log():
+    AuditLogData.objects(entity="CallbackConfig").delete()
+    bot_id = str(ObjectId())
+    request_data = {
+        "name": "audit_cb_edit_user_none",
+        "pyscript_code": "bot_response = 119",
+        "execution_mode": "async",
+        "expire_in": 30,
+        "shorten_token": False,
+        "standalone": False,
+        "standalone_id_path": ""
+    }
+    MongoProcessor().add_callback(request_data=request_data, bot=bot_id, user="creator4@demo.com")
+    result = AuditLogData.objects(entity="CallbackConfig", action=AuditlogActions.SAVE.value, user="creator4@demo.com")
+    assert result.count() == 1
+    assert result.first().data['pyscript_code'] == request_data['pyscript_code']
+    new_request_data = {
+        "name": "audit_cb_edit_user_none",
+        "pyscript_code": "bot_response = 120",
+        "execution_mode": "async",
+        "expire_in": 60,
+        "shorten_token": False,
+        "standalone": False,
+        "standalone_id_path": ""
+    }
+    MongoProcessor().edit_callback(request_data=new_request_data, bot=bot_id, user=None)
+    result = AuditLogData.objects(entity="CallbackConfig", action=AuditlogActions.UPDATE.value, user=None)
+    assert result.count() == 0
+    result = AuditLogData.objects(entity="CallbackConfig", action=AuditlogActions.UPDATE.value, user="creator4@demo.com")
+    assert result.count() == 1
+    assert result.first().data['pyscript_code'] == new_request_data['pyscript_code']
+
+def test_audit_log_insert_and_update_edge_case_bugs():
+    #Insert with empty list
+    AuditLogData.objects(entity="CallbackConfig").delete()
+    result = CallbackConfig.insert([])
+    assert result == []
+    assert AuditLogData.objects(entity="CallbackConfig", action=AuditlogActions.BULK_INSERT.value).count() == 0
+
+    #Insert single document
+    bot_id = str(ObjectId())
+    doc = CallbackConfig(bot=bot_id, name="single_insert_cb", pyscript_code="bot_response = 5451",
+                         validation_secret="sec", execution_mode="async", user="creator@demo.com")
+    inserted_document = CallbackConfig.insert(doc)
+    assert inserted_document is not None
+    assert AuditLogData.objects(entity="CallbackConfig", action=AuditlogActions.BULK_INSERT.value,
+                          user="creator@demo.com", attributes__value=bot_id).count() == 1
+
+    #Update with user= kwarg
+    inserted_document.update(set__pyscript_code="bot_response = 2", user="updater@demo.com")
+    assert AuditLogData.objects(entity="CallbackConfig", action=AuditlogActions.UPDATE.value,
+                                user="updater@demo.com", attributes__value=bot_id).count() == 1

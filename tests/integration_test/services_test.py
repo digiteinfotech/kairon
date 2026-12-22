@@ -7786,7 +7786,7 @@ def test_add_pos_integration_config_success():
             "process_item_toggle": True
         }
     }
-
+    AuditLogData.objects(entity="CatalogProviderMapping").delete()
     response = client.post(
         url=f"/api/bot/{pytest.bot}/data/integrations/add?sync_type=push_menu",
         json = payload,
@@ -7803,6 +7803,8 @@ def test_add_pos_integration_config_success():
     assert provider_mapping is not None
     assert provider_mapping.meta_mappings is not None
     assert provider_mapping.kv_mappings is not None
+    assert AuditLogData.objects(entity="CatalogProviderMapping", action=AuditlogActions.SAVE.value, user="system",
+                                data__provider="petpooja").count() == 1
 
     pos_integration = POSIntegrations.objects(bot=pytest.bot, provider="petpooja", sync_type="push_menu").first()
     assert pos_integration is not None
@@ -11714,6 +11716,7 @@ def test_upload_with_bot_content_using_event_append_validate_content_data():
             ),
         ),
     )
+    AuditLogData.objects(action=AuditlogActions.BULK_INSERT.value, attributes__value=pytest.bot).delete()
     response = client.post(
         f"/api/bot/{pytest.bot}/upload?import_data=true&overwrite=true",
         headers={"Authorization": pytest.token_type + " " + pytest.access_token},
@@ -11722,7 +11725,16 @@ def test_upload_with_bot_content_using_event_append_validate_content_data():
     complete_end_to_end_event_execution(
         pytest.bot, "integration@demo.ai", EventClass.data_importer
     )
-
+    result = AuditLogData.objects(action=AuditlogActions.BULK_INSERT.value, user='integration@demo.ai', attributes__value=pytest.bot)
+    result = set(result.distinct("entity"))
+    expected_entities = {
+        'Intents',
+        'TrainingExamples',
+        'Responses',
+        'Utterances',
+        'Stories'
+    }
+    assert expected_entities.issubset(result)
     response = client.post(
         f"/api/bot/{pytest.bot}/upload?import_data=true&overwrite=false",
         headers={"Authorization": pytest.token_type + " " + pytest.access_token},
@@ -13405,7 +13417,7 @@ def test_update_live_agent():
         "bot_response": "connecting to different live agent...",
         "dispatch_bot_response": True,
     }
-
+    AuditLogData.objects(entity="LiveAgentActionConfig", attributes__value=pytest.bot).delete()
     response = client.put(
         url=f"/api/bot/{pytest.bot}/action/live_agent",
         json=request_body,
@@ -13416,6 +13428,8 @@ def test_update_live_agent():
     assert actual["error_code"] == 0
     assert actual["message"] == 'Action updated!'
     assert actual["success"]
+    assert AuditLogData.objects(entity="LiveAgentActionConfig", action=AuditlogActions.UPDATE.value,
+                                user="integration@demo.ai", attributes__value=pytest.bot).count() == 1
 
 
 def test_get_live_agent_after_updated():
@@ -13532,6 +13546,9 @@ def test_callback_config_add():
                                'redirect_enabled': False,
                                "redirect": {},
                       'execution_mode': 'async' }, 'error_code': 0}
+    result = AuditLogData.objects(entity='CallbackConfig', action=AuditlogActions.SAVE.value, user='integration@demo.ai', attributes__value=pytest.bot, data__name="callback_1")
+    assert result.count() == 1
+    assert result.first().data['pyscript_code'] == request_body['pyscript_code']
 
 
 def test_callback_config_add_standalone():
@@ -13763,6 +13780,10 @@ def test_callback_config_edit():
                                'redirect_enabled': False,
                                "redirect": {},
                                'execution_mode': 'async'}, 'error_code': 0}
+    result = AuditLogData.objects(entity='CallbackConfig', action=AuditlogActions.UPDATE.value,
+                                  user='integration@demo.ai', attributes__value=pytest.bot, data__name="callback_1")
+    assert result.count() == 1
+    assert result.first().data['pyscript_code'] == request_body['pyscript_code']
 
 
 def test_callback_config_get():
@@ -13928,7 +13949,53 @@ def test_callback_config_delete():
     )
     actual = response.json()
     assert actual == {'success': True, 'message': 'Callback deleted successfully!', 'data': None, 'error_code': 0}
+    result = AuditLogData.objects(entity='CallbackConfig', action=AuditlogActions.DELETE.value,
+                                  user='integration@demo.ai', attributes__value=pytest.bot, data__name="callback_2")
+    assert result.count() == 1
 
+def test_speech_provider_config_audit_logs():
+    AuditLogData.objects(entity="SpeechProviderConfig", attributes__value=pytest.bot).delete()
+
+    response = client.post(
+        url=f"/api/bot/{pytest.bot}/speech/provider-config/add",
+        json={
+            "provider": "sarvam",
+            "metadata": {"voice": "meera"},
+            "secrets": {}
+        },
+        headers={"Authorization": pytest.token_type + " " + pytest.access_token}
+    )
+    assert response.content
+    actual = response.json()
+    assert actual['success']
+    assert AuditLogData.objects(entity="SpeechProviderConfig", attributes__value=pytest.bot,
+                                user="integration@demo.ai", action=AuditlogActions.SAVE.value).count() == 1
+    config_id = actual['data']['id']
+
+    response = client.put(
+        url=f"/api/bot/{pytest.bot}/speech/provider-config/{config_id}",
+        json={
+            "provider": "sarvam",
+            "metadata": {"voice": "anaya"},
+            "secrets": {}
+        },
+        headers={"Authorization": pytest.token_type + " " + pytest.access_token}
+    )
+    assert response.content
+    actual = response.json()
+    assert actual['success']
+    assert AuditLogData.objects(entity="SpeechProviderConfig", attributes__value=pytest.bot,
+                                user="integration@demo.ai", action=AuditlogActions.UPDATE.value).count() == 1
+
+    response = client.delete(
+        url=f"/api/bot/{pytest.bot}/speech/provider-config/{config_id}",
+        headers={"Authorization": pytest.token_type + " " + pytest.access_token}
+    )
+    assert response.content
+    actual = response.json()
+    assert actual['success']
+    assert AuditLogData.objects(entity="SpeechProviderConfig", attributes__value=pytest.bot,
+                                user="integration@demo.ai", action=AuditlogActions.SOFT_DELETE.value).count() == 1
 
 def test_callback_action_add_fail_no_callback_config():
     request_body = {
@@ -14662,6 +14729,9 @@ def test_add_broadcast_message(mock_event_server):
     assert actual["message"] == "Broadcast added!"
     pytest.broadcast_msg_id = actual["data"]["msg_broadcast_id"]
     assert pytest.broadcast_msg_id
+    assert AuditLogData.objects(entity="MessageBroadcastSettings", action=AuditlogActions.SAVE.value,
+                                user="integration@demo.ai", attributes__value=pytest.bot,
+                                data__name="test_broadcast").count() == 1
 
 
 @patch("kairon.shared.utils.Utility.request_event_server", autospec=True)
@@ -15205,6 +15275,9 @@ def test_update_broadcast_with_collection_config(mock_event_server):
     assert actual["success"]
     assert actual["error_code"] == 0
     assert actual["message"] == "Broadcast updated!"
+    assert AuditLogData.objects(entity="MessageBroadcastSettings", action=AuditlogActions.UPDATE.value,
+                                user="integration@demo.ai", attributes__value=pytest.bot,
+                                data__name=config["name"]).count() == 1
 
 
 def test_list_broadcast_after_update():
@@ -15289,7 +15362,7 @@ def test_delete_message_broadcast(mock_event_server):
     settings = MessageBroadcastSettings.objects(id=pytest.broadcast_msg_id, bot=pytest.bot, status=False).get()
     settings.status = True
     settings.save()
-
+    AuditLogData.objects(entity="MessageBroadcastSettings", action=AuditlogActions.DELETE.value, attributes__value=pytest.bot).delete()
     response = client.delete(
         f"/api/bot/{pytest.bot}/channels/broadcast/message/{pytest.broadcast_msg_id}",
         headers={"Authorization": pytest.token_type + " " + pytest.access_token},
@@ -15298,6 +15371,7 @@ def test_delete_message_broadcast(mock_event_server):
     assert actual["success"]
     assert actual["error_code"] == 0
     assert actual["message"] == "Broadcast removed!"
+    assert AuditLogData.objects(entity="MessageBroadcastSettings", action=AuditlogActions.DELETE.value, attributes__value=pytest.bot).count() == 1
 
 def test_get_broadcast_logs_with_resend_broadcasts():
     from kairon.shared.chat.broadcast.data_objects import MessageBroadcastLogs
@@ -25250,6 +25324,7 @@ def test_list_members():
 def test_transfer_ownership(monkeypatch):
     monkeypatch.setitem(Utility.email_conf["email"], "enable", True)
     monkeypatch.setattr(MailUtility, "trigger_smtp", mock_smtp)
+    AuditLogData.objects(entity="LiveAgentActionConfig", attributes__value=pytest.bot).delete()
     response = client.put(
         f"/api/user/{pytest.add_member_bot}/owner/change",
         json={"data": "integration@demo.ai"},
@@ -25262,6 +25337,9 @@ def test_transfer_ownership(monkeypatch):
     assert response["message"] == "Ownership transferred"
     assert response["error_code"] == 0
     assert response["success"]
+    assert AuditLogData.objects(entity="Bot", action=AuditlogActions.UPDATE.value).count() == 1
+    assert AuditLogData.objects(entity="BotAccess", action=AuditlogActions.UPDATE.value,
+                                attributes__value=pytest.add_member_bot).count() >= 5
 
     response = client.get(
         f"/api/user/{pytest.add_member_bot}/member",
@@ -40062,7 +40140,6 @@ def test_download_logs_with_action_logs(monkeypatch):
     csv_file = csv.reader(csv_content.splitlines())
     action_logs = list(csv_file)
     assert len(action_logs) == 5
-
 
 def test_get_auditlog_for_user_1():
     email = "integration1234567890@demo.ai"

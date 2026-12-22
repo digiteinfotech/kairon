@@ -3,6 +3,7 @@ from datetime import datetime
 from mongoengine import StringField, DateTimeField, DynamicDocument, DictField
 
 from kairon.shared.data.constant import EVENT_STATUS
+from kairon.shared.data.audit.data_objects import Auditlog
 from kairon.shared.data.signals import push_notification, auditlogger
 
 
@@ -28,10 +29,12 @@ class CatalogSyncLogs(DynamicDocument):
 
 @auditlogger.log
 @push_notification.apply
-class CatalogProviderMapping(DynamicDocument):
+class CatalogProviderMapping(Auditlog):
     """
     Stores field mappings (meta and kv) for each bot and provider combination.
     """
+    user = StringField(default="system")
+    meta = {"strict": False}
     provider = StringField(required=True)
     meta_mappings = DictField(default=dict)
     kv_mappings = DictField(default=dict)

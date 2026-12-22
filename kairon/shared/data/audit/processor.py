@@ -57,7 +57,7 @@ class AuditDataProcessor:
             action = AuditlogActions.SOFT_DELETE.value
 
         attribute = AuditDataProcessor.get_attributes(document)
-        user = kwargs.get("user") or document.user
+        user = kwargs.get("user") or getattr(document, "user", "system") or "system"
 
         audit_log = AuditLogData(attributes=attribute,
                                  user=user,
@@ -74,7 +74,7 @@ class AuditDataProcessor:
         for doc in documents:
             attribute = AuditDataProcessor.get_attributes(doc)
             inserted_docs.append(
-                AuditLogData(attributes=attribute, user=doc.user, action=action, entity=name, data=doc.to_mongo().to_dict())
+                AuditLogData(attributes=attribute, user=getattr(doc, "user", "system") or "system", action=action, entity=name, data=doc.to_mongo().to_dict())
             )
         AuditLogData.objects.insert(inserted_docs)
 

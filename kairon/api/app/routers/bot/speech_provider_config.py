@@ -84,5 +84,5 @@ async def delete_speech_provider_config(
 ):
     """Soft-delete a bot-scoped provider config."""
     bot = current_user.get_bot()
-    SpeechProviderConfigProcessor.delete(config_id, bot=bot)
+    SpeechProviderConfigProcessor.delete(config_id, bot=bot, user=current_user.get_user())
     return Response(message="Voice provider config deleted")

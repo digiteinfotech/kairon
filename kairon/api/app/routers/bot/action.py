@@ -677,7 +677,7 @@ async def add_callback(
         request_data: CallbackConfigRequest,
         current_user: User = Security(Authentication.get_current_user_and_bot, scopes=DESIGNER_ACCESS)
 ):
-    info = mongo_processor.add_callback(request_data.dict(), current_user.get_bot())
+    info = mongo_processor.add_callback(request_data.dict(), current_user.get_bot(), current_user.get_user())
     return Response(data=info, message="Callback added successfully!")
 
 
@@ -686,7 +686,7 @@ async def edit_callback(
         request_data: CallbackConfigRequest,
         current_user: User = Security(Authentication.get_current_user_and_bot, scopes=DESIGNER_ACCESS)
 ):
-    info = mongo_processor.edit_callback(request_data.dict(), current_user.get_bot())
+    info = mongo_processor.edit_callback(request_data.dict(), current_user.get_bot(), current_user.get_user())
     return Response(data=info, message="Callback updated successfully!")
 
 
@@ -704,7 +704,7 @@ async def delete_callback(
         name: str,
         current_user: User = Security(Authentication.get_current_user_and_bot, scopes=DESIGNER_ACCESS)
 ):
-    mongo_processor.delete_callback(current_user.get_bot(), name)
+    mongo_processor.delete_callback(current_user.get_bot(), name, current_user.get_user())
     return Response(message="Callback deleted successfully!")
 
 

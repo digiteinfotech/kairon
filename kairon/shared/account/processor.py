@@ -517,10 +517,13 @@ class AccountProcessor:
     @staticmethod
     def __change_bot_account(bot_id: Text, to_owner: Text):
         user = AccountProcessor.get_user(to_owner)
-        Bot.objects(id=bot_id, status=True).update(set__account=user["account"])
-        BotAccess.objects(bot=bot_id, status__ne=ACTIVITY_STATUS.DELETED.value).update(
-            set__bot_account=user["account"]
-        )
+        bot_doc = Bot.objects(id=bot_id, status=True).first()
+        if bot_doc:
+            bot_doc.account = user["account"]
+            bot_doc.save()
+        for access in BotAccess.objects(bot=bot_id, status__ne=ACTIVITY_STATUS.DELETED.value):
+            access.bot_account = user["account"]
+            access.save()
 
     @staticmethod
     def validate_request_and_accept_bot_access_invite(token: Text, bot: Text):
