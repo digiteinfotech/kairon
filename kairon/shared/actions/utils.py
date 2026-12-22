@@ -1211,3 +1211,10 @@ class ActionUtility:
             )
         except Exception as mail_err:
             logger.exception(mail_err)
+
+    @staticmethod
+    def validate_faq_enabled(bot):
+        bot_settings = ActionUtility.get_bot_settings(bot=bot)
+
+        if not bot_settings.get("llm_settings", {}).get("enable_faq", False):
+            raise AppException("LLM/FAQ feature is disabled for this bot!")

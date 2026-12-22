@@ -27,7 +27,6 @@ class UserActivityLogger:
         :param message: list of messages
         :param data: dictionary containing data
         """
-
         audit_data = {'message': message}
         audit_data.update(data) if data else None
         kwargs = {'action': AuditlogActions.ACTIVITY.value}

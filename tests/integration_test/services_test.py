@@ -58,6 +58,7 @@ from kairon.shared.actions.data_objects import ActionServerLogs, ScheduleAction,
 from kairon.shared.actions.utils import ActionUtility
 from kairon.shared.auth import Authentication
 from kairon.shared.cloud.utils import CloudUtility
+from kairon.shared.constants import UserActivityType
 from kairon.shared.cognition.data_objects import CognitionSchema, CognitionData, CollectionData, SchemaMetadata
 from kairon.shared.constants import EventClass, ChannelTypes, KaironSystemSlots
 from kairon.shared.data.audit.data_objects import AuditLogData
@@ -28114,7 +28115,7 @@ def test_list_actions():
                               'two_stage_fallback': [], 'kairon_bot_response': [], 'razorpay_action': [],
                               'prompt_action': [], 'callback_action': [], 'schedule_action': [],
                               'pyscript_action': [], 'web_search_action': [], 'live_agent_action': [],
-                                         'parallel_action':[], 'voice_call_action':[], 'kairon_voice_disconnect': [],
+                                         'parallel_action':[], 'voice_call_action':[], 'kairon_voice_disconnect': ['kairon_voice_disconnect'],
                               'store_page_action': [], 'agent_action': []}, ignore_order=True)
 
     assert actual["success"]
@@ -35060,7 +35061,7 @@ def test_add_bot_with_template_name(monkeypatch):
             "schedule_action": [],
             "parallel_action": [],
             "voice_call_action": [],
-            "kairon_voice_disconnect": [],
+            "kairon_voice_disconnect": ["kairon_voice_disconnect"],
             "store_page_action": [],
             "agent_action": []
         },
@@ -38733,40 +38734,6 @@ def test_edit_voice_call_action(monkeypatch):
     assert actual["message"] == "Action updated"
 
 
-def test_add_kairon_voice_disconnect():
-    response = client.post(
-        f"/api/bot/{pytest.bot}/action/voice_disconnect",
-        headers={"Authorization": pytest.token_type + " " + pytest.access_token},
-    )
-    actual = response.json()
-    assert actual["success"]
-    assert actual["error_code"] == 0
-    assert actual["message"] == "Action added"
-
-
-def test_add_kairon_voice_disconnect_idempotent():
-    response = client.post(
-        f"/api/bot/{pytest.bot}/action/voice_disconnect",
-        headers={"Authorization": pytest.token_type + " " + pytest.access_token},
-    )
-    actual = response.json()
-    assert actual["success"]
-    assert actual["error_code"] == 0
-    assert actual["message"] == "Action added"
-
-
-def test_list_kairon_voice_disconnect():
-    response = client.get(
-        f"/api/bot/{pytest.bot}/action/voice_disconnect",
-        headers={"Authorization": pytest.token_type + " " + pytest.access_token},
-    )
-    actual = response.json()
-    assert actual["success"]
-    assert actual["error_code"] == 0
-    assert isinstance(actual["data"], list)
-    assert len(actual["data"]) >= 1
-
-
 def test_add_store_page_action():
     response = client.post(
         f"/api/bot/{pytest.bot}/action/store_page",
@@ -42253,6 +42220,31 @@ def test_leave_bot_successfully_1(monkeypatch):
     assert response["error_code"] == 0
     assert response["success"]
 
+    # This integration test checks whether the audit log generates or not if the user leaves the bot
+    response = client.post(
+        "/api/auth/login",
+        data={"username": "mayank_owner@digite.com", "password": "Welcome@10"},
+    )
+    actual = response.json()
+    headers = {
+        "Authorization": f"{actual['data']['token_type']}" + " " + f"{actual['data']['access_token']}"
+    }
+    from_date = datetime.utcnow().date() - timedelta(days=1)
+    to_date = datetime.utcnow().date() + timedelta(days=1)
+    response = client.get(
+        url = f"/api/bot/{pytest.mayank_bot}/logs/audit?from_date={from_date}&to_date={to_date}&start_idx=0&page_size=100",
+        headers = headers
+    )
+    audit_response = response.json()
+    assert audit_response['success'] == True
+    assert audit_response['error_code'] == 0
+    log_list = audit_response['data']['logs']
+    entity_list = [log_detail for log_detail in log_list if log_detail['entity'] == UserActivityType.leave_bot.value]
+    assert len(entity_list) == 1
+    assert entity_list[0]['user'] == 'mayank_tester@digite.com'
+    assert entity_list[0]['action'] == AuditlogActions.ACTIVITY.value
+    assert entity_list[0]['data']['message'] == ['User mayank_tester@digite.com has left the bot.']
+
 def test_leave_bot_owner_forbidden():
     response = client.post(
         "/api/auth/login",
@@ -42274,6 +42266,11 @@ def test_leave_bot_owner_forbidden():
     assert response["message"] == "Owner cannot leave the bot"
     assert response["error_code"] == 422
     assert not response["success"]
+
+    #Step 4: Check audit logs
+    assert AuditLogData.objects(entity=UserActivityType.leave_bot.value,
+                                user='mayank_owner@digite.com', attributes__key='bot',
+                                attributes__value=pytest.mayank_bot).count() == 0
 
 def test_leave_bot_with_integration_tokens():
     response = client.post(
@@ -42321,6 +42318,11 @@ def test_leave_bot_with_integration_tokens():
     assert actual["message"] == "You must delete all your integration tokens before leaving the bot"
     assert actual["error_code"] == 422
     assert not actual["success"]
+
+    #Check audit logs
+    assert AuditLogData.objects(entity=UserActivityType.leave_bot.value,
+                                user='mayank_admin@digite.com', attributes__key='bot',
+                                attributes__value=pytest.mayank_bot).count() == 0
 
 def test_leave_non_existent_bot_1():
     response = client.post(

@@ -1572,6 +1572,14 @@ class AccountProcessor:
         # Remove user from bot
         AccountProcessor.remove_bot_access(bot, accessor_email=current_user.email)
 
+        UserActivityLogger.add_log(
+            UserActivityType.leave_bot.value,
+            account,
+            current_user.email,
+            bot,
+            message=[f"User {current_user.email} has left the bot."]
+        )
+
         return {
             "bot_data": bot_data,
             "owner_info": owner_info

@@ -1032,7 +1032,7 @@ def test_add_llm_type_based_on_model():
     LLMSecret.objects.delete()
 
 
-def test_voice_disconnect_action_round_trip():
+def test_voice_disconnect_action_is_not_exported_and_old_exports_still_validate():
     bot = "voice_disconnect_roundtrip_bot"
     Actions(
         name=ActionType.kairon_voice_disconnect.value,
@@ -1075,3 +1075,13 @@ def test_save_collection_data_list_creates_audit_logs():
     result = AuditLogData.objects(entity='HttpActionConfig', action=AuditlogActions.BULK_INSERT.value,
                                   user="creator1@demo.com", attributes__value=bot_id)
     assert result.count() == 1
+    action_config, other_config = ActionSerializer.serialize(bot)
+    assert ActionType.kairon_voice_disconnect.value not in action_config
+
+    old_export = {ActionType.kairon_voice_disconnect.value: [{"name": "kairon_voice_disconnect"}]}
+    is_valid, error_summary, component_count = ActionSerializer.validate(bot, old_export, other_config)
+    assert is_valid
+    assert ActionType.kairon_voice_disconnect.value not in error_summary
+    assert ActionType.kairon_voice_disconnect.value not in component_count
+    ActionSerializer.deserialize(bot, "user", actions=old_export)
+    assert not Actions.objects(bot=bot, type=ActionType.kairon_voice_disconnect.value).count()

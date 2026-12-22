@@ -1101,3 +1101,18 @@ def test_audit_log_insert_and_update_edge_case_bugs():
     inserted_document.update(set__pyscript_code="bot_response = 2", user="updater@demo.com")
     assert AuditLogData.objects(entity="CallbackConfig", action=AuditlogActions.UPDATE.value,
                                 user="updater@demo.com", attributes__value=bot_id).count() == 1
+
+@pytest.mark.parametrize("name", ["get_decision", "get_completion", "get_transcription", "set_store_branch_status"])
+def test_execute_script_binds_bot_for_helpers(name):
+    from kairon.async_callback.utils import CallbackScriptUtility
+
+    with patch("kairon.async_callback.utils.ActorOrchestrator.run") as mock_run, \
+         patch.object(CallbackScriptUtility, name, return_value="ok") as mock_fn:
+        CallbackUtility.execute_script("pass", {"bot": "test_bot"})
+        bound = mock_run.call_args.kwargs["predefined_objects"][name]
+
+        assert bound(x=1) == "ok"
+        assert mock_fn.call_args.kwargs["bot"] == "test_bot"
+
+        with pytest.raises(AppException, match="'bot' cannot be overridden"):
+            bound(bot="other_bot")
