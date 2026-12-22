@@ -108,7 +108,7 @@ class CallbackResponseType(str, Enum):
 @push_notification.apply
 @auditlogger.log
 class CallbackConfig(Auditlog):
-    user = StringField(default="system")
+    user = StringField(required=True, default="system")
     name = StringField(required=True)
     pyscript_code = StringField(required=True)
     validation_secret = StringField(required=True)
