@@ -30,6 +30,7 @@ class SpeechProviderConfig(Auditlog):
     bot_id = StringField(null=True)
     metadata = DictField(default=dict)
     secrets = DictField(default=dict)
+    _audit_exclude_fields = ("secrets",)
     status = BooleanField(default=True)
     timestamp = DateTimeField(default=datetime.utcnow)
 
