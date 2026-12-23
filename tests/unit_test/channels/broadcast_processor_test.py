@@ -673,7 +673,7 @@ class TestMessageBroadcastProcessor:
         MessageBroadcastProcessor.update_scheduled_task(notification_id_1, bot, user, config_1)
         assert AuditLogData.objects(entity="MessageBroadcastSettings", action=AuditlogActions.UPDATE.value,
                                     user=user, attributes__value=bot).count() == 1
-        MessageBroadcastProcessor.delete_task(notification_id_1, bot, delete_permanently=False)
+        MessageBroadcastProcessor.delete_task(notification_id_1, bot, delete_permanently=False, user=user)
         assert AuditLogData.objects(entity="MessageBroadcastSettings", action=AuditlogActions.SOFT_DELETE.value,
                                     user=user, attributes__value=bot).count() == 1
         bot = "test_broadcast_settings_audit_log_2"

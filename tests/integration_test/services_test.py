@@ -25325,7 +25325,7 @@ def test_list_members():
 def test_transfer_ownership(monkeypatch):
     monkeypatch.setitem(Utility.email_conf["email"], "enable", True)
     monkeypatch.setattr(MailUtility, "trigger_smtp", mock_smtp)
-    AuditLogData.objects(entity="LiveAgentActionConfig", attributes__value=pytest.bot).delete()
+    AuditLogData.objects(entity__in=["Bot", "BotAccess"]).delete()
     response = client.put(
         f"/api/user/{pytest.add_member_bot}/owner/change",
         json={"data": "integration@demo.ai"},

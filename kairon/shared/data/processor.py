@@ -8874,7 +8874,7 @@ class MongoProcessor:
                 action_type=ActionType.live_agent_action.value,
             )
             enabled = True
-        if not Utility.is_exist(LiveAgentActionConfig, raise_error=False, bot=bot, user=user):
+        if not Utility.is_exist(LiveAgentActionConfig, raise_error=False, bot=bot):
             live_agent = LiveAgentActionConfig(**request_data, bot=bot, user=user, status=True)
             live_agent.save()
         return enabled

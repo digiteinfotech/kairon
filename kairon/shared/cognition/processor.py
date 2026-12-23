@@ -1027,10 +1027,9 @@ class CognitionDataProcessor:
 
             try:
                 metadata_doc = CatalogProviderMapping.objects.get(provider=provider)
-                metadata_doc.update(
-                    set__meta_mappings=meta,
-                    set__kv_mappings=kv
-                )
+                metadata_doc.meta_mappings = meta
+                metadata_doc.kv_mappings = kv
+                metadata_doc.save()
             except DoesNotExist:
                 CatalogProviderMapping(
                     provider=provider,

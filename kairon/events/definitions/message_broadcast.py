@@ -84,7 +84,7 @@ class MessageBroadcastEvent(ScheduledEventsBase):
             if config:
                 scheduler_config = config.get("scheduler_config")
                 if not scheduler_config or scheduler_config.get("expression_type") != "cron":
-                    MessageBroadcastProcessor.delete_task(event_id, self.bot, False)
+                    MessageBroadcastProcessor.delete_task(event_id, self.bot, False, user=self.user or "system")
 
 
     def _trigger_async(self, config: Dict):
@@ -225,7 +225,7 @@ class MessageBroadcastEvent(ScheduledEventsBase):
                                     id=msg_broadcast_id, status=True):
                 raise AppException("Notification settings not found!")
             Utility.delete_scheduled_event(msg_broadcast_id)
-            MessageBroadcastProcessor.delete_task(msg_broadcast_id, self.bot)
+            MessageBroadcastProcessor.delete_task(msg_broadcast_id, self.bot, user=self.user or "system")
         except Exception as e:
             logger.error(e)
             raise e
