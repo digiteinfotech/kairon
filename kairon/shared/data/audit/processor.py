@@ -133,6 +133,6 @@ class AuditDataProcessor:
                                              request_body=auditlog.to_mongo().to_dict(), headers=headers, timeout=5)
         except (DoesNotExist, AppException):
             return
-        except Exception as e:
+        except Exception:
             logger.exception("Failed to publish auditlog!")
             return
