@@ -134,5 +134,5 @@ class AuditDataProcessor:
         except (DoesNotExist, AppException):
             return
         except Exception as e:
-            logger.exception(f"Failed to publish auditlog: {e}")
+            logger.exception("Failed to publish auditlog!")
             return
