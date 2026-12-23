@@ -36,6 +36,8 @@ def push_notification(sender, document, **kwargs):
     if is_enabled:
         try:
             metadata = document.to_mongo().to_dict()
+            for field in getattr(document, "_audit_exclude_fields", ()):
+                metadata.pop(field, None)
 
             for key in metadata:
                 if isinstance(metadata[key], ObjectId) or isinstance(metadata[key], datetime.datetime):

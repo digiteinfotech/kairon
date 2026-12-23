@@ -1002,7 +1002,7 @@ class CognitionDataProcessor:
         return stale_ids
 
     @staticmethod
-    def load_catalog_provider_mappings():
+    def load_catalog_provider_mappings(user: Text = "system"):
         """
         Load and store catalog provider mappings from a JSON file.
 
@@ -1027,15 +1027,16 @@ class CognitionDataProcessor:
 
             try:
                 metadata_doc = CatalogProviderMapping.objects.get(provider=provider)
-                metadata_doc.update(
-                    set__meta_mappings=meta,
-                    set__kv_mappings=kv
-                )
+                metadata_doc.meta_mappings = meta
+                metadata_doc.kv_mappings = kv
+                metadata_doc.user = user
+                metadata_doc.save()
             except DoesNotExist:
                 CatalogProviderMapping(
                     provider=provider,
                     meta_mappings=meta,
-                    kv_mappings=kv
+                    kv_mappings=kv,
+                    user=user
                 ).save()
 
 

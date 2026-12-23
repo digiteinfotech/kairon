@@ -3290,7 +3290,11 @@ class TestMongoProcessor:
             "bot_response": "connecting to different live agent...",
             "dispatch_bot_response": True,
         }
+
+        AuditLogData.objects(entity="LiveAgentActionConfig", attributes__value=bot).delete()
         result = processor.edit_live_agent(request_data=request_data, bot=bot, user=user)
+        assert AuditLogData.objects(entity="LiveAgentActionConfig", attributes__value=bot,
+                                    user=user, action=AuditlogActions.UPDATE.value).count() == 1
 
         live_agent = processor.get_live_agent(bot=bot)
         print(live_agent)
@@ -9776,6 +9780,7 @@ class TestMongoProcessor:
             path)
 
         mongo_processor = MongoProcessor()
+        AuditLogData.objects(attributes__value=bot).delete()
         mongo_processor.save_training_data(bot, user, config, domain, story_graph, nlu, http_actions, multiflow_stories, bot_content,
                                            chat_client_config, overwrite=True)
 
@@ -9816,6 +9821,8 @@ class TestMongoProcessor:
         assert not Utility.check_empty_string(
             domain.responses["utter_cheer_up"][0]["image"]
         )
+        assert AuditLogData.objects(entity='Intents', action=AuditlogActions.BULK_INSERT.value, user=user,
+                                   attributes__value=bot).count() == Intents.objects(bot=bot, status=True).count()
         assert domain.responses["utter_did_that_help"][0]["buttons"].__len__() == 2
         assert domain.responses["utter_offer_help"][0]["custom"]
         rules = mongo_processor.fetch_rule_block_names(bot)
@@ -9828,6 +9835,26 @@ class TestMongoProcessor:
         assert isinstance(multiflow_stories, dict) is True
         bot_content = mongo_processor.load_bot_content(bot)
         assert isinstance(bot_content, list) is True
+        result = AuditLogData.objects(action=AuditlogActions.BULK_INSERT.value, user=user, attributes__value=bot)
+        result = set(result.distinct("entity"))
+        expected_entities = {
+            'TrainingExamples',
+            'Entities',
+            'EntitySynonyms',
+            'RegexFeatures',
+            'LookupTables',
+            'Responses',
+            'Intents',
+            'Utterances',
+            'Slots',
+            'SlotMapping',
+            'Forms',
+            'Stories',
+            'MultiflowStories',
+            'Rules',
+            'Actions'
+        }
+        assert expected_entities.issubset(result)
 
     @pytest.mark.asyncio
     async def test_save_training_data_no_rules_and_http_actions(self, get_training_data, monkeypatch):

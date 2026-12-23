@@ -146,7 +146,7 @@ class ActionSerializer:
             "group": "callback",
             "custom_validation": [DataValidation.validate_callback_config],
             "modify": DataValidation.modify_callback_config,
-            "reconfigure": [ReconfigarableProperty.bot.value]
+            "reconfigure": [ReconfigarableProperty.bot.value, ReconfigarableProperty.user.value]
         }
 
     }
@@ -465,9 +465,9 @@ class ActionSerializer:
                     ))
                 action_names.add(action_name)
             if action_entries:
-                Actions.objects.insert(action_entries)
+                Actions.insert(action_entries)
             if model_entries:
-                model.objects.insert(model_entries)
+                model.insert(model_entries)
         except Exception as e:
             raise AppException(f"Error saving action config data: {str(e)}") from e
 

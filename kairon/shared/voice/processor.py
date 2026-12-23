@@ -186,18 +186,19 @@ class SpeechProviderConfigProcessor:
         doc.save()
 
     @classmethod
-    def delete(cls, doc_id: str, bot: str) -> None:
+    def delete(cls, doc_id: str, bot: str, user: str = "system") -> None:
         """Soft-delete a bot-scoped provider config (sets status=False).
 
         Only the owning bot can delete its own bot-scoped config.
         """
         from kairon.shared.voice.data_objects import SpeechProviderConfig
 
-        updated = SpeechProviderConfig.objects(id=doc_id, scope="bot", bot_id=bot).update_one(
-            set__status=False
-        )
-        if not updated:
+        doc = SpeechProviderConfig.objects(id=doc_id, scope="bot", bot_id=bot).first()
+        if not doc:
             raise AppException(f"Voice provider config '{doc_id}' not found")
+        doc.status = False
+        doc.user = user
+        doc.save()
 
     @classmethod
     def list_available(

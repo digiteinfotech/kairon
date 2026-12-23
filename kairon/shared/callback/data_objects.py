@@ -18,7 +18,7 @@ from kairon.exceptions import AppException
 from kairon.shared.actions.data_objects import CallbackActionConfig
 from kairon.shared.constants import EventClass, KaironSystemSlots
 from kairon.shared.data.audit.data_objects import Auditlog
-from kairon.shared.data.signals import push_notification
+from kairon.shared.data.signals import push_notification, auditlogger
 from cryptography.fernet import Fernet
 from cryptography.hazmat.primitives.ciphers import Cipher, algorithms, modes
 from cryptography.hazmat.backends import default_backend
@@ -106,7 +106,10 @@ class CallbackResponseType(str, Enum):
 
 
 @push_notification.apply
+@auditlogger.log
 class CallbackConfig(Auditlog):
+    user = StringField(required=True, default="system")
+    _audit_exclude_fields = ("validation_secret", "token_hash", "token_value")
     name = StringField(required=True)
     pyscript_code = StringField(required=True)
     validation_secret = StringField(required=True)
@@ -137,6 +140,7 @@ class CallbackConfig(Auditlog):
             raise AppException(f"Callback Configuration with name '{name}' does not exist!")
         dict_form = entry.to_mongo().to_dict()
         dict_form.pop("_id")
+        dict_form.pop('user', None)
         return dict_form
 
     @staticmethod
@@ -202,8 +206,7 @@ class CallbackConfig(Auditlog):
         token = encrypt_secret(json.dumps(info))
 
         if entry.shorten_token:
-            entry.token_value = token
-            entry.save()
+            CallbackConfig.objects(id=entry.id).update_one(set__token_value=token)
             return xor_encrypt_secret(entry.token_hash), entry.standalone
         else:
             return token, entry.standalone
@@ -243,6 +246,8 @@ class CallbackConfig(Auditlog):
             kwargs.get("redirect", config.redirect),
         )
         for key, value in kwargs.items():
+            if key == "user" and value is None:
+                continue
             setattr(config, key, value)
         if config.shorten_token and not config.token_hash:
             config.token_hash = uuid7().hex
@@ -250,7 +255,7 @@ class CallbackConfig(Auditlog):
         return config.to_mongo().to_dict()
 
     @staticmethod
-    def delete_entry(bot: str, name: str):
+    def delete_entry(bot: str, name: str, user: str = None):
         check_nonempty_string(name)
         callback_action = CallbackActionConfig.objects(bot=bot, callback_name=name).first()
         if callback_action:
@@ -258,7 +263,7 @@ class CallbackConfig(Auditlog):
         config = CallbackConfig.objects(bot=bot, name__iexact=name).first()
         if not config:
             raise AppException(f"Callback Configuration with name '{name}' does not exist!")
-        config.delete()
+        config.delete(user=user)
         return config.name
 
     @staticmethod

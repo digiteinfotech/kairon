@@ -57,13 +57,15 @@ class AuditDataProcessor:
             action = AuditlogActions.SOFT_DELETE.value
 
         attribute = AuditDataProcessor.get_attributes(document)
-        user = kwargs.get("user") or document.user
-
+        user = kwargs.get("user") or getattr(document, "user", "system") or "system"
+        data = document.to_mongo().to_dict()
+        for field in getattr(document, "_audit_exclude_fields", ()):
+            data.pop(field, None)
         audit_log = AuditLogData(attributes=attribute,
                                  user=user,
                                  action=action,
                                  entity=name,
-                                 data=document.to_mongo().to_dict())
+                                 data=data)
         audit_log.save()
         AuditDataProcessor.publish_auditlog(auditlog=audit_log, event_url=kwargs.get("event_url"))
 
@@ -73,8 +75,11 @@ class AuditDataProcessor:
         inserted_docs = []
         for doc in documents:
             attribute = AuditDataProcessor.get_attributes(doc)
+            data = doc.to_mongo().to_dict()
+            for field in getattr(doc, "_audit_exclude_fields", ()):
+                data.pop(field, None)
             inserted_docs.append(
-                AuditLogData(attributes=attribute, user=doc.user, action=action, entity=name, data=doc.to_mongo().to_dict())
+                AuditLogData(attributes=attribute, user=getattr(doc, "user", "system") or "system", action=action, entity=name, data=data)
             )
         AuditLogData.objects.insert(inserted_docs)
 
@@ -127,4 +132,7 @@ class AuditDataProcessor:
                 Utility.execute_http_request(request_method=method, http_url=ws_url,
                                              request_body=auditlog.to_mongo().to_dict(), headers=headers, timeout=5)
         except (DoesNotExist, AppException):
+            return
+        except Exception:
+            logger.exception("Failed to publish auditlog!")
             return

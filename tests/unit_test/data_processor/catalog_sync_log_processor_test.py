@@ -10,9 +10,10 @@ from mongoengine import connect
 from kairon import Utility
 from kairon.exceptions import AppException
 from kairon.shared.catalog_sync.catalog_sync_log_processor import CatalogSyncLogProcessor
-from kairon.shared.catalog_sync.data_objects import CatalogSyncLogs
+from kairon.shared.catalog_sync.data_objects import CatalogSyncLogs, CatalogProviderMapping
 from kairon.shared.cognition.data_objects import CognitionSchema, CollectionData
 from kairon.shared.cognition.processor import CognitionDataProcessor
+from kairon.shared.data.audit.data_objects import AuditlogActions, AuditLogData
 from kairon.shared.data.constant import SYNC_STATUS, SyncType, STATUSES
 from kairon.shared.data.data_objects import BotSettings, PetpoojaSyncConfig, POSIntegrations
 
@@ -730,3 +731,16 @@ class TestCatalogSyncLogProcessor:
 
         POSIntegrations.objects.delete()
         CollectionData.objects.delete()
+
+    def test_catalog_provider_mapping_creates_audit_log(self):
+        AuditLogData.objects(entity="CatalogProviderMapping").delete()
+        CatalogProviderMapping.objects(provider="test_audit_provider").delete()
+        doc = CatalogProviderMapping(provider="test_audit_provider", meta_mappings={"a": "b"}, kv_mappings={"c": "d"}).save()
+        assert AuditLogData.objects(entity="CatalogProviderMapping", action=AuditlogActions.SAVE.value,
+                                    user="system").count() == 1
+        doc.update(set__meta_mappings={"a": "b2"})
+        assert AuditLogData.objects(entity="CatalogProviderMapping", action=AuditlogActions.UPDATE.value,
+                                    user="system").count() == 1
+        doc.delete()
+        assert AuditLogData.objects(entity="CatalogProviderMapping", action=AuditlogActions.DELETE.value,
+                                    user="system").count() == 1

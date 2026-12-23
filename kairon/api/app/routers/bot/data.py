@@ -565,7 +565,7 @@ async def add_pos_integration_config(
     """
     Add data integration config
     """
-    CognitionDataProcessor.load_catalog_provider_mappings()
+    CognitionDataProcessor.load_catalog_provider_mappings(current_user.get_user())
 
     if request_data.provider not in CatalogSyncClass.__members__.values():
         raise AppException("Invalid Provider")

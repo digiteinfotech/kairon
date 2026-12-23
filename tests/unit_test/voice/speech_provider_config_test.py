@@ -10,6 +10,9 @@ from mongoengine import connect, disconnect  # noqa: F401
 from kairon.exceptions import AppException
 from kairon.shared.utils import Utility
 
+from kairon.shared.data.audit.data_objects import AuditLogData
+from kairon.shared.data.constant import AuditlogActions
+
 
 @pytest.fixture(autouse=True, scope="module")
 def setup():
@@ -336,3 +339,26 @@ class TestSpeechProviderConfigIndex:
         self._make("sarvam", "global", None).save()
         assert SpeechProviderConfig.objects.count() == 3
         SpeechProviderConfig.drop_collection()
+
+class TestSpeechProviderAuditLogging:
+
+    def test_speech_provider_config_audit_log(self):
+        from kairon.shared.voice.processor import SpeechProviderConfigProcessor
+        from mongomock.object_id import ObjectId
+
+        bot_id = str(ObjectId())
+        user_email = "creator1@demo.com"
+        AuditLogData.objects(entity="SpeechProviderConfig").delete()
+        doc_id = SpeechProviderConfigProcessor.save(provider="sarvam", scope="bot", bot_id=bot_id, metadata={"voice": "meera"},
+                                  user=user_email)
+        assert AuditLogData.objects(entity="SpeechProviderConfig", action=AuditlogActions.SAVE.value,
+                                    user=user_email, attributes__value=bot_id).count() == 1
+
+        SpeechProviderConfigProcessor.update(doc_id=doc_id, bot=bot_id, provider="sarvam", metadata={"voice": "anaya"},
+                                    user=user_email)
+        assert AuditLogData.objects(entity="SpeechProviderConfig", action=AuditlogActions.UPDATE.value,
+                                    user=user_email, attributes__value=bot_id).count() == 1
+
+        SpeechProviderConfigProcessor.delete(doc_id=doc_id, bot=bot_id, user=user_email)
+        assert AuditLogData.objects(entity="SpeechProviderConfig", action=AuditlogActions.SOFT_DELETE.value,
+                                    user=user_email).count() == 1

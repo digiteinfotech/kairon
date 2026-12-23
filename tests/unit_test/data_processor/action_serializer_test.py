@@ -3,6 +3,7 @@ from unittest.mock import patch
 
 from deepdiff import DeepDiff
 from mongoengine import connect
+from mongomock.object_id import ObjectId
 
 from kairon import Utility
 from kairon.shared.actions.data_objects import Actions, HttpActionConfig, PyscriptActionConfig, LiveAgentActionConfig
@@ -14,6 +15,9 @@ from kairon.shared.data.data_validation import DataValidation
 os.environ["system_file"] = "./tests/testing_data/system.yaml"
 Utility.load_environment()
 Utility.load_system_metadata()
+
+from kairon.shared.data.audit.data_objects import AuditLogData
+from kairon.shared.data.constant import AuditlogActions
 
 import pytest
 
@@ -1040,3 +1044,28 @@ def test_voice_disconnect_action_is_not_exported_and_old_exports_still_validate(
     assert ActionType.kairon_voice_disconnect.value not in component_count
     ActionSerializer.deserialize(bot, "user", actions=old_export)
     assert not Actions.objects(bot=bot, type=ActionType.kairon_voice_disconnect.value).count()
+
+
+def test_save_collection_data_list_creates_audit_logs():
+    bot_id = str(ObjectId())
+    user_email = "creator1@demo.com"
+    AuditLogData.objects(entity='CallbackConfig').delete()
+    config_dict = {
+        'name': 'audit_log_save_collection',
+        'pyscript_code': 'bot_response = 123',
+        'execution_mode': 'async',
+        'validation_secret': 'kksjh5451'
+    }
+    ActionSerializer.save_collection_data_list('callbackconfig', bot=bot_id,
+                                               user=user_email, configs=[config_dict])
+    result = AuditLogData.objects(entity="CallbackConfig", action=AuditlogActions.BULK_INSERT.value,
+                                  user="creator1@demo.com")
+    assert result.count() == 1
+    ActionSerializer.save_collection_data_list('http_action', bot=bot_id, user=user_email,
+                                               configs=[valid_http_action_config.copy()])
+    result = AuditLogData.objects(entity='Actions', action=AuditlogActions.BULK_INSERT.value,
+                                  user="creator1@demo.com", attributes__value=bot_id)
+    assert result.count() == 1
+    result = AuditLogData.objects(entity='HttpActionConfig', action=AuditlogActions.BULK_INSERT.value,
+                                  user="creator1@demo.com", attributes__value=bot_id)
+    assert result.count() == 1

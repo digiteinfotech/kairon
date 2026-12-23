@@ -104,13 +104,15 @@ class MessageBroadcastProcessor:
             raise AppException("Notification settings not found!")
 
     @staticmethod
-    def delete_task(notification_id: Text, bot: Text, delete_permanently: bool = True):
+    def delete_task(notification_id: Text, bot: Text, delete_permanently: bool = True, user: Text = None):
         try:
             if delete_permanently:
                 settings = MessageBroadcastSettings.objects(id=notification_id, bot=bot).get()
-                settings.delete()
+                settings.delete(user=user)
             else:
                 settings = MessageBroadcastSettings.objects(id=notification_id, bot=bot).get()
+                if user:
+                    settings.user = user
                 settings.status = False
                 settings.save()
         except DoesNotExist:

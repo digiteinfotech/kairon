@@ -504,7 +504,7 @@ class AccountProcessor:
             ACCESS_ROLES.ADMIN.value,
             validate_ownership_modification=False,
         )
-        AccountProcessor.__change_bot_account(bot, to_user)
+        AccountProcessor.__change_bot_account(bot, to_user, current_owner)
         UserActivityLogger.add_log(
             UserActivityType.transfer_ownership.value,
             account,
@@ -515,12 +515,15 @@ class AccountProcessor:
         return bot_info["name"]
 
     @staticmethod
-    def __change_bot_account(bot_id: Text, to_owner: Text):
+    def __change_bot_account(bot_id: Text, to_owner: Text, current_owner: Text = None):
         user = AccountProcessor.get_user(to_owner)
-        Bot.objects(id=bot_id, status=True).update(set__account=user["account"])
-        BotAccess.objects(bot=bot_id, status__ne=ACTIVITY_STATUS.DELETED.value).update(
-            set__bot_account=user["account"]
-        )
+        bot_doc = Bot.objects(id=bot_id, status=True).first()
+        if bot_doc:
+            bot_doc.account = user["account"]
+            bot_doc.save(user=current_owner)
+        for access in BotAccess.objects(bot=bot_id, status__ne=ACTIVITY_STATUS.DELETED.value):
+            access.bot_account = user["account"]
+            access.save(user=current_owner)
 
     @staticmethod
     def validate_request_and_accept_bot_access_invite(token: Text, bot: Text):

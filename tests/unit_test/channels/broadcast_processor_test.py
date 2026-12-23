@@ -10,6 +10,8 @@ from kairon.exceptions import AppException
 from kairon.shared.chat.broadcast.data_objects import MessageBroadcastLogs, MessageBroadcastSettings
 from kairon.shared.chat.broadcast.processor import MessageBroadcastProcessor
 from kairon.shared.data.constant import STATUSES
+from kairon.shared.data.audit.data_objects import AuditlogActions, AuditLogData
+from kairon.shared.data.constant import AuditlogActions
 from kairon.shared.data.data_objects import BotSettings
 from kairon.shared.utils import Utility
 
@@ -651,5 +653,42 @@ class TestMessageBroadcastProcessor:
             MessageBroadcastProcessor.fetch_broadcast_media_ids(bot, user)
         mock_factory.assert_called_once_with("360dialog")
 
-
-
+    @patch("kairon.shared.utils.Utility.is_exist", autospec=True)
+    def test_broadcast_settings_creates_audit_log(self, mock_is_exist):
+        bot = "test_broadcast_settings_audit_log_1"
+        user = "creator1@demo.com"
+        config_1 = {
+            "name": "limit_boundary_broadcast", "broadcast_type": "static",
+            "connector_type": "whatsapp",
+            "scheduler_config": {"expression_type": "cron", "schedule": "57 22 * * *", "timezone": "Asia/Kolkata"},
+            "recipients_config": {"recipients": "919876543210"},
+            "template_config": [
+                {"template_id": "t1"},
+                {"template_id": "t2"},
+            ]
+        }
+        notification_id_1 = MessageBroadcastProcessor.add_scheduled_task(bot, user, config_1)
+        assert AuditLogData.objects(entity="MessageBroadcastSettings", action=AuditlogActions.SAVE.value,
+                                    user=user, attributes__value=bot).count() == 1
+        MessageBroadcastProcessor.update_scheduled_task(notification_id_1, bot, user, config_1)
+        assert AuditLogData.objects(entity="MessageBroadcastSettings", action=AuditlogActions.UPDATE.value,
+                                    user=user, attributes__value=bot).count() == 1
+        MessageBroadcastProcessor.delete_task(notification_id_1, bot, delete_permanently=False, user=user)
+        assert AuditLogData.objects(entity="MessageBroadcastSettings", action=AuditlogActions.SOFT_DELETE.value,
+                                    user=user, attributes__value=bot).count() == 1
+        bot = "test_broadcast_settings_audit_log_2"
+        user = "creator1@demo.com"
+        config_2 = {
+            "name": "limit_boundary_broadcast", "broadcast_type": "static",
+            "connector_type": "whatsapp",
+            "scheduler_config": {"expression_type": "cron", "schedule": "57 22 * * *", "timezone": "Asia/Kolkata"},
+            "recipients_config": {"recipients": "919876543210"},
+            "template_config": [
+                {"template_id": "t1"},
+                {"template_id": "t2"},
+            ]
+        }
+        notification_id_2 = MessageBroadcastProcessor.add_scheduled_task(bot, user, config_2)
+        MessageBroadcastProcessor.delete_task(notification_id_2, bot, delete_permanently=True)
+        assert AuditLogData.objects(entity="MessageBroadcastSettings", action=AuditlogActions.DELETE.value,
+                                    user=user, attributes__value=bot).count() == 1

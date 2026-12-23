@@ -36,6 +36,7 @@ class Auditlog(Document):
             save_condition=None,
             event_url=None,
             signal_kwargs=None,
+            user=None,
             **kwargs,
     ):
         doc_id = self.to_mongo(fields=[self._meta["id_field"]])
@@ -58,13 +59,18 @@ class Auditlog(Document):
             action = AuditlogActions.UPDATE.value
 
         auditlog.send(self.__class__, document=self, created=kwargs.get("created"), action=action,
-                      event_url=event_url)
+                      event_url=event_url, user=user)
         return obj
 
     @classmethod
     def insert(cls, doc_or_docs):
-        document_instances = cls.objects.insert(doc_or_docs, load_bulk=True)
-        auditlog.send(cls, document=document_instances, action=AuditlogActions.BULK_INSERT.value)
+        if not doc_or_docs:
+            return []
+        else:
+            document_instances = cls.objects.insert(doc_or_docs, load_bulk=True)
+            docs_list = document_instances if isinstance(document_instances, list) else [document_instances]
+            auditlog.send(cls, document=docs_list, action=AuditlogActions.BULK_INSERT.value)
+            return document_instances
 
     def delete(self, signal_kwargs=None, event_url=None, user=None, **write_concern):
         super().delete(signal_kwargs, **write_concern)
@@ -72,6 +78,7 @@ class Auditlog(Document):
                       event_url=event_url, user=user)
 
     def update(self, event_url=None, **kwargs):
+        user = kwargs.pop("user", None)
         obj = super().update(**kwargs)
-        auditlog.send(self.__class__, document=self, action=AuditlogActions.UPDATE.value, event_url=event_url, user=kwargs.get('user'))
+        auditlog.send(self.__class__, document=self, action=AuditlogActions.UPDATE.value, event_url=event_url, user=user)
         return obj

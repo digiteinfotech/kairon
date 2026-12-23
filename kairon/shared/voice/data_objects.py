@@ -24,12 +24,13 @@ class SpeechProviderConfig(Auditlog):
     `secrets` holds encrypted credential fields (encrypted by SpeechProviderConfigProcessor).
     Bot-scoped entries override global ones during resolution.
     """
-
+    user = StringField(default="system")
     provider = StringField(required=True)
     scope = StringField(required=True, choices=["global", "bot"])
     bot_id = StringField(null=True)
     metadata = DictField(default=dict)
     secrets = DictField(default=dict)
+    _audit_exclude_fields = ("secrets",)
     status = BooleanField(default=True)
     timestamp = DateTimeField(default=datetime.utcnow)
 
@@ -38,6 +39,10 @@ class SpeechProviderConfig(Auditlog):
             {"fields": ["provider", "scope", "bot_id"], "unique": True},
         ]
     }
+
+    @property
+    def bot(self):
+        return self.bot_id
 
     def validate(self, clean=True):
         if not self.provider:
