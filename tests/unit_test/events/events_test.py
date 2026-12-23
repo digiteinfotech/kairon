@@ -6499,4 +6499,6 @@ class TestEventExecution:
                     }
                 ]
             },
-            'status': 'Success'}
+            'status': 'Success',
+            'message_id': 'wamid.HBgMOTE5NTE1OTkxNjg1FQIAERgSODFFNEM0QkM5MEJBODM4MjIBB==',
+            'reference_id': reference_id}

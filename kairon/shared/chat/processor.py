@@ -10,7 +10,7 @@ from kairon.shared.utils import Utility
 from .broadcast.processor import MessageBroadcastProcessor
 from .data_objects import Channels, ChannelLogs
 from ..constants import ChannelTypes
-from ..data.constant import MIME_TYPE_LIMITS
+from ..data.constant import MIME_TYPE_LIMITS, STATUSES
 from ..data.data_objects import UserMediaData
 from ..data.utils import DataUtility
 from ..models import UserMediaUploadStatus
@@ -238,7 +238,7 @@ class ChatDataProcessor:
         status = status_data.get('status')
         msg_id = status_data.get('gs_id') or status_data.get('id')
 
-        if msg_id and status in {"delivered", "read"}:
+        if msg_id:
             campaign_id = MessageBroadcastProcessor.get_campaign_id(msg_id)
 
         data = status_data.get('payment') if status == "captured" else status_data.get('conversation')
@@ -256,6 +256,16 @@ class ChatDataProcessor:
             user_id=status_data.get('recipient_user_id'),
             campaign_id=campaign_id
         ).save()
+        history_status = None
+        if msg_id:
+            history_status = MessageBroadcastProcessor.get_history_status_for_webhook(
+                status, status_data.get('errors'))
+        if history_status == STATUSES.SUCCESS.value:
+            if MessageBroadcastProcessor.update_broadcast_history_status(bot, msg_id, STATUSES.SUCCESS.value):
+                MessageBroadcastProcessor.mark_broadcast_log_success(bot, msg_id)
+        elif history_status == STATUSES.FAIL.value:
+            MessageBroadcastProcessor.update_broadcast_history_status(bot, msg_id, STATUSES.FAIL.value)
+            MessageBroadcastProcessor.update_broadcast_log_errors(bot, msg_id, status_data.get('errors'))
 
     @staticmethod
     def save_whatsapp_failed_messages(resp: Dict, bot: Text, recipient: Text, channel_type: Text, **kwargs):

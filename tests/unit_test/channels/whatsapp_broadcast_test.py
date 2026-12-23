@@ -691,7 +691,20 @@ async def test_send_template_message_success_with_flow():
         assert response == {"error": "Some error"}
 
         mock_send_broadcast.assert_called_once_with(template_id, recipient, language_code, components, namespace)
-        mock_add_event_log.assert_not_called()
+        mock_add_event_log.assert_called_once_with(
+            bot, "send", reference_id,
+            api_response={"error": "Some error"},
+            status="Fail",
+            recipient=recipient,
+            template_params=components,
+            event_id=event_id,
+            template_name=template_id,
+            language_code=language_code,
+            namespace=namespace,
+            retry_count=0,
+            status_code=500,
+            errors=[{"title": "Message send failed", "message": "Some error"}],
+        )
 
 @pytest.mark.parametrize("should_fail", [False, True])
 def test_resend_broadcast_status_transition(should_fail):

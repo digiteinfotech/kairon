@@ -1716,3 +1716,62 @@ class TestRegisterCustomerIfNewHook:
                     handler = Whatsapp(self.CHANNEL_CONFIG)
                     await handler.handle_meta_payload(payment_payload, dict(self.META), self.BOT)
         reg_mock.assert_called_once_with(self.BOT, business_number)
+
+
+class TestSaveWhatsappAuditLogBroadcastHistory:
+
+    @staticmethod
+    def _run(status_data):
+        from kairon.shared.chat.processor import ChatDataProcessor
+        from kairon.shared.chat.broadcast.processor import MessageBroadcastProcessor as MBP
+
+        with patch("kairon.shared.chat.processor.ChannelLogs") as mock_logs, \
+                patch.object(MBP, "get_campaign_id", return_value="camp_1") as mock_campaign, \
+                patch.object(MBP, "update_broadcast_history_status", return_value=1) as mock_hist, \
+                patch.object(MBP, "mark_broadcast_log_success") as mock_success, \
+                patch.object(MBP, "update_broadcast_log_errors") as mock_errors:
+            ChatDataProcessor.save_whatsapp_audit_log(status_data, "bot1", "9190001", "9190002", "whatsapp")
+            return mock_logs, mock_campaign, mock_hist, mock_success, mock_errors
+
+    @pytest.mark.parametrize("status", ["sent", "delivered", "read"])
+    def test_success_statuses_mark_history_and_send_log_success(self, status):
+        logs, campaign, hist, success, errors = self._run({"id": "wamid.1", "status": status})
+        assert logs.call_args[1]["campaign_id"] == "camp_1"
+        campaign.assert_called_once_with("wamid.1")
+        hist.assert_called_once_with("bot1", "wamid.1", STATUSES.SUCCESS.value)
+        success.assert_called_once_with("bot1", "wamid.1")
+        errors.assert_not_called()
+
+    def test_failed_status_marks_history_failed_and_updates_errors(self):
+        webhook_errors = [{"code": 131049, "title": "not delivered"}]
+        logs, campaign, hist, success, errors = self._run(
+            {"id": "wamid.2", "status": "failed", "errors": webhook_errors})
+        assert logs.call_args[1]["campaign_id"] == "camp_1"
+        hist.assert_called_once_with("bot1", "wamid.2", STATUSES.FAIL.value)
+        errors.assert_called_once_with("bot1", "wamid.2", webhook_errors)
+        success.assert_not_called()
+
+    def test_success_marker_not_written_when_history_row_not_moved(self):
+        from kairon.shared.chat.processor import ChatDataProcessor
+        from kairon.shared.chat.broadcast.processor import MessageBroadcastProcessor as MBP
+
+        with patch("kairon.shared.chat.processor.ChannelLogs"), \
+                patch.object(MBP, "get_campaign_id", return_value="camp_1"), \
+                patch.object(MBP, "update_broadcast_history_status", return_value=0), \
+                patch.object(MBP, "mark_broadcast_log_success") as mock_success:
+            ChatDataProcessor.save_whatsapp_audit_log(
+                {"id": "wamid.3", "status": "sent"}, "bot1", "9190001", "9190002", "whatsapp")
+        mock_success.assert_not_called()
+
+    def test_status_without_message_id_skips_history_update(self):
+        logs, campaign, hist, success, errors = self._run({"status": "sent"})
+        campaign.assert_not_called()
+        hist.assert_not_called()
+        success.assert_not_called()
+        errors.assert_not_called()
+
+    def test_payload_without_status_does_not_touch_history(self):
+        logs, campaign, hist, success, errors = self._run({"id": "wamid.4"})
+        hist.assert_not_called()
+        success.assert_not_called()
+        errors.assert_not_called()
