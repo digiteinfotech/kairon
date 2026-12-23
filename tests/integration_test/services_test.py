@@ -7804,7 +7804,7 @@ def test_add_pos_integration_config_success():
     assert provider_mapping is not None
     assert provider_mapping.meta_mappings is not None
     assert provider_mapping.kv_mappings is not None
-    assert AuditLogData.objects(entity="CatalogProviderMapping", action=AuditlogActions.SAVE.value, user="system",
+    assert AuditLogData.objects(entity="CatalogProviderMapping", action=AuditlogActions.SAVE.value, user="integration@demo.ai",
                                 data__provider="petpooja").count() == 1
 
     pos_integration = POSIntegrations.objects(bot=pytest.bot, provider="petpooja", sync_type="push_menu").first()
@@ -25325,7 +25325,9 @@ def test_list_members():
 def test_transfer_ownership(monkeypatch):
     monkeypatch.setitem(Utility.email_conf["email"], "enable", True)
     monkeypatch.setattr(MailUtility, "trigger_smtp", mock_smtp)
-    AuditLogData.objects(entity__in=["Bot", "BotAccess"]).delete()
+    bot_before = AuditLogData.objects(entity="Bot", action=AuditlogActions.UPDATE.value).count()
+    access_before = AuditLogData.objects(entity="BotAccess", action=AuditlogActions.UPDATE.value,
+                                                 attributes__value=pytest.add_member_bot).count()
     response = client.put(
         f"/api/user/{pytest.add_member_bot}/owner/change",
         json={"data": "integration@demo.ai"},
@@ -25338,9 +25340,9 @@ def test_transfer_ownership(monkeypatch):
     assert response["message"] == "Ownership transferred"
     assert response["error_code"] == 0
     assert response["success"]
-    assert AuditLogData.objects(entity="Bot", action=AuditlogActions.UPDATE.value).count() == 1
+    assert AuditLogData.objects(entity="Bot", action=AuditlogActions.UPDATE.value).count() == bot_before + 1
     assert AuditLogData.objects(entity="BotAccess", action=AuditlogActions.UPDATE.value,
-                                attributes__value=pytest.add_member_bot).count() >= 5
+                                attributes__value=pytest.add_member_bot).count() >= access_before + 5
 
     response = client.get(
         f"/api/user/{pytest.add_member_bot}/member",

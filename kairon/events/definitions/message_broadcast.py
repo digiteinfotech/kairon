@@ -97,7 +97,7 @@ class MessageBroadcastEvent(ScheduledEventsBase):
         except Exception as e:
             logger.error(e)
             if msg_broadcast_id:
-                MessageBroadcastProcessor.delete_task(msg_broadcast_id, self.bot)
+                MessageBroadcastProcessor.delete_task(msg_broadcast_id, self.bot, user=self.user or "system")
             raise e
 
     def _add_schedule(self, config: Dict):
@@ -115,7 +115,7 @@ class MessageBroadcastEvent(ScheduledEventsBase):
         except Exception as e:
             logger.error(e)
             if msg_broadcast_id:
-                MessageBroadcastProcessor.delete_task(msg_broadcast_id, self.bot)
+                MessageBroadcastProcessor.delete_task(msg_broadcast_id, self.bot, user=self.user or "system")
             raise AppException(e)
 
     def _add_one_time_schedule(self, config: Dict):
@@ -147,7 +147,7 @@ class MessageBroadcastEvent(ScheduledEventsBase):
         except Exception as e:
             logger.error(e)
             if msg_broadcast_id:
-                MessageBroadcastProcessor.delete_task(msg_broadcast_id, self.bot)
+                MessageBroadcastProcessor.delete_task(msg_broadcast_id, self.bot, user=self.user or "system")
             raise AppException(e)
 
 

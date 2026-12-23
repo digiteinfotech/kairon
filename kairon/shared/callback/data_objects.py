@@ -109,6 +109,7 @@ class CallbackResponseType(str, Enum):
 @auditlogger.log
 class CallbackConfig(Auditlog):
     user = StringField(required=True, default="system")
+    _audit_exclude_fields = ("validation_secret", "token_hash", "token_value")
     name = StringField(required=True)
     pyscript_code = StringField(required=True)
     validation_secret = StringField(required=True)
@@ -205,8 +206,7 @@ class CallbackConfig(Auditlog):
         token = encrypt_secret(json.dumps(info))
 
         if entry.shorten_token:
-            entry.token_value = token
-            entry.save()
+            CallbackConfig.objects(id=entry.id).update_one(set__token_value=token)
             return xor_encrypt_secret(entry.token_hash), entry.standalone
         else:
             return token, entry.standalone

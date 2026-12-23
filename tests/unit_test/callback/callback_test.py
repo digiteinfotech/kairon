@@ -1116,3 +1116,27 @@ def test_execute_script_binds_bot_for_helpers(name):
 
         with pytest.raises(AppException, match="'bot' cannot be overridden"):
             bound(bot="other_bot")
+
+def test_get_auth_token_does_not_create_audit_log_and_redacts_secrets():
+    bot_id = str(ObjectId())
+    user_email = "auth_token_user@demo.com"
+    request_data = {
+        "name": "audit_cb_auth_token_redaction",
+        "pyscript_code": "bot_response = 'i am redacted'",
+        "execution_mode": "async",
+        "expire_in": 60,
+        "shorten_token": True,
+        "standalone": False,
+        "standalone_id_path": ""
+    }
+    MongoProcessor().add_callback(request_data=request_data, bot=bot_id, user=user_email)
+    result = AuditLogData.objects(entity="CallbackConfig", attributes__value=bot_id, user=user_email)
+    assert result.count() == 1
+    audit_data = result.first().data
+    for field in ('validation_secret', 'token_hash', 'token_value'):
+        assert field not in audit_data
+    CallbackConfig.get_auth_token(bot_id, str(request_data["name"]))
+    CallbackConfig.get_auth_token(bot_id, str(request_data["name"]))
+    CallbackConfig.get_auth_token(bot_id, str(request_data["name"]))
+    assert AuditLogData.objects(entity="CallbackConfig", attributes__value=bot_id, user=user_email,
+                                action=AuditlogActions.UPDATE.value).count() == 0

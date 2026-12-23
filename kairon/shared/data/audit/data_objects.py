@@ -36,6 +36,7 @@ class Auditlog(Document):
             save_condition=None,
             event_url=None,
             signal_kwargs=None,
+            user=None,
             **kwargs,
     ):
         doc_id = self.to_mongo(fields=[self._meta["id_field"]])
@@ -58,7 +59,7 @@ class Auditlog(Document):
             action = AuditlogActions.UPDATE.value
 
         auditlog.send(self.__class__, document=self, created=kwargs.get("created"), action=action,
-                      event_url=event_url)
+                      event_url=event_url, user=user)
         return obj
 
     @classmethod
