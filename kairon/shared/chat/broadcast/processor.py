@@ -1,5 +1,3 @@
-from zoneinfo import ZoneInfo
-
 import ujson as json
 from datetime import datetime
 from typing import Text, Dict, List
@@ -16,8 +14,6 @@ from kairon.shared.chat.data_objects import Channels, ChannelLogs
 from kairon.shared.constants import ChannelTypes, FLATTENED_CONVERSATIONS
 from kairon.shared.data.constant import EVENT_STATUS, STATUSES
 from kairon.shared.data.data_objects import BotSettings
-from kairon.shared.data.processor import MongoProcessor
-from kairon.shared.log_system.base import BaseLogHandler
 
 
 class MessageBroadcastProcessor:
@@ -149,6 +145,7 @@ class MessageBroadcastProcessor:
             "messages_list": 0,
             "recipients_list": 0,
             "template_params": 0,
+            "success_received": 0,
         }
 
         projection.update({
@@ -226,6 +223,8 @@ class MessageBroadcastProcessor:
                         broadcast_logs[message['id']] = log
             elif log.api_response.get('messageId'):
                 broadcast_logs[log.api_response['messageId']] = log
+            elif getattr(log, "errors", None) or log.api_response.get("error"):
+                broadcast_logs[f"failed:{log.id}"] = log
         return broadcast_logs
 
     @staticmethod
@@ -243,41 +242,67 @@ class MessageBroadcastProcessor:
 
     @staticmethod
     def log_broadcast_in_conversation_history(template_id, contact: Text, template_params, template,
-                                              status, mongo_client, bot):
+                                              status, mongo_client, bot, message_id, reference_id):
         import time
         from uuid6 import uuid7
 
-        mongo_client.insert_one({
-            "type": "broadcast", "sender_id": contact, "conversation_id": uuid7().hex, "timestamp": time.time(),
-            "data": {"name": template_id, "template": template, "template_params": template_params},
-            "bot": bot, "status": status
-        })
+        mongo_client.update_one(
+            {"bot": bot, "type": "broadcast", "message_id": message_id},
+            {"$setOnInsert": {
+                "type": "broadcast", "sender_id": contact, "conversation_id": uuid7().hex, "timestamp": time.time(),
+                "data": {"name": template_id, "template": template, "template_params": template_params},
+                "bot": bot, "status": status, "message_id": message_id, "reference_id": reference_id
+            }},
+            upsert=True,
+        )
+
+    @staticmethod
+    def update_broadcast_history_status(bot: Text, message_id: Text, status: Text, mongo_client=None):
+        allowed_current = ([STATUSES.INITIATED.value, STATUSES.FAIL.value]
+                           if status == STATUSES.SUCCESS.value
+                           else [STATUSES.INITIATED.value])
+        try:
+            client = mongo_client if mongo_client is not None \
+                else MessageBroadcastProcessor.get_db_client(FLATTENED_CONVERSATIONS)
+            result = client.update_one(
+                {"bot": bot, "type": "broadcast", "message_id": message_id, "status": {"$in": allowed_current}},
+                {"$set": {"status": status}})
+            return result.modified_count
+        except Exception as e:
+            logger.exception(e)
+            return 0
 
     @staticmethod
     def __add_broadcast_logs_status_and_errors(reference_id: Text, campaign_name: Text,
                                                broadcast_logs: Dict[Text, Document], retry_count: int = 0):
         message_ids = list(broadcast_logs.keys())
-        channel_logs = ChannelLogs.objects(message_id__in=message_ids, type=ChannelTypes.WHATSAPP.value)
+        client = MessageBroadcastProcessor.get_db_client(FLATTENED_CONVERSATIONS)
+
+        for msg_id, broadcast_log in broadcast_logs.items():
+            send_failed = msg_id.startswith("failed:") or bool(getattr(broadcast_log, "errors", None))
+            MessageBroadcastProcessor.log_broadcast_in_conversation_history(
+                template_id=broadcast_log['template_name'], contact=broadcast_log['recipient'],
+                template_params=broadcast_log['template_params'],
+                template=getattr(broadcast_log, "template", None),
+                status=STATUSES.FAIL.value if send_failed else STATUSES.INITIATED.value,
+                mongo_client=client, bot=broadcast_log['bot'],
+                message_id=msg_id, reference_id=reference_id,
+            )
+
+        channel_logs = ChannelLogs.objects(message_id__in=message_ids, type=ChannelTypes.WHATSAPP.value).order_by("timestamp")
         logged_msg_ids = []
         for log in channel_logs:
             msg_id = log["message_id"]
-            broadcast_log = broadcast_logs[msg_id]
-            client = MessageBroadcastProcessor.get_db_client(FLATTENED_CONVERSATIONS)
-            if log['errors']:
-                status = STATUSES.FAIL.value
-                errors = log['errors']
+            bot = broadcast_logs[msg_id]['bot']
+            outcome = MessageBroadcastProcessor.get_history_status_for_webhook(log["status"], log["errors"])
+            if not outcome or (msg_id, outcome) in logged_msg_ids:
+                continue
+            logged_msg_ids.append((msg_id, outcome))
+            if outcome == STATUSES.SUCCESS.value:
+                MessageBroadcastProcessor.mark_broadcast_log_success(bot, msg_id)
             else:
-                status = STATUSES.SUCCESS.value
-                errors = []
-            broadcast_log.update(errors=errors, status=status)
-
-            if msg_id not in logged_msg_ids:
-                MessageBroadcastProcessor.log_broadcast_in_conversation_history(
-                    template_id=broadcast_log['template_name'], contact=broadcast_log['recipient'],
-                    template_params=broadcast_log['template_params'], template=broadcast_log['template'],
-                    status=status, mongo_client=client, bot=broadcast_log['bot']
-                )
-                logged_msg_ids.append(msg_id)
+                MessageBroadcastProcessor.update_broadcast_log_errors(bot, msg_id, list(log["errors"]))
+            MessageBroadcastProcessor.update_broadcast_history_status(bot, msg_id, outcome, mongo_client=client)
 
         ChannelLogs.objects(message_id__in=message_ids, type=ChannelTypes.WHATSAPP.value).update(
             campaign_id=reference_id, campaign_name=campaign_name, retry_count=retry_count
@@ -349,12 +374,12 @@ class MessageBroadcastProcessor:
         return result
 
     @staticmethod
-    def get_campaign_id(message_id: Text):
+    def get_campaign_id(message_id: Text, bot: Text):
         campaign_id = None
         try:
-            log = MessageBroadcastLogs.objects(api_response__messages__id=message_id, log_type=MessageBroadcastLogType.send.value)
+            log = MessageBroadcastLogs.objects(bot=bot, api_response__messages__id=message_id, log_type=MessageBroadcastLogType.send.value)
             if not log:
-                log = MessageBroadcastLogs.objects(api_response__messageId=message_id, log_type=MessageBroadcastLogType.send.value)
+                log = MessageBroadcastLogs.objects(bot=bot, api_response__messageId=message_id, log_type=MessageBroadcastLogType.send.value)
             if log:
                 campaign_id = log[0].reference_id
         except Exception as e:
@@ -382,4 +407,41 @@ class MessageBroadcastProcessor:
         bsp_class = BusinessServiceProviderFactory.get_instance(bsp_type)(bot, user)
         return bsp_class.fetch_broadcast_media_ids(bot)
 
+    @staticmethod
+    def get_history_status_for_webhook(status: Text, errors: list = None):
+        if errors or status == "failed":
+            return STATUSES.FAIL.value
+        if status:
+            return STATUSES.SUCCESS.value
+        return None
+
+    @staticmethod
+    def update_broadcast_log_errors(bot: Text, message_id: Text, errors: list = None):
+        errors = errors or [{"title": "Message send failed", "message": "Delivery failed"}]
+        try:
+            MessageBroadcastLogs.objects(__raw__={
+                "bot": bot,
+                "log_type": {"$in": [MessageBroadcastLogType.send.value, MessageBroadcastLogType.resend.value]},
+                "$or": [
+                    {"api_response.messages.id": message_id},
+                    {"api_response.messageId": message_id},
+                ],
+                "success_received": {"$ne": True},
+            }).update(__raw__={"$set": {"errors": errors, "status": STATUSES.FAIL.value}})
+        except Exception as e:
+            logger.exception(e)
+
+    @staticmethod
+    def mark_broadcast_log_success(bot: Text, message_id: Text):
+        try:
+            MessageBroadcastLogs.objects(__raw__={
+                "bot": bot,
+                "log_type": {"$in": [MessageBroadcastLogType.send.value, MessageBroadcastLogType.resend.value]},
+                "$or": [
+                    {"api_response.messages.id": message_id},
+                    {"api_response.messageId": message_id},
+                ],
+            }).update(__raw__={"$set": {"success_received": True, "errors": [], "status": STATUSES.SUCCESS.value}})
+        except Exception as e:
+            logger.exception(e)
 

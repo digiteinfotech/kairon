@@ -87,6 +87,7 @@ class KMongoTrackerStore(TrackerStore, SerializedTrackerAsText):
             IndexModel([("bot", ASCENDING), ("type", ASCENDING), ("sender_id", ASCENDING), ("timestamp", DESCENDING)]),
             IndexModel([("bot", ASCENDING), ("sender_id", ASCENDING), ("conversation_id", ASCENDING), ("type", ASCENDING),
                         ("timestamp", DESCENDING)]),
+            IndexModel([("bot", ASCENDING), ("type", ASCENDING), ("message_id", ASCENDING)]),
         ])
 
     @staticmethod

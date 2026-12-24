@@ -97,15 +97,13 @@ class WhatsappBroadcast(MessageBroadcastFromConfig):
             template_id, recipient, language_code, components, namespace
         )
         status = EVENT_STATUS.FAIL.value if response.get("error") else STATUSES.SUCCESS.value
-
-        if status == EVENT_STATUS.FAIL.value:
-            return status_flag, status_code, response
+        error = {"errors": self._build_send_errors(response["error"])} if response.get("error") else {}
 
         MessageBroadcastProcessor.add_event_log(
             self.bot, MessageBroadcastLogType.send.value, self.reference_id, api_response=response,
             status=status, recipient=recipient, template_params=components,
             event_id=self.event_id, template_name=template_id, language_code=language_code, namespace=namespace,
-            retry_count=0, status_code=status_code
+            retry_count=0, status_code=status_code, **error
         )
 
         return status_flag, status_code, response
@@ -122,12 +120,13 @@ class WhatsappBroadcast(MessageBroadcastFromConfig):
             template_id, recipient, language_code, components, namespace
         )
         status = EVENT_STATUS.FAIL.value if response.get("error") else STATUSES.SUCCESS.value
+        error = {"errors": self._build_send_errors(response["error"])} if response.get("error") else {}
 
         MessageBroadcastProcessor.add_event_log(
             self.bot, MessageBroadcastLogType.resend.value, self.reference_id, api_response=response,
             status=status, recipient=recipient, template_params=components,
             event_id=self.event_id, template_name=template_id, language_code=language_code, namespace=namespace,
-            retry_count=retry_count, status_code=status_code, template=template
+            retry_count=retry_count, status_code=status_code, template=template, **error
         )
 
         return status_flag, status_code, response
@@ -469,7 +468,7 @@ class WhatsappBroadcast(MessageBroadcastFromConfig):
         broadcast_logs = [log for log in message_broadcast_logs.values() if hasattr(log, "errors") and log.errors]
 
         codes_to_exclude = Utility.environment["channels"]["360dialog"]["error_codes"]
-        required_logs = [log for log in broadcast_logs if log["errors"][0]["code"] not in codes_to_exclude]
+        required_logs = [log for log in broadcast_logs if log["errors"][0].get("code") not in codes_to_exclude]
         retry_count += 1
         total = len(required_logs)
         skipped_count = len(broadcast_logs) - total
@@ -539,3 +538,14 @@ class WhatsappBroadcast(MessageBroadcastFromConfig):
     def __get_template(self, name: Text, language: Text, bsp_type: Text = WhatsappBSPTypes.bsp_360dialog.value):
         bsp = BusinessServiceProviderFactory.get_instance(bsp_type)(self.bot, self.user)
         return bsp.get_template_for_broadcast(name, language)
+
+    @staticmethod
+    def _build_send_errors(error):
+        err = error if isinstance(error, dict) else {"message": str(error)}
+        entry = {
+            "title": err.get("type") or err.get("title") or "Message send failed",
+            "message": err.get("message") or err.get("details") or str(err),
+        }
+        if err.get("code") is not None:
+            entry["code"] = err["code"]
+        return [entry]

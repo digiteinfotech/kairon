@@ -1,10 +1,13 @@
 import os
+import uuid
 from datetime import datetime, timedelta
 from unittest.mock import patch, MagicMock
 
+import mongomock
 import pytest
 from bson import ObjectId
 from mongoengine import connect, ValidationError, DoesNotExist
+from pymongo.uri_parser import parse_uri
 
 from kairon.exceptions import AppException
 from kairon.shared.chat.broadcast.data_objects import MessageBroadcastLogs, MessageBroadcastSettings
@@ -652,4 +655,113 @@ class TestMessageBroadcastProcessor:
         mock_factory.assert_called_once_with("360dialog")
 
 
+class TestBroadcastHistoryLifecycle:
 
+    @pytest.fixture(autouse=True, scope='class')
+    def setup(self):
+        os.environ["system_file"] = "./tests/testing_data/system.yaml"
+        Utility.load_environment()
+        Utility.load_system_metadata()
+        connect(**Utility.mongoengine_connection(Utility.environment['database']["url"]))
+        servers = tuple(parse_uri(Utility.get_local_db()["host"])["nodelist"])
+        with mongomock.patch(servers=servers):
+            yield
+
+    @pytest.fixture(autouse=True)
+    def cleanup(self):
+        self.run_id = uuid.uuid4().hex[:8]
+        self.bots = []
+        yield
+        coll = MessageBroadcastProcessor.get_db_client("flattened_conversations")
+        for bot in self.bots:
+            coll.delete_many({"bot": bot})
+            MessageBroadcastLogs.objects(bot=bot).delete()
+
+    def _bot(self, name):
+        bot = f"{name}_{self.run_id}"
+        self.bots.append(bot)
+        return bot
+
+    @staticmethod
+    def _history(bot, message_id, status):
+        coll = MessageBroadcastProcessor.get_db_client("flattened_conversations")
+        MessageBroadcastProcessor.log_broadcast_in_conversation_history(
+            template_id="tmpl", contact="919000000000", template_params=[], template=[],
+            status=status, mongo_client=coll, bot=bot, message_id=message_id, reference_id="ref_1")
+        return coll
+
+    @pytest.mark.parametrize("status,errors,expected", [
+        ("sent", None, STATUSES.SUCCESS.value),
+        ("delivered", [], STATUSES.SUCCESS.value),
+        ("read", None, STATUSES.SUCCESS.value),
+        ("failed", None, STATUSES.FAIL.value),
+        ("sent", [{"code": 131049}], STATUSES.FAIL.value),
+        (None, None, None),
+    ])
+    def test_get_history_status_for_webhook(self, status, errors, expected):
+        assert MessageBroadcastProcessor.get_history_status_for_webhook(status, errors) == expected
+
+    def test_history_upsert_is_idempotent(self):
+        bot = self._bot("test_history_upsert_is_idempotent")
+        coll = self._history(bot, "wamid.1", STATUSES.INITIATED.value)
+        self._history(bot, "wamid.1", STATUSES.INITIATED.value)
+        rows = list(coll.find({"bot": bot, "type": "broadcast", "message_id": "wamid.1"}))
+        assert len(rows) == 1
+        assert rows[0]["reference_id"] == "ref_1"
+        assert rows[0]["status"] == STATUSES.INITIATED.value
+
+    @pytest.mark.parametrize("current,target,expected_modified,expected_status", [
+        (STATUSES.INITIATED.value, STATUSES.SUCCESS.value, 1, STATUSES.SUCCESS.value),
+        (STATUSES.FAIL.value, STATUSES.SUCCESS.value, 1, STATUSES.SUCCESS.value),
+        (STATUSES.INITIATED.value, STATUSES.FAIL.value, 1, STATUSES.FAIL.value),
+        (STATUSES.SUCCESS.value, STATUSES.FAIL.value, 0, STATUSES.SUCCESS.value),
+        (STATUSES.SUCCESS.value, STATUSES.SUCCESS.value, 0, STATUSES.SUCCESS.value),
+        (STATUSES.FAIL.value, STATUSES.FAIL.value, 0, STATUSES.FAIL.value),
+    ])
+    def test_update_broadcast_history_status_transitions(self, current, target, expected_modified, expected_status):
+        bot = self._bot(f"test_history_transition_{current}_{target}")
+        coll = self._history(bot, "wamid.2", current)
+        modified = MessageBroadcastProcessor.update_broadcast_history_status(bot, "wamid.2", target)
+        assert modified == expected_modified
+        assert coll.find_one({"bot": bot, "message_id": "wamid.2"})["status"] == expected_status
+
+    def test_update_broadcast_history_status_missing_row(self):
+        assert MessageBroadcastProcessor.update_broadcast_history_status(
+            self._bot("test_history_missing_row"), "wamid.none", STATUSES.SUCCESS.value) == 0
+
+    def test_late_failure_does_not_overwrite_success_on_send_log(self):
+        bot = self._bot("test_late_failure_send_log")
+        MessageBroadcastLogs(
+            reference_id="ref_late", log_type="send", bot=bot, status=STATUSES.INITIATED.value,
+            api_response={"messages": [{"id": "wamid.3"}]}, recipient="919000000000", errors=[],
+        ).save()
+        MessageBroadcastProcessor.mark_broadcast_log_success(bot, "wamid.3")
+        MessageBroadcastProcessor.update_broadcast_log_errors(bot, "wamid.3", [{"code": 131049}])
+        log = MessageBroadcastLogs.objects(bot=bot, reference_id="ref_late").get()
+        assert log.status == STATUSES.SUCCESS.value
+        assert not log.errors
+
+    def test_failure_before_success_is_cleared_by_success(self):
+        bot = self._bot("test_failure_then_success_send_log")
+        MessageBroadcastLogs(
+            reference_id="ref_fs", log_type="send", bot=bot, status=STATUSES.INITIATED.value,
+            api_response={"messages": [{"id": "wamid.4"}]}, recipient="919000000000", errors=[],
+        ).save()
+        MessageBroadcastProcessor.update_broadcast_log_errors(bot, "wamid.4")
+        log = MessageBroadcastLogs.objects(bot=bot, reference_id="ref_fs").get()
+        assert log.status == STATUSES.FAIL.value
+        assert log.errors == [{"title": "Message send failed", "message": "Delivery failed"}]
+        MessageBroadcastProcessor.mark_broadcast_log_success(bot, "wamid.4")
+        log.reload()
+        assert log.status == STATUSES.SUCCESS.value
+        assert not log.errors
+
+    def test_extract_message_ids_includes_send_failures_without_message_id(self):
+        MessageBroadcastLogs(
+            reference_id=f"ref_extract_{self.run_id}", log_type="send", bot=self._bot("test_extract_failed"), status="Fail", retry_count=0,
+            api_response={"error": "boom"}, recipient="919000000000",
+            errors=[{"title": "Message send failed", "message": "boom"}],
+        ).save()
+        result = MessageBroadcastProcessor.extract_message_ids_from_broadcast_logs(f"ref_extract_{self.run_id}")
+        assert len(result) == 1
+        assert list(result.keys())[0].startswith("failed:")
