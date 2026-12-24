@@ -7,6 +7,7 @@ import mongomock
 import pytest
 from bson import ObjectId
 from mongoengine import connect, ValidationError, DoesNotExist
+from pymongo.uri_parser import parse_uri
 
 from kairon.exceptions import AppException
 from kairon.shared.chat.broadcast.data_objects import MessageBroadcastLogs, MessageBroadcastSettings
@@ -662,7 +663,8 @@ class TestBroadcastHistoryLifecycle:
         Utility.load_environment()
         Utility.load_system_metadata()
         connect(**Utility.mongoengine_connection(Utility.environment['database']["url"]))
-        with mongomock.patch(servers=(('localhost', 27017),)):
+        servers = tuple(parse_uri(Utility.get_local_db()["host"])["nodelist"])
+        with mongomock.patch(servers=servers):
             yield
 
     @pytest.fixture(autouse=True)
