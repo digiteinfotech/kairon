@@ -34960,14 +34960,14 @@ def test_add_bot_with_template_name(monkeypatch):
         actual["data"],
         {
             "prompt_action": ["kairon_faq_action"],
-            "web_search_action": ["google_search_action"],
+            "web_search_action": [],
             "utterances": ["utter_please_rephrase", "utter_default"],
             "http_action": [],
             "slot_set_action": [],
             "form_validation_action": [],
             "email_action": [],
             "google_search_action": [],
-            "keenable_search_action": [],
+            "keenable_search_action": ["google_search_action"],
             "jira_action": [],
             "zendesk_action": [],
             "pipedrive_leads_action": [],
@@ -35100,6 +35100,35 @@ def test_add_channel_config(monkeypatch):
     assert actual["data"].startswith(
         f"http://localhost:5056/api/bot/slack/{pytest.bot}/e"
     )
+
+
+def test_add_onboarding_bot_from_hi_hello_gpt_template_uses_openrouter(monkeypatch):
+    from kairon.shared.admin.data_objects import LLMSecret
+
+    def mock_reload_model(*args, **kwargs):
+        return None
+
+    monkeypatch.setattr(Utility, "reload_model", mock_reload_model)
+    monkeypatch.setitem(Utility.environment["llm"], "key", "secret_value")
+    LLMSecret(
+        llm_type="openrouter", api_key="test-key", models=["openai/gpt-oss-120b:nitro"], user="integration_test"
+    ).save()
+    try:
+        response = client.post(
+            "/api/account/bot",
+            json={"name": "onboard", "from_template": "Hi-Hello-GPT"},
+            headers={"Authorization": pytest.token_type + " " + pytest.access_token},
+        ).json()
+        assert response["message"] == "Bot created"
+        assert response["error_code"] == 0
+        assert response["success"]
+        bot_id = response["data"]["bot_id"]
+
+        stored = PromptAction.objects(bot=bot_id, name="kairon_faq_action").get()
+        assert stored.llm_type == "openrouter"
+        assert stored.hyperparameters["model"] == "openai/gpt-oss-120b:nitro"
+    finally:
+        LLMSecret.objects(llm_type="openrouter", bot__exists=False, user="integration_test").delete()
 
 
 def test_add_bot_with_template_with_sysadmin_as_user(monkeypatch):

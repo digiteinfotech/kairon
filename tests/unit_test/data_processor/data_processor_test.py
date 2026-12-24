@@ -22214,3 +22214,14 @@ class TestModelProcessor:
         Actions.objects(name__in=[action_1, action_2, "parallel_test_action"]).delete()
         ParallelActionConfig.objects(name__iexact="parallel_test_action", bot=bot).delete()
 
+
+
+@pytest.mark.parametrize("template", ["Covid-19", "CTS", "GPT-FAQ", "Hi-Hello"])
+def test_templates_other_than_hi_hello_gpt_have_no_prompt_action_llm_change(template):
+    actions_path = os.path.join("template", "use-cases", template, "actions.yml")
+    actions = (Utility.read_yaml(actions_path) or {}) if os.path.exists(actions_path) else {}
+    llm_settings = [
+        (action.get("llm_type"), action.get("hyperparameters", {}).get("model"))
+        for action in actions.get("prompt_action", [])
+    ]
+    assert llm_settings == []

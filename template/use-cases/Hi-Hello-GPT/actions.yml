@@ -1,15 +1,14 @@
 email_action: []
 form_validation_action: []
-web_search_action:
-- name: google_search_action
-  website: ''
-  failure_response: I have failed to process your request.
-  topn: 1
-  dispatch_response: false
-  set_slot: google_search_result
 google_search_action: []
 http_action: []
 jira_action: []
+keenable_search_action:
+- dispatch_response: false
+  failure_response: I have failed to process your request.
+  name: google_search_action
+  num_results: 1
+  set_slot: google_search_result
 pipedrive_leads_action: []
 prompt_action:
 - dispatch_response: true
@@ -18,7 +17,7 @@ prompt_action:
     frequency_penalty: 0
     logit_bias: {}
     max_tokens: 300
-    model: gpt-4.1-mini
+    model: openai/gpt-oss-120b:nitro
     n: 1
     presence_penalty: 0
     stop: null
@@ -43,10 +42,12 @@ prompt_action:
     name: Google search context
     source: slot
     type: user
+  llm_type: openrouter
   name: kairon_faq_action
   num_bot_responses: 5
   set_slots: []
   status: true
 slot_set_action: []
 two_stage_fallback: []
+web_search_action: []
 zendesk_action: []
