@@ -3,6 +3,7 @@ import uuid
 from datetime import datetime, timedelta
 from unittest.mock import patch, MagicMock
 
+import mongomock
 import pytest
 from bson import ObjectId
 from mongoengine import connect, ValidationError, DoesNotExist
@@ -661,6 +662,8 @@ class TestBroadcastHistoryLifecycle:
         Utility.load_environment()
         Utility.load_system_metadata()
         connect(**Utility.mongoengine_connection(Utility.environment['database']["url"]))
+        with mongomock.patch(servers=(('localhost', 27017),)):
+            yield
 
     @pytest.fixture(autouse=True)
     def cleanup(self):

@@ -1737,7 +1737,7 @@ class TestSaveWhatsappAuditLogBroadcastHistory:
     def test_success_statuses_mark_history_and_send_log_success(self, status):
         logs, campaign, hist, success, errors = self._run({"id": "wamid.1", "status": status})
         assert logs.call_args[1]["campaign_id"] == "camp_1"
-        campaign.assert_called_once_with("wamid.1")
+        campaign.assert_called_once_with("wamid.1", "bot1")
         hist.assert_called_once_with("bot1", "wamid.1", STATUSES.SUCCESS.value)
         success.assert_called_once_with("bot1", "wamid.1")
         errors.assert_not_called()
@@ -1761,7 +1761,7 @@ class TestSaveWhatsappAuditLogBroadcastHistory:
                 patch.object(MBP, "mark_broadcast_log_success") as mock_success:
             ChatDataProcessor.save_whatsapp_audit_log(
                 {"id": "wamid.3", "status": "sent"}, "bot1", "9190001", "9190002", "whatsapp")
-        mock_success.assert_not_called()
+        mock_success.assert_called_once_with("bot1", "wamid.3")
 
     def test_status_without_message_id_skips_history_update(self):
         logs, campaign, hist, success, errors = self._run({"status": "sent"})

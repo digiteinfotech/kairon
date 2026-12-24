@@ -374,12 +374,12 @@ class MessageBroadcastProcessor:
         return result
 
     @staticmethod
-    def get_campaign_id(message_id: Text):
+    def get_campaign_id(message_id: Text, bot: Text):
         campaign_id = None
         try:
-            log = MessageBroadcastLogs.objects(api_response__messages__id=message_id, log_type=MessageBroadcastLogType.send.value)
+            log = MessageBroadcastLogs.objects(bot=bot, api_response__messages__id=message_id, log_type=MessageBroadcastLogType.send.value)
             if not log:
-                log = MessageBroadcastLogs.objects(api_response__messageId=message_id, log_type=MessageBroadcastLogType.send.value)
+                log = MessageBroadcastLogs.objects(bot=bot, api_response__messageId=message_id, log_type=MessageBroadcastLogType.send.value)
             if log:
                 campaign_id = log[0].reference_id
         except Exception as e:

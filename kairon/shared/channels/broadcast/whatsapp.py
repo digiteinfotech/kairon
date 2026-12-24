@@ -468,7 +468,7 @@ class WhatsappBroadcast(MessageBroadcastFromConfig):
         broadcast_logs = [log for log in message_broadcast_logs.values() if hasattr(log, "errors") and log.errors]
 
         codes_to_exclude = Utility.environment["channels"]["360dialog"]["error_codes"]
-        required_logs = [log for log in broadcast_logs if log["errors"][0]["code"] not in codes_to_exclude]
+        required_logs = [log for log in broadcast_logs if log["errors"][0].get("code") not in codes_to_exclude]
         retry_count += 1
         total = len(required_logs)
         skipped_count = len(broadcast_logs) - total

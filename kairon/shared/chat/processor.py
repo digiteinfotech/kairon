@@ -239,7 +239,7 @@ class ChatDataProcessor:
         msg_id = status_data.get('gs_id') or status_data.get('id')
 
         if msg_id:
-            campaign_id = MessageBroadcastProcessor.get_campaign_id(msg_id)
+            campaign_id = MessageBroadcastProcessor.get_campaign_id(msg_id, bot)
 
         data = status_data.get('payment') if status == "captured" else status_data.get('conversation')
 
@@ -261,8 +261,8 @@ class ChatDataProcessor:
             history_status = MessageBroadcastProcessor.get_history_status_for_webhook(
                 status, status_data.get('errors'))
         if history_status == STATUSES.SUCCESS.value:
-            if MessageBroadcastProcessor.update_broadcast_history_status(bot, msg_id, STATUSES.SUCCESS.value):
-                MessageBroadcastProcessor.mark_broadcast_log_success(bot, msg_id)
+            MessageBroadcastProcessor.update_broadcast_history_status(bot, msg_id, STATUSES.SUCCESS.value)
+            MessageBroadcastProcessor.mark_broadcast_log_success(bot, msg_id)
         elif history_status == STATUSES.FAIL.value:
             MessageBroadcastProcessor.update_broadcast_history_status(bot, msg_id, STATUSES.FAIL.value)
             MessageBroadcastProcessor.update_broadcast_log_errors(bot, msg_id, status_data.get('errors'))

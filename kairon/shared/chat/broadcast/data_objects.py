@@ -144,7 +144,10 @@ class MessageBroadcastLogs(DynamicDocument):
     bot = StringField(required=True)
     timestamp = DateTimeField(default=datetime.utcnow)
 
-    meta = {"indexes": [{"fields": ["bot", ("bot", "reference_id", "-timestamp")]}]}
+    meta = {"indexes": [{"fields": ["bot", ("bot", "reference_id", "-timestamp")]},
+                        {"fields": ["bot", "api_response.messages.id"]},
+                        {"fields": ["bot", "api_response.messageId"]}
+                        ]}
 
 
 @push_notification.apply
