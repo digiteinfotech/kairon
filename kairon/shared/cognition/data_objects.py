@@ -33,7 +33,7 @@ class ColumnMetadata(EmbeddedDocument):
 
 class SchemaMetadata(EmbeddedDocument):
     training_needed = BooleanField(default=True)
-    provider = StringField(default="openai")
+    provider = StringField(default="openrouter")
     model_id = StringField(default = "text-embedding-3-large")
     size = IntField(default = 3072)
     IsVisible = BooleanField(default=True)

@@ -108,7 +108,8 @@ def start_training(bot: str, user: str, token: str = None):
         settings = processor.get_bot_settings(bot, user)
         settings = settings.to_mongo().to_dict()
         if settings["llm_settings"]['enable_faq']:
-            llm_processor = LLMProcessor(bot, DEFAULT_LLM)
+            provider = settings["llm_settings"].get("provider") or DEFAULT_LLM
+            llm_processor = LLMProcessor(bot, provider)
             faqs = asyncio.run(llm_processor.train(user=user, invocation='model_training'))
             account = AccountProcessor.get_bot(bot)['account']
             MeteringProcessor.add_metrics(bot=bot, metric_type=MetricType.faq_training.value, account=account, **faqs)

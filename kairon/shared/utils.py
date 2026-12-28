@@ -2172,9 +2172,9 @@ class Utility:
 
         try:
             providers = LLMMetadata.objects.distinct("provider")
-            return providers or ["openai", "anthropic"]
+            return providers or ["openrouter", "openai", "anthropic"]
         except ConnectionFailure:
-            return ["openai", "anthropic"]
+            return ["openrouter", "openai", "anthropic"]
 
     @staticmethod
     def get_default_llm_hyperparameters():

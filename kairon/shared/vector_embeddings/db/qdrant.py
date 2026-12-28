@@ -24,7 +24,8 @@ class Qdrant(DatabaseBase, ABC):
         if Utility.environment['vector']['key']:
             self.headers = {"api-key": Utility.environment['vector']['key']}
         self.llm_settings = llm_settings
-        self.llm = LLMProcessor(self.bot, DEFAULT_LLM)
+        provider = (llm_settings or {}).get("provider") or DEFAULT_LLM
+        self.llm = LLMProcessor(self.bot, provider)
         self.EMBEDDING_CTX_LENGTH = 8191
 
     async def __get_embedding(self, text: Text, user: str, **kwargs) -> List[float]:

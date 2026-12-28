@@ -259,12 +259,13 @@ DEFAULT_CONTEXT_PROMPT = "Answer question based on the context below, if answer 
 DEFAULT_SYSTEM_PROMPT = (
     "You are a personal assistant. Answer question based on the context below"
 )
-DEFAULT_LLM = "openai"
+DEFAULT_LLM = "openrouter"
 
 QDRANT_SUFFIX = "_faq_embd"
 
 class ExcludedLLMTypes(str, Enum):
     openrouter = "openrouter"
+    openai = "openai"
 
 
 class AuditlogActions(str, Enum):

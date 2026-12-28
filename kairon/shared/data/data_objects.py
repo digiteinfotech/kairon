@@ -886,8 +886,8 @@ class TrainingDataGeneratorResponse(EmbeddedDocument):
 class LLMSettings(EmbeddedDocument):
     enable_faq = BooleanField(default=False)
     provider = StringField(
-        default=LLMResourceProvider.openai.value,
-        choices=[LLMResourceProvider.azure.value, LLMResourceProvider.openai.value],
+        default=LLMResourceProvider.openrouter.value,
+        choices=[p.value for p in LLMResourceProvider],
     )
     embeddings_model_id = StringField()
     chat_completion_model_id = StringField()

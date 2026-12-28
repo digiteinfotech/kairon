@@ -26,7 +26,7 @@ from kairon.shared.cognition.data_objects import CognitionSchema
 from kairon.shared.constants import DEFAULT_ACTIONS, DEFAULT_INTENTS, SYSTEM_TRIGGERED_UTTERANCES, SLOT_SET_TYPE, \
     EXCLUDED_INTENTS
 from kairon.shared.data.action_serializer import ActionSerializer
-from kairon.shared.data.constant import KAIRON_TWO_STAGE_FALLBACK
+from kairon.shared.data.constant import KAIRON_TWO_STAGE_FALLBACK, DEFAULT_LLM
 from kairon.shared.data.data_objects import MultiflowStories
 from kairon.shared.data.model_data_imporer import KRasaFileImporter
 from kairon.shared.data.processor import MongoProcessor
@@ -724,7 +724,7 @@ class TrainingDataValidator(Validator):
                 llm_prompts_errors = TrainingDataValidator.__validate_llm_prompts(action['llm_prompts'])
                 if action.get('hyperparameters'):
                     llm_hyperparameters_errors = TrainingDataValidator.__validate_llm_prompts_hyperparameters(
-                        action.get('hyperparameters'), action.get("llm_type", "openai"), bot)
+                        action.get('hyperparameters'), action.get("llm_type", DEFAULT_LLM), bot)
                     data_error.extend(llm_hyperparameters_errors)
                 data_error.extend(llm_prompts_errors)
                 if action['name'] in actions_present:
