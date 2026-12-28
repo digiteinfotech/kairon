@@ -89,11 +89,12 @@ async def trigger_restricted_python(payload: PyscriptPayload, request: Request):
     try:
         vals = request.headers.get(b"x-kairon-script-auth") or ()
         presented = vals[0].decode("utf-8", errors="ignore") if vals else ""
-        # Unsigned callers still run the script. They do not get tenant helpers.
+        if not CallbackUtility.host_helpers_allowed(presented):
+            return json({"success": False, "error": "Script authentication failed"}, status=401)
         result = CallbackUtility.main_pyscript_handler({
             "source_code": payload.source_code,
             "predefined_objects": payload.predefined_objects or {}
-        }, None, bind_host_helpers=CallbackUtility.host_helpers_allowed(presented))
+        }, None)
         return {"success": True, **result}
     except Exception as e:
         return json({"success": False, "error": str(e)}, status=422)

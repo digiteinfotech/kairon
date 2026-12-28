@@ -1187,7 +1187,7 @@ def test_execute_script_opts_into_host_helpers():
     assert run.call_args.kwargs["host_helpers"] is HOST_HELPERS
 
 
-def test_execute_python_route_requires_helper_hmac():
+def test_execute_python_route_rejects_unsigned_callers():
     import asyncio
     from kairon import Utility
     from kairon.async_callback.router.pyscript_callback import trigger_restricted_python
@@ -1210,10 +1210,11 @@ def test_execute_python_route_requires_helper_hmac():
 
     try:
         with patch.object(CallbackUtility, "main_pyscript_handler", return_value={"statusCode": 200}) as handler:
-            asyncio.run(trigger_restricted_python(payload, unsigned))
-            assert handler.call_args.kwargs["bind_host_helpers"] is False
+            denied = asyncio.run(trigger_restricted_python(payload, unsigned))
+            assert denied.status == 401
+            handler.assert_not_called()
             asyncio.run(trigger_restricted_python(payload, signed))
-            assert handler.call_args.kwargs["bind_host_helpers"] is True
+            handler.assert_called_once()
     finally:
         Utility.environment["security"]["secret_key"] = saved_secret
 

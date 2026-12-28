@@ -42,6 +42,7 @@ from kairon.shared.pyscript.script_bind import (
     max_pending_jobs,
     reject_dollar_keys,
     reject_line_breaks,
+    reject_unsafe_collection_name,
     reject_script_filter,
     strip_endpoint_keys,
     reject_unsafe_event_id,
@@ -663,6 +664,7 @@ class CallbackScriptUtility:
     @staticmethod
     def create_vector_collection(collection_name, model_id: str, user: str,
                                  overwrite: bool = False, metadata: list = None, bot: str = None):
+        reject_unsafe_collection_name(collection_name)
         from kairon.shared.cognition.data_objects import CognitionSchema, ColumnMetadata, SchemaMetadata
         from qdrant_client.models import VectorParams, Distance
         from qdrant_client import QdrantClient

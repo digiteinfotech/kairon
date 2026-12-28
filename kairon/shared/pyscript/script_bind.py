@@ -7,6 +7,7 @@ from kairon.exceptions import AppException
 _MISSING = object()
 _SAFE_EVENT_ID = re.compile(r"^[A-Za-z0-9_-]{1,128}$")
 _SAFE_LLM_TYPE = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
+_SAFE_COLLECTION = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
 
 
 def reject_unsafe_event_id(event_id):
@@ -19,6 +20,12 @@ def reject_unsafe_llm_type(llm_type):
     """Reject an LLM provider segment that can change the bot in the path."""
     if not isinstance(llm_type, str) or not _SAFE_LLM_TYPE.fullmatch(llm_type):
         raise AppException("LLM type is not allowed")
+
+
+def reject_unsafe_collection_name(name):
+    """Reject a vector collection name that can change the Qdrant path or reach another bot's collection."""
+    if not isinstance(name, str) or not _SAFE_COLLECTION.fullmatch(name):
+        raise AppException("Collection name is not allowed")
 
 
 def bind_script_args(fn, **bound):

@@ -1,5 +1,7 @@
 import html
 import json
+import os
+import signal
 import sys
 import subprocess
 from types import ModuleType
@@ -13,6 +15,9 @@ from loguru import logger
 from kairon.exceptions import AppException
 from kairon.shared.constants import TriggerCondition
 from kairon.shared.pyscript.script_bind import bind_script_args
+
+ANALYTICS_TIMEOUT = 600
+
 
 class AnalyticsRunner():
 
@@ -78,6 +83,7 @@ class AnalyticsRunner():
             "safe_globals": list(safe_objects.keys()),
             "predefined_objects":predefined_objects,
             "bot": bot,
+            "timeout": ANALYTICS_TIMEOUT,
         }, default=str)
         action = predefined_objects.get("config", {})
         try:
@@ -86,10 +92,20 @@ class AnalyticsRunner():
                 stdin=subprocess.PIPE,
                 stdout=subprocess.PIPE,
                 stderr=subprocess.PIPE,
-                text=True
+                text=True,
+                start_new_session=True,
             )
 
-            stdout, stderr = process.communicate(input=input_payload, timeout=600)
+            try:
+                stdout, stderr = process.communicate(input=input_payload, timeout=ANALYTICS_TIMEOUT)
+            except subprocess.TimeoutExpired:
+                # A timed-out script must not keep running: kill its whole process group and reap it.
+                try:
+                    os.killpg(process.pid, signal.SIGKILL)
+                except (ProcessLookupError, PermissionError):
+                    process.kill()
+                process.communicate()
+                raise AppException(f"Script timed out after {ANALYTICS_TIMEOUT} seconds")
 
             if process.returncode != 0:
                 raise AppException(f"Subprocess error: {stdout.strip()}")

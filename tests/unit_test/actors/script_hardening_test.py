@@ -161,3 +161,51 @@ def test_add_data_analytics_validation():
                     [{"collection_name": "c"}] * 501, [{"collection_name": "c", "data": "x" * 300000}]):
         with pytest.raises(AppException):
             add("u", payload, bot="b")
+
+
+def test_reject_unsafe_collection_name():
+    from kairon.shared.pyscript.script_bind import reject_unsafe_collection_name
+    reject_unsafe_collection_name("orders_2024")
+    for bad in ("a/../victim_x", "a b", "", "x" * 65, "a%2f", None, "a.b"):
+        with pytest.raises(AppException, match="Collection name"):
+            reject_unsafe_collection_name(bad)
+
+
+def test_create_vector_collection_rejects_traversal():
+    from kairon.shared.pyscript.callback_pyscript_utils import CallbackScriptUtility
+    with pytest.raises(AppException, match="Collection name"):
+        CallbackScriptUtility.create_vector_collection("a/../victim", "m", "u", bot="b")
+
+
+def test_evaluate_route_requires_script_auth(monkeypatch):
+    from fastapi import FastAPI
+    from starlette.testclient import TestClient
+    from kairon import Utility
+    from kairon.evaluator.router import pyscript as route
+    from kairon.shared.pyscript.script_auth import SCRIPT_HELPER_HEADER, script_helper_token
+
+    monkeypatch.setitem(Utility.environment["security"], "secret_key", "test-secret")
+    app = FastAPI()
+    app.include_router(route.router)
+    client = TestClient(app)
+    body = {"source_code": "x = 1"}
+    assert client.post("/evaluate", json=body).status_code == 401
+    assert client.post("/evaluate", json=body, headers={SCRIPT_HELPER_HEADER: "wrong"}).status_code == 401
+    with mock.patch.object(route.EvaluatorProcessor, "evaluate_pyscript", return_value={"x": 1}):
+        ok = client.post("/evaluate", json=body, headers={SCRIPT_HELPER_HEADER: script_helper_token("test-secret")})
+    assert ok.status_code == 200
+
+
+def test_analytics_timeout_kills_process_group():
+    import subprocess
+    from kairon.shared.concurrency.actors import analytics_runner as ar
+
+    proc = mock.Mock(pid=4242)
+    proc.communicate.side_effect = [subprocess.TimeoutExpired("w", 1), ("", "")]
+    with mock.patch("subprocess.Popen", return_value=proc), \
+            mock.patch("os.killpg") as killpg, \
+            mock.patch.object(ar, "ANALYTICS_TIMEOUT", 1):
+        with pytest.raises(AppException, match="timed out"):
+            ar.AnalyticsRunner().execute("x = 1", {"bot": "b"})
+    killpg.assert_called_once()
+    assert killpg.call_args.args[0] == 4242

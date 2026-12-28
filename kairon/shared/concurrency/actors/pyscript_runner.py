@@ -1,5 +1,4 @@
 import os
-import resource
 import traceback
 import uuid
 from types import ModuleType
@@ -14,6 +13,7 @@ from kairon.exceptions import AppException
 from ..actors.base import BaseActor
 from AccessControl.SecurityInfo import allow_module
 from kairon.shared.concurrency.actors.utils import PyscriptUtility
+from kairon.shared.pyscript.script_limits import limit_script_process
 from kairon.shared.pyscript.script_bind import bind_script_args, pin_order_owner, pin_sender
 from kairon.shared.pyscript.script_http import (
     drop_live_requests, install_script_import_guard, script_getattr, script_module,
@@ -34,24 +34,7 @@ global_safe['srtf_time'] = PyscriptUtility.srtftime
 global_safe['url_parse'] = PyscriptUtility.url_parse_quote_plus
 
 DEFAULT_SCRIPT_TIMEOUT = int(os.environ.get("SCRIPT_TIMEOUT_SECONDS", 60))
-SCRIPT_MAX_MEMORY_MB = int(os.environ.get("SCRIPT_MAX_MEMORY_MB", 1024))
-
-
-def _limit_script_process(cpu_seconds: int):
-    """Called in the forked script child only. Caps memory growth, CPU time and core dumps.
-
-    The child is a fork of a large worker, so the address-space cap is current size + headroom,
-    not an absolute number. Linux only; elsewhere the limits are skipped.
-    """
-    try:
-        resource.setrlimit(resource.RLIMIT_CORE, (0, 0))
-        with open("/proc/self/statm") as statm:
-            current = int(statm.read().split()[0]) * os.sysconf("SC_PAGE_SIZE")
-        cap = current + SCRIPT_MAX_MEMORY_MB * 1024 * 1024
-        resource.setrlimit(resource.RLIMIT_AS, (cap, cap))
-        resource.setrlimit(resource.RLIMIT_CPU, (cpu_seconds, cpu_seconds + 5))
-    except (OSError, ValueError) as e:
-        logger.warning("Script resource limits not applied: {}", e)
+_limit_script_process = limit_script_process
 
 
 # Identity token. True, a copied object, and a JSON field are not this object.
