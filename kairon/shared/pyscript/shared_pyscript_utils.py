@@ -11,7 +11,7 @@ from kairon.shared.actions.utils import ActionUtility
 from kairon.shared.cognition.data_objects import CollectionData
 from kairon.events.job_owner import job_owned_by
 from kairon.shared.pyscript.script_auth import event_auth_headers
-from kairon.shared.pyscript.script_bind import reject_dollar_keys, reject_script_filter, reject_unsafe_event_id
+from kairon.shared.pyscript.script_bind import QUERY_MAX_MS, reject_dollar_keys, reject_script_filter, reject_unsafe_event_id
 from kairon.api.app.routers.bot.data import CognitionDataProcessor
 from kairon.shared.data.collection_processor import DataProcessor
 
@@ -23,6 +23,9 @@ class PyscriptSharedUtility:
     def fetch_collection_data(query: dict):
 
         collection_data = CollectionData.objects(__raw__= query)
+        # Cap server-side run time so a pathological $regex cannot hold Mongo; test doubles return plain lists.
+        if hasattr(collection_data, "max_time_ms"):
+            collection_data = collection_data.max_time_ms(QUERY_MAX_MS)
 
         for value in collection_data:
             final_data = {}

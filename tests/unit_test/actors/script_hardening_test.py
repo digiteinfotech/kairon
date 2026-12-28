@@ -269,3 +269,50 @@ def test_script_requests_goes_through_guard():
         sh.script_requests.get("http://169.254.169.254/latest/meta-data")
     with pytest.raises(AppException):
         sh.script_requests.post("https://agtechteststorage.blob.core.windows.net/x", json={})
+
+
+def test_analytics_worker_is_credential_free(monkeypatch):
+    from kairon.shared.concurrency.actors import analytics_runner as ar
+    from kairon.shared.pyscript import analytics_worker
+
+    monkeypatch.setenv("DATABASE_URL", "mongodb://user:pw@db/x")
+    monkeypatch.setenv("SECRET_KEY", "s3cret")
+    monkeypatch.setenv("PATH", "/usr/bin")
+    env = ar._child_env()
+    assert env.get("PATH") == "/usr/bin"
+    assert "DATABASE_URL" not in env and "SECRET_KEY" not in env
+    assert not hasattr(analytics_worker, "connect") and not hasattr(analytics_worker, "Utility")
+
+
+def test_analytics_runner_helpers_run_in_runner_over_rpc():
+    """Real worker subprocess: helpers run here with bindings; typed values survive the socket."""
+    from datetime import datetime
+    from bson import ObjectId
+    from kairon.shared.concurrency.actors.analytics_runner import AnalyticsRunner
+    from kairon.shared.pyscript.shared_pyscript_utils import PyscriptSharedUtility
+
+    seen = {}
+
+    def fake_get_data(collection_name, user, data_filter, kwargs=None, bot=None):
+        seen["bot"] = bot
+        return {"data": [{"when": datetime(2024, 5, 6, 7, 8), "oid": ObjectId("65f0000000000000000000aa")}]}
+
+    with mock.patch.object(PyscriptSharedUtility, "get_data", staticmethod(fake_get_data)):
+        out = AnalyticsRunner().execute(
+            "row = get_data('c', 'u', {})['data'][0]\nyear = row['when'].year\noid_text = str(row['oid'])",
+            {"slot": {"bot": "real-bot"}})
+    assert out["success"] is True
+    assert out["data"]["year"] == 2024
+    assert out["data"]["oid_text"] == "65f0000000000000000000aa"
+    assert seen["bot"] == "real-bot"
+
+    with pytest.raises(AppException, match="cannot be overridden"):
+        AnalyticsRunner().execute("get_data('c', 'u', {}, bot='other')", {"slot": {"bot": "real-bot"}})
+
+
+def test_script_regex_and_query_limits():
+    from kairon.shared.pyscript.script_bind import reject_script_filter
+    reject_script_filter({"name": {"$regex": "^ab.*c$"}}, ())
+    for bad in ("(a+)+$", "(.*)*x", "x" * 201, 5):
+        with pytest.raises(AppException):
+            reject_script_filter({"name": {"$regex": bad}}, ())

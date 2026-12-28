@@ -4981,8 +4981,6 @@ def _run_analytics_worker(monkeypatch, capsys, source, safe_globals):
     }
     monkeypatch.setattr("sys.stdin", io.StringIO(json.dumps(payload) + "\n"))
     monkeypatch.setattr(analytics_worker, "_cleanup_and_exit", lambda code: None)
-    monkeypatch.setattr(analytics_worker, "connect", lambda **kwargs: None)
-    monkeypatch.setattr(analytics_worker, "disconnect", lambda: None)
     analytics_worker.main()
     return capsys.readouterr().out
 
@@ -5016,13 +5014,26 @@ def test_analytics_worker_blocks_import_open_and_private_attr(monkeypatch, capsy
 
 
 def test_analytics_worker_rejects_bot_override(monkeypatch, capsys):
-    output = _run_analytics_worker(
-        monkeypatch,
-        capsys,
-        "add_data('user', {}, bot='other-bot')",
-        ["add_data"],
-    )
-    parsed = json.loads(output)
+    """Bindings now live in the runner: the worker proxies the call, the runner refuses the override."""
+    import socket
+    import threading
+    from kairon.shared.pyscript.script_bind import bind_script_args
+    from kairon.shared.pyscript.script_rpc import serve
+
+    parent, child = socket.socketpair()
+    handlers = {"add_data": bind_script_args(lambda user, payload, bot=None: bot, bot="real-bot")}
+    thread = threading.Thread(target=serve, args=(parent, handlers), daemon=True)
+    thread.start()
+    payload = {
+        "source_code": "add_data('user', {}, bot='other-bot')",
+        "safe_globals": ["add_data"], "rpc": ["add_data"], "rpc_fd": child.fileno(),
+        "predefined_objects": {}, "bot": "real-bot",
+    }
+    monkeypatch.setattr("sys.stdin", io.StringIO(json.dumps(payload) + "\n"))
+    monkeypatch.setattr(analytics_worker, "_cleanup_and_exit", lambda code: None)
+    analytics_worker.main()
+    parsed = json.loads(capsys.readouterr().out)
+    parent.close()
     assert parsed["success"] is False
     assert "cannot be overridden" in parsed["message"]
 

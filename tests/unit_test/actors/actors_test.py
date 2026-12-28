@@ -1823,7 +1823,7 @@ def test_analytics_runner_sends_safe_globals():
 
     assert "safe_globals" in payload
     assert "add_data" in payload["safe_globals"]
-    assert "__builtins__" in payload["safe_globals"]
+    assert payload["rpc"] and "add_data" in payload["rpc"]
     assert "httpx" in payload["safe_globals"]
     assert "requests" not in payload["safe_globals"]
 

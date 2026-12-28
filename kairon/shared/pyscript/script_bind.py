@@ -133,9 +133,22 @@ _FILTER_OPERATORS = frozenset({
 })
 
 
+QUERY_MAX_MS = int(os.environ.get("SCRIPT_QUERY_MAX_MS", 5000))
+_MAX_REGEX_CHARS = 200
+# A quantified group that holds another quantifier, like (a+)+ or (.*)*: the classic catastrophic backtrack.
+_NESTED_QUANTIFIER = re.compile(r"\([^()]*[+*}][^()]*\)[+*{]")
+
+
+def _reject_regex(pattern):
+    if not isinstance(pattern, str) or len(pattern) > _MAX_REGEX_CHARS or _NESTED_QUANTIFIER.search(pattern):
+        raise AppException("Regex pattern is not allowed in callback scripts")
+
+
 def _reject_filter_node(value, reserved_keys, top):
     if isinstance(value, dict):
         for key, item in value.items():
+            if key == "$regex":
+                _reject_regex(item)
             if not isinstance(key, str) or (key.startswith("$") and key not in _FILTER_OPERATORS) or (top and key in reserved_keys):
                 raise AppException(f"Filter key '{key}' is not allowed in callback scripts")
             _reject_filter_node(item, reserved_keys, False)

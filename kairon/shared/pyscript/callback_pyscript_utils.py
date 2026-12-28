@@ -38,6 +38,7 @@ from kairon.events.job_owner import record_job_owner, OWNER_COLLECTION
 from kairon.shared.pyscript.script_auth import event_auth_headers
 from kairon.shared.pyscript.script_bind import (
     MAX_ANALYTICS_RECORDS,
+    QUERY_MAX_MS,
     MAX_ANALYTICS_RECORD_CHARS,
     max_pending_jobs,
     reject_dollar_keys,
@@ -428,7 +429,7 @@ class CallbackScriptUtility:
                 "is_data_processed": 1,
                 "data": 1
             }}
-        ])
+        ], maxTimeMS=QUERY_MAX_MS)
 
         return {"data": list(cursor)}
 
