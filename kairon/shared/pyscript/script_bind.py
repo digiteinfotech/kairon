@@ -1,6 +1,9 @@
 import inspect
+import ipaddress
 import os
 import re
+import socket
+from urllib.parse import urlsplit
 
 from kairon.exceptions import AppException
 
@@ -8,6 +11,8 @@ _MISSING = object()
 _SAFE_EVENT_ID = re.compile(r"^[A-Za-z0-9_-]{1,128}$")
 _SAFE_LLM_TYPE = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
 _SAFE_COLLECTION = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
+_SAFE_MODEL_ID = re.compile(r"^[A-Za-z0-9._:/-]{1,100}$")
+MAX_SOURCE_BYTES = int(os.environ.get("SCRIPT_MAX_SOURCE_BYTES", 100_000))
 
 
 def reject_unsafe_event_id(event_id):
@@ -26,6 +31,37 @@ def reject_unsafe_collection_name(name):
     """Reject a vector collection name that can change the Qdrant path or reach another bot's collection."""
     if not isinstance(name, str) or not _SAFE_COLLECTION.fullmatch(name):
         raise AppException("Collection name is not allowed")
+
+
+def reject_oversize_source(source_code):
+    """Refuse a script too large to compile cheaply."""
+    if isinstance(source_code, str) and len(source_code.encode("utf-8", "ignore")) > MAX_SOURCE_BYTES:
+        raise AppException(f"Script exceeds {MAX_SOURCE_BYTES} bytes")
+
+
+def reject_unsafe_model_id(model_id):
+    """Reject a model id with odd characters; SCRIPT_ALLOWED_MODELS (comma list) pins it to an allowlist."""
+    if not isinstance(model_id, str) or not _SAFE_MODEL_ID.fullmatch(model_id):
+        raise AppException("Model id is not allowed")
+    allowed = [m.strip() for m in os.environ.get("SCRIPT_ALLOWED_MODELS", "").split(",") if m.strip()]
+    if allowed and model_id not in allowed:
+        raise AppException("Model id is not allowed")
+
+
+def reject_unsafe_input_source(source):
+    """Allow only http(s) URLs whose host resolves to public IPs; the LLM service fetches it for us.
+
+    ponytail: resolve-then-fetch leaves a DNS-rebind gap, the fetch happens in the LLM service.
+    """
+    parts = urlsplit(source) if isinstance(source, str) else None
+    if not parts or parts.scheme not in ("http", "https") or not parts.hostname:
+        raise AppException("Input source must be an http(s) URL")
+    try:
+        addrs = {ai[4][0] for ai in socket.getaddrinfo(parts.hostname, parts.port or 443)}
+    except OSError:
+        raise AppException("Input source host cannot be resolved")
+    if not addrs or not all(ipaddress.ip_address(a.split("%")[0]).is_global for a in addrs):
+        raise AppException("Input source must be a public address")
 
 
 def bind_script_args(fn, **bound):

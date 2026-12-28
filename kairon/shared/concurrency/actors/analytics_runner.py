@@ -14,7 +14,7 @@ from loguru import logger
 
 from kairon.exceptions import AppException
 from kairon.shared.constants import TriggerCondition
-from kairon.shared.pyscript.script_bind import bind_script_args
+from kairon.shared.pyscript.script_bind import bind_script_args, reject_oversize_source
 
 ANALYTICS_TIMEOUT = 600
 
@@ -45,6 +45,7 @@ class AnalyticsRunner():
         predefined_objects = predefined_objects or {}
 
         try:
+            reject_oversize_source(source_code)
             compile_restricted(source_code, filename="<inline>", mode="exec")
         except Exception as e:
             logger.exception(e)

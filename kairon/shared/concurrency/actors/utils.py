@@ -209,15 +209,11 @@ class PyscriptUtility:
 
     @staticmethod
     def get_db_action_data(action_name: str, user: str, payload_dict: dict, bot: str, predefined_objects: dict):
-        print(action_name, user, payload_dict, bot)
         database_action_config = DatabaseAction.objects(bot=bot, name=action_name,
                                                         status=True).get().to_mongo().to_dict()
-        print(database_action_config)
-
         collection_name = f"{bot}_{database_action_config['collection']}{QDRANT_SUFFIX}"
         payload = database_action_config["payload"]
         query_type = payload[0]["query_type"]
-        print(payload, query_type)
         data = {query_type: payload_dict} if payload_dict else PyscriptUtility.get_payload(payload, predefined_objects)
         response = PyscriptUtility.perform_operation(data, user=user, bot=bot, collection_name=collection_name)
         return response
@@ -243,7 +239,7 @@ class PyscriptUtility:
         else:
             response = http_response.json()
             logger.info(response)
-        print(http_response)
+
         return response
 
     @staticmethod

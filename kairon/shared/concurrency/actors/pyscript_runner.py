@@ -14,7 +14,7 @@ from ..actors.base import BaseActor
 from AccessControl.SecurityInfo import allow_module
 from kairon.shared.concurrency.actors.utils import PyscriptUtility
 from kairon.shared.pyscript.script_limits import limit_script_process
-from kairon.shared.pyscript.script_bind import bind_script_args, pin_order_owner, pin_sender
+from kairon.shared.pyscript.script_bind import bind_script_args, pin_order_owner, pin_sender, reject_oversize_source
 from kairon.shared.pyscript.script_http import (
     drop_live_requests, install_script_import_guard, script_getattr, script_module,
 )
@@ -155,6 +155,7 @@ class PyScriptRunner(BaseActor):
         def execute_script_with_timeout(src_code: Text, script_globals:Optional[Dict], local: Optional[Dict] = None):
             _limit_script_process(int(script_timeout))
             try:
+                reject_oversize_source(src_code)
                 byte_code = compile_restricted(
                     src_code,
                     filename='<inline code>',

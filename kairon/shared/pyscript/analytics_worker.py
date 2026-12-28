@@ -12,7 +12,7 @@ from kairon.exceptions import AppException
 from kairon.shared.concurrency.actors.utils import PyscriptUtility
 from kairon.shared.pyscript.shared_pyscript_utils import PyscriptSharedUtility
 from kairon.shared.pyscript.callback_pyscript_utils import CallbackScriptUtility
-from kairon.shared.pyscript.script_bind import bind_script_args, limit_calls, max_script_emails
+from kairon.shared.pyscript.script_bind import bind_script_args, limit_calls, max_script_emails, reject_oversize_source
 from kairon.shared.pyscript.script_limits import limit_script_process
 from kairon.shared.pyscript.script_http import (
     drop_live_requests, install_script_import_guard, script_getattr, script_httpx, script_module,
@@ -85,6 +85,7 @@ def main():
 
         local_vars = predefined.copy() if isinstance(predefined, dict) else {}
         drop_live_requests(local_vars)
+        reject_oversize_source(source_code)
         byte_code = compile_restricted(source_code, filename="<inline code>", mode="exec")
         # Memory, CPU and core caps apply from here, so imports and the DB connect are not counted.
         limit_script_process(int(data.get("timeout") or 600))

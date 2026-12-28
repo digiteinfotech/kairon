@@ -47,6 +47,8 @@ from kairon.shared.pyscript.script_bind import (
     strip_endpoint_keys,
     reject_unsafe_event_id,
     reject_unsafe_llm_type,
+    reject_unsafe_input_source,
+    reject_unsafe_model_id,
 )
 from urllib.parse import urljoin
 
@@ -555,6 +557,7 @@ class CallbackScriptUtility:
                      bot: str = None,
                      user: str = None):
         reject_unsafe_llm_type(llm_type)
+        reject_unsafe_input_source(input_source)
 
         llm_server_url = Utility.environment['llm']['url']
         bot_path = urllib.parse.quote(bot, safe="") if isinstance(bot, str) else bot
@@ -596,6 +599,7 @@ class CallbackScriptUtility:
     def process_instruction(data_list, prompt, operation_type, model_id, llm_type: str = "openrouter",
                             bot: str = None, user: str = None):
         reject_unsafe_llm_type(llm_type)
+        reject_unsafe_model_id(model_id)
         completion_prompt = None
         if operation_type != "embedding":
             if (

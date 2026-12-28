@@ -209,3 +209,36 @@ def test_analytics_timeout_kills_process_group():
             ar.AnalyticsRunner().execute("x = 1", {"bot": "b"})
     killpg.assert_called_once()
     assert killpg.call_args.args[0] == 4242
+
+
+def test_reject_unsafe_model_id_and_oversize_source(monkeypatch):
+    from kairon.shared.pyscript import script_bind as sb
+    sb.reject_unsafe_model_id("openai/gpt-4o-mini")
+    for bad in ("a b", "x;y", "", None, "a" * 101):
+        with pytest.raises(AppException):
+            sb.reject_unsafe_model_id(bad)
+    monkeypatch.setenv("SCRIPT_ALLOWED_MODELS", "ok/model")
+    with pytest.raises(AppException):
+        sb.reject_unsafe_model_id("other/model")
+    sb.reject_unsafe_model_id("ok/model")
+    with pytest.raises(AppException):
+        sb.reject_oversize_source("x" * (sb.MAX_SOURCE_BYTES + 1))
+    sb.reject_oversize_source("x = 1")
+
+
+def test_reject_unsafe_input_source(monkeypatch):
+    import socket
+    from kairon.shared.pyscript import script_bind as sb
+
+    def resolve(ip):
+        monkeypatch.setattr(socket, "getaddrinfo", lambda *a, **k: [(2, 1, 6, "", (ip, 443))])
+
+    resolve("93.184.216.34")
+    sb.reject_unsafe_input_source("https://example.com/a.pdf")
+    for bad in ("file:///etc/passwd", "ftp://example.com/x", "example.com", None):
+        with pytest.raises(AppException):
+            sb.reject_unsafe_input_source(bad)
+    for ip in ("127.0.0.1", "10.0.0.5", "169.254.169.254"):
+        resolve(ip)
+        with pytest.raises(AppException):
+            sb.reject_unsafe_input_source("http://internal.example/x")
