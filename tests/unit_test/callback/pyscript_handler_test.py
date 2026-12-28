@@ -4327,24 +4327,24 @@ def test_get_data_raw_query_rejects_bot_override():
 
 
 def test_get_data_analytics_rejects_nested_operator():
-    with pytest.raises(AppException, match=r"Filter key '\$gt' is not allowed"):
-        CallbackScriptUtility.get_data_analytics("orders", {"amount": {"$gt": 0}}, "bot123")
+    with pytest.raises(AppException, match=r"Filter key '\$where' is not allowed"):
+        CallbackScriptUtility.get_data_analytics("orders", {"amount": {"$where": "1"}}, "bot123")
 
 
 def test_get_data_raw_query_rejects_nested_operator():
-    with pytest.raises(AppException, match=r"Filter key '\$regex' is not allowed"):
+    with pytest.raises(AppException, match=r"Filter key '\$where' is not allowed"):
         PyscriptSharedUtility.get_data(
-            "Col", "user", {"raw_query": {"name": {"$regex": ".*"}}}, bot="real")
-    with pytest.raises(AppException, match=r"Filter key '\$ne' is not allowed"):
+            "Col", "user", {"raw_query": {"name": {"$where": "1"}}}, bot="real")
+    with pytest.raises(AppException, match=r"Filter key '\$expr' is not allowed"):
         PyscriptSharedUtility.get_data(
-            "Col", "user", {"raw_query": {"status": [{"$ne": "closed"}]}}, bot="real")
+            "Col", "user", {"raw_query": {"status": [{"$expr": 1}]}}, bot="real")
 
 
 @patch.object(PyscriptSharedUtility, "fetch_collection_data", return_value=[])
 def test_get_data_rejects_operator_inside_elem_match(mock_fetch):
-    with pytest.raises(AppException, match=r"Filter key '\$regex' is not allowed"):
+    with pytest.raises(AppException, match=r"Filter key '\$where' is not allowed"):
         PyscriptSharedUtility.get_data(
-            "Col", "user", {"city": {"$regex": ".*"}}, bot="real")
+            "Col", "user", {"city": {"$where": "1"}}, bot="real")
     mock_fetch.assert_not_called()
 
 
@@ -5282,7 +5282,7 @@ def test_analytics_worker_blocks_cloud_http(monkeypatch, capsys):
     )
     parsed = json.loads(output)
     assert parsed["success"] is False
-    assert "unauthorized" in parsed.get("error", "").lower()
+    assert "Cloud resource access is not allowed" in parsed["message"]
 
     output = _run_analytics_worker(
         monkeypatch,
@@ -5454,7 +5454,7 @@ def test_runner_blocks_cloud_http():
     with pytest.raises(AppException, match="Cloud resource access is not allowed"):
         runner.execute("httpx.get('http://169.254.169.254/')", {}, timeout=30)
     with pytest.raises(AppException, match="unauthorized"):
-        runner.execute("import requests", {}, timeout=30)
+        runner.execute("import os", {}, timeout=30)
     with pytest.raises(AppException, match="Cloud resource access is not allowed"):
         runner.execute("import googlemaps", {}, timeout=30)
 

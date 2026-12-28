@@ -126,10 +126,17 @@ def pin_sender(fn, sender):
     return wrapper
 
 
+# Read-only query operators scripts may use in filters. $where, $expr, $function, $lookup and the rest stay rejected.
+_FILTER_OPERATORS = frozenset({
+    "$in", "$nin", "$eq", "$ne", "$gt", "$gte", "$lt", "$lte", "$and", "$or", "$nor", "$not",
+    "$regex", "$options", "$exists", "$elemMatch", "$all", "$size",
+})
+
+
 def _reject_filter_node(value, reserved_keys, top):
     if isinstance(value, dict):
         for key, item in value.items():
-            if not isinstance(key, str) or key.startswith("$") or (top and key in reserved_keys):
+            if not isinstance(key, str) or (key.startswith("$") and key not in _FILTER_OPERATORS) or (top and key in reserved_keys):
                 raise AppException(f"Filter key '{key}' is not allowed in callback scripts")
             _reject_filter_node(item, reserved_keys, False)
     elif isinstance(value, (list, tuple)):

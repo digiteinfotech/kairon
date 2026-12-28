@@ -53,6 +53,9 @@ _CLOUD_SUFFIXES = (
     "ec2.internal",
     "compute.internal",
 )
+# Exact API hosts under a blocked suffix that tenant scripts legitimately call (storage and metadata hosts stay blocked).
+_ALLOWED_HOSTS = frozenset({"maps.googleapis.com"})
+
 # shortcut: safehttpx has no storage denylist. An unsigned GET to a public IP still connects.
 
 _CLOUD_MODULES = frozenset({
@@ -195,6 +198,8 @@ def _storage_name(host):
 
 
 def _named_cloud(host):
+    if host in _ALLOWED_HOSTS:
+        return False
     if host in _METADATA_HOSTS or _storage_name(host):
         return True
     return any(host == suffix or host.endswith("." + suffix) for suffix in _CLOUD_SUFFIXES)
@@ -332,6 +337,11 @@ script_httpx.head = lambda url, **kwargs: _request("HEAD", url, **kwargs)
 script_httpx.options = lambda url, **kwargs: _request("OPTIONS", url, **kwargs)
 script_httpx.Client = ScriptClient
 
+# `import requests` keeps working in tenant scripts, through the same guarded client.
+script_requests = ModuleType("requests")
+for _name in ("request", "get", "post", "put", "patch", "delete", "head", "options"):
+    setattr(script_requests, _name, getattr(script_httpx, _name))
+
 # Exact module names a script may import. Submodules stay off the proxy.
 _ALLOWED_MODULES = frozenset({
     "datetime",
@@ -341,6 +351,9 @@ _ALLOWED_MODULES = frozenset({
     "html",
     "bs4",
     "orjson",
+    "math",
+    "random",
+    "string",
 })
 
 _PROXY_CACHE = {}
@@ -405,7 +418,7 @@ def script_builtin_getattr(obj, name, default=_NO_DEFAULT):
 
 def _proxy_bound_modules(mapping):
     for key, value in list(mapping.items()):
-        if key == "httpx" or value is script_httpx or isinstance(value, _ScriptModule):
+        if key in ("httpx", "requests") or value is script_httpx or value is script_requests or isinstance(value, _ScriptModule):
             continue
         if isinstance(value, ModuleType):
             mapping[key] = _proxy_module(value)
@@ -422,6 +435,8 @@ def _wrap_import(_original):
             raise AppException(CLOUD_BLOCKED)
         if name == "httpx":
             return script_httpx
+        if name == "requests":
+            return script_requests
         if name not in _ALLOWED_MODULES:
             raise Unauthorized(f"import of '{name}' is unauthorized")
         return script_module(name)
@@ -441,6 +456,7 @@ def install_script_import_guard(script_globals):
     script_globals.pop("requests", None)
     _proxy_bound_modules(script_globals)
     script_globals["httpx"] = script_httpx
+    script_globals["requests"] = script_requests
     script_globals["_getattr_"] = script_getattr
 
 
@@ -448,6 +464,7 @@ def drop_live_requests(local_vars):
     """Drop a caller-supplied requests module so it cannot shadow the removal."""
     if not isinstance(local_vars, dict):
         return
-    local_vars.pop("requests", None)
+    if "requests" in local_vars:
+        local_vars["requests"] = script_requests
     if "httpx" in local_vars and local_vars["httpx"] is not script_httpx:
         local_vars["httpx"] = script_httpx

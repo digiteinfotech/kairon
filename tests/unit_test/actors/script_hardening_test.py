@@ -242,3 +242,30 @@ def test_reject_unsafe_input_source(monkeypatch):
         resolve(ip)
         with pytest.raises(AppException):
             sb.reject_unsafe_input_source("http://internal.example/x")
+
+
+def test_prod_script_compat_imports_hosts_and_filters():
+    from kairon.shared.pyscript import script_http as sh
+    from kairon.shared.pyscript.script_bind import reject_script_filter
+    imp = sh._wrap_import(None)
+    assert imp("requests") is sh.script_requests
+    for name in ("math", "random", "string"):
+        assert imp(name).__name__ == name
+    for name in ("os", "loguru", "boto3"):
+        with pytest.raises(Exception):
+            imp(name)
+    assert not sh._named_cloud("maps.googleapis.com")
+    assert sh._named_cloud("storage.googleapis.com")
+    assert sh._named_cloud("x.s3.us-east-1.amazonaws.com")
+    reject_script_filter({"$and": [{"data.id": {"$in": [1]}}, {"d": {"$regex": "x", "$gte": 1}}]}, ("bot",))
+    for bad in ({"$where": "1"}, {"a": {"$expr": 1}}, {"a": {"$function": 1}}):
+        with pytest.raises(AppException):
+            reject_script_filter(bad, ("bot",))
+
+
+def test_script_requests_goes_through_guard():
+    from kairon.shared.pyscript import script_http as sh
+    with pytest.raises(AppException):
+        sh.script_requests.get("http://169.254.169.254/latest/meta-data")
+    with pytest.raises(AppException):
+        sh.script_requests.post("https://agtechteststorage.blob.core.windows.net/x", json={})
