@@ -85,12 +85,15 @@ async def execute_async_action_standalone(request: Request, token: str) -> BSRes
     return await process_router_message(token, None, request.method, request)
 
 @router.post("/main_pyscript/execute-python")
-async def trigger_restricted_python(payload: PyscriptPayload):
+async def trigger_restricted_python(payload: PyscriptPayload, request: Request):
     try:
+        vals = request.headers.get(b"x-kairon-script-auth") or ()
+        presented = vals[0].decode("utf-8", errors="ignore") if vals else ""
+        # Unsigned callers still run the script. They do not get tenant helpers.
         result = CallbackUtility.main_pyscript_handler({
             "source_code": payload.source_code,
             "predefined_objects": payload.predefined_objects or {}
-        }, None)
+        }, None, bind_host_helpers=CallbackUtility.host_helpers_allowed(presented))
         return {"success": True, **result}
     except Exception as e:
         return json({"success": False, "error": str(e)}, status=422)

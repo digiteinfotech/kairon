@@ -3255,7 +3255,7 @@ class TestEventExecution:
         bot = 'test_execute_message_broadcast_with_pyscript'
         user = 'test_user'
         script = """
-            api_response = requests.get("http://kairon.local", headers={"api_key": "asdfghjkl", "access_key": "dsfghjkl"})
+            api_response = httpx.get("http://kairon.local", headers={"api_key": "asdfghjkl", "access_key": "dsfghjkl"})
             api_response = api_response.json()
             log(**api_response)
 
@@ -3327,11 +3327,6 @@ class TestEventExecution:
             json={"message": "Event Triggered!", "success": True, "error_code": 0, "data": None}
         )
         responses.add(
-            "GET", "http://kairon.local",
-            match=[matchers.header_matcher({"api_key": "asdfghjkl", "access_key": "dsfghjkl"})],
-            json={"contacts": ["9876543210", "876543212345"]}
-        )
-        responses.add(
             "GET", template_url,
             json={"waba_templates": [
                 {"category": "MARKETING", "components": template, "name": "brochure_pdf", "language": "hi"}]}
@@ -3343,11 +3338,29 @@ class TestEventExecution:
         mock_send.return_value = True, 200, {"contacts": [{"input": "+55123456789", "status": "valid", "wa_id": "55123456789"}]}
         mock_get_partner_auth_token.return_value = None
 
+        def _kairon_local(method, url, **kwargs):
+            headers = kwargs.get("headers") or {}
+            assert "kairon.local" in str(url)
+            assert headers.get("api_key") == "asdfghjkl"
+            assert headers.get("access_key") == "dsfghjkl"
+
+            class _Body:
+                def json(self):
+                    return {"contacts": ["9876543210", "876543212345"]}
+
+            return _Body()
+
+        from kairon.shared.pyscript import safe_httpx
+        original_request = safe_httpx.request
         with patch.dict(Utility.environment["channels"]["360dialog"], {"partner_id": "sdfghjkjhgfddfghj"}):
             event = MessageBroadcastEvent(bot, user)
             event.validate()
             event_id = event.enqueue(EventRequestType.trigger_async.value, config=config)
-            event.execute(event_id, is_resend="False")
+            safe_httpx.request = _kairon_local
+            try:
+                event.execute(event_id, is_resend="False")
+            finally:
+                safe_httpx.request = original_request
 
         logs = MessageBroadcastProcessor.get_broadcast_logs(bot, log_type__ne=MessageBroadcastLogType.progress.value)
 
@@ -3527,7 +3540,7 @@ class TestEventExecution:
         bot = 'test_execute_message_broadcast_with_template_exception'
         user = 'test_user'
         script = """
-                api_response = requests.get("http://kairon.local", headers={"api_key": "asdfghjkl", "access_key": "dsfghjkl"})
+                api_response = httpx.get("http://kairon.local", headers={"api_key": "asdfghjkl", "access_key": "dsfghjkl"})
                 api_response = api_response.json()
                 log(**api_response)
 
@@ -3586,11 +3599,6 @@ class TestEventExecution:
             json={"message": "Event Triggered!", "success": True, "error_code": 0, "data": None}
         )
         responses.add(
-            "GET", "http://kairon.local",
-            match=[matchers.header_matcher({"api_key": "asdfghjkl", "access_key": "dsfghjkl"})],
-            json={"contacts": ["9876543210", "876543212345"]}
-        )
-        responses.add(
             "GET", template_url,
             json={"waba_templates": [
                 {"category": "MARKETING", "components": template, "name": "brochure_pdf", "language": "hi"}]}
@@ -3609,7 +3617,25 @@ class TestEventExecution:
             event = MessageBroadcastEvent(bot, user)
             event.validate()
             event_id = event.enqueue(EventRequestType.trigger_async.value, config=config)
-            event.execute(event_id, is_resend="False")
+            def _kairon_local(method, url, **kwargs):
+                headers = kwargs.get("headers") or {}
+                assert "kairon.local" in str(url)
+                assert headers.get("api_key") == "asdfghjkl"
+                assert headers.get("access_key") == "dsfghjkl"
+
+                class _Body:
+                    def json(self):
+                        return {"contacts": ["9876543210", "876543212345"]}
+
+                return _Body()
+
+            from kairon.shared.pyscript import safe_httpx
+            original_request = safe_httpx.request
+            safe_httpx.request = _kairon_local
+            try:
+                event.execute(event_id, is_resend="False")
+            finally:
+                safe_httpx.request = original_request
 
         logs = MessageBroadcastProcessor.get_broadcast_logs(bot, log_type__ne=MessageBroadcastLogType.progress.value)
 

@@ -440,7 +440,7 @@ class BSPGupshup(WhatsappBusinessServiceProviderBase):
     async def upload_media(bot: str, bsp_type: str, media_id: str) -> str:
         connector_type = "whatsapp"
         try:
-            media_doc = UserMediaData.objects.get(media_id=media_id)
+            media_doc = UserMediaData.objects.get(media_id=media_id, bot=bot)
         except DoesNotExist:
             raise AppException(f"UserMediaData not found for media_id: {media_id}")
 
@@ -455,7 +455,7 @@ class BSPGupshup(WhatsappBusinessServiceProviderBase):
             raise AppException("partner_app_token not found in channel config")
 
         try:
-            file_stream, filename, _ = await UserMedia.get_media_content_buffer(media_id)
+            file_stream, filename, _ = await UserMedia.get_media_content_buffer(media_id, bot=bot)
             if not file_stream:
                 raise AppException("File stream not found")
 

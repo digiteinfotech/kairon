@@ -42,8 +42,11 @@ dependencies = [
     # x86_64: CPU wheel. aarch64: the tensorflow stub, which depends on tensorflow-cpu-aws.
     "tensorflow-cpu==2.12.0 ; platform_machine == 'x86_64'",
     "tensorflow==2.12.0 ; platform_machine == 'aarch64' or platform_machine == 'arm64'",
-    "RestrictedPython>=7.3",
-    "AccessControl>=7.2",
+    "RestrictedPython>=8.5",
+    # Script HTTP only. 0.2.3 is httpx2. The rest of Kairon stays on httpx.
+    "safehttpx==0.2.3",
+    "httpx2==2.14.0",
+    "AccessControl>=7.5",
     "timeout-decorator==0.5.0",
     "googlesearch-python==1.2.5",
     "aiohttp-retry==2.8.3",

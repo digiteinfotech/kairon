@@ -1,5 +1,5 @@
 version = 1
-revision = 3
+revision = 5
 requires-python = "==3.10.*"
 resolution-markers = [
     "sys_platform == 'linux'",
@@ -1575,6 +1575,19 @@ wheels = [
 ]
 
 [[package]]
+name = "httpcore2"
+version = "2.14.0"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "h11" },
+    { name = "truststore" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/30/ff/b53af1b49bb2cb5fa97c92215614b173ca5c1a99ded80e2d52f15a94fa6d/httpcore2-2.14.0.tar.gz", hash = "sha256:4f57a1a8249fe6af589d935cfd456f1d13bbdcb0f0fc72af9142368fc94811d7", size = 69096, upload-time = "2026-10-18T16:29:21.898Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/02/06/a8d6a8f90d11b76d9086242b6bb0ee4b503473bfc8be34c2d5b067275c22/httpcore2-2.14.0-py3-none-any.whl", hash = "sha256:4c4f64f4b544afeb778c42c0ffb5941b29e671157e90ed3f6dc787c4bca90cd1", size = 84291, upload-time = "2026-10-18T16:29:19.743Z" },
+]
+
+[[package]]
 name = "httplib2"
 version = "0.32.0"
 source = { registry = "https://pypi.org/simple" }
@@ -1617,6 +1630,22 @@ wheels = [
 [package.optional-dependencies]
 http2 = [
     { name = "h2" },
+]
+
+[[package]]
+name = "httpx2"
+version = "2.14.0"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "anyio" },
+    { name = "httpcore2" },
+    { name = "idna" },
+    { name = "truststore" },
+    { name = "typing-extensions" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/e8/67/58353f1848b4ba568e1ec22ea1e0d8e039f0bca5fde7e2d1f07739fd83e7/httpx2-2.14.0.tar.gz", hash = "sha256:47ad61a3c40282cd8d0dc96311531f00f5bfc71a066c6fe3b36d8f63fb9e4f6e", size = 102036, upload-time = "2026-10-18T16:29:22.627Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/69/5a/469616aa8c2cbb0bb9dd67a3c18d07c01ab604cc0b236ee1c47d260c7f6e/httpx2-2.14.0-py3-none-any.whl", hash = "sha256:9d20c13a10bae1773a0be3b0f1e5beeb4bdd549bc3a2ba18efa32897c65403e4", size = 96901, upload-time = "2026-10-18T16:29:20.819Z" },
 ]
 
 [[package]]
@@ -1911,6 +1940,7 @@ dependencies = [
     { name = "google-cloud-translate" },
     { name = "google-generativeai" },
     { name = "googlesearch-python" },
+    { name = "httpx2" },
     { name = "huggingface-hub" },
     { name = "imap-tools" },
     { name = "jira" },
@@ -1952,6 +1982,7 @@ dependencies = [
     { name = "qdrant-client" },
     { name = "rasa" },
     { name = "restrictedpython" },
+    { name = "safehttpx" },
     { name = "secure" },
     { name = "smart-config" },
     { name = "tensorflow", marker = "platform_machine == 'aarch64' or platform_machine == 'arm64'" },
@@ -1988,7 +2019,7 @@ dev = [
 
 [package.metadata]
 requires-dist = [
-    { name = "accesscontrol", specifier = ">=7.2" },
+    { name = "accesscontrol", specifier = ">=7.5" },
     { name = "aiohttp-retry", specifier = "==2.8.3" },
     { name = "apscheduler", specifier = "==3.9.1.post1" },
     { name = "bcrypt", specifier = "==4.3.0" },
@@ -2012,6 +2043,7 @@ requires-dist = [
     { name = "google-cloud-translate", specifier = "==3.16.0" },
     { name = "google-generativeai" },
     { name = "googlesearch-python", specifier = "==1.2.5" },
+    { name = "httpx2", specifier = "==2.14.0" },
     { name = "huggingface-hub", specifier = "==0.25.2" },
     { name = "imap-tools", specifier = "==1.7.4" },
     { name = "jira", specifier = "==3.8.0" },
@@ -2052,7 +2084,8 @@ requires-dist = [
     { name = "python-multipart", specifier = ">=0.0.18" },
     { name = "qdrant-client", specifier = "==1.13.3" },
     { name = "rasa", specifier = "==3.6.21" },
-    { name = "restrictedpython", specifier = ">=7.3" },
+    { name = "restrictedpython", specifier = ">=8.5" },
+    { name = "safehttpx", specifier = "==0.2.3" },
     { name = "secure", specifier = "==0.3.0" },
     { name = "smart-config", specifier = "==0.1.3" },
     { name = "tensorflow", marker = "platform_machine == 'aarch64' or platform_machine == 'arm64'", specifier = "==2.12.0" },
@@ -4053,6 +4086,18 @@ wheels = [
 ]
 
 [[package]]
+name = "safehttpx"
+version = "0.2.3"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "httpx2" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/81/7b/e0f1f021e4dcef6f285cdc0dee279945367c7fbf5f21bd420d6b30525423/safehttpx-0.2.3.tar.gz", hash = "sha256:dbb6762d69a5b0aa5f06e09330c8616e629af285967e67826ca40657c4ee9fb7", size = 16254, upload-time = "2026-12-17T19:38:41.072Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/2c/04/2e57727dccb0b15ab1446dcbca6bca6ca3fa3b1c74020661b45eb178f784/safehttpx-0.2.3-py3-none-any.whl", hash = "sha256:83a316b789f9d29f2b17b3df4d2eeb5305120f1c8030ce99ac5cd70da4cce642", size = 12054, upload-time = "2026-12-17T19:38:40.158Z" },
+]
+
+[[package]]
 name = "safetensors"
 version = "0.4.5"
 source = { registry = "https://pypi.org/simple" }
@@ -4400,28 +4445,7 @@ name = "tensorflow"
 version = "2.12.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
-    { name = "absl-py" },
-    { name = "astunparse" },
-    { name = "flatbuffers" },
-    { name = "gast" },
-    { name = "google-pasta" },
-    { name = "grpcio" },
-    { name = "h5py" },
-    { name = "jax" },
-    { name = "keras" },
-    { name = "libclang" },
-    { name = "numpy" },
-    { name = "opt-einsum" },
-    { name = "packaging" },
-    { name = "protobuf" },
-    { name = "setuptools" },
-    { name = "six" },
-    { name = "tensorboard" },
-    { name = "tensorflow-estimator" },
-    { name = "tensorflow-io-gcs-filesystem" },
-    { name = "termcolor" },
-    { name = "typing-extensions" },
-    { name = "wrapt" },
+    { name = "tensorflow-cpu-aws" },
 ]
 wheels = [
     { url = "https://files.pythonhosted.org/packages/2f/75/509a91d5c8185cde7dc2bb18ddb4e28fc8d8b904b33104248f54dfdafb61/tensorflow-2.12.0-cp310-cp310-manylinux_2_17_aarch64.manylinux2014_aarch64.whl", hash = "sha256:c5193ddb3bb5120cb445279beb08ed9e74a85a4eeb2485550d6fb707a89d9a88", size = 1938, upload-time = "2023-03-22T21:50:55.151Z" },
@@ -4449,6 +4473,7 @@ dependencies = [
     { name = "setuptools" },
     { name = "six" },
     { name = "tensorboard" },
+    { name = "tensorflow-cpu-aws", marker = "python_version < '0'" },
     { name = "tensorflow-estimator" },
     { name = "tensorflow-io-gcs-filesystem" },
     { name = "termcolor" },
@@ -4690,6 +4715,15 @@ dependencies = [
 sdist = { url = "https://files.pythonhosted.org/packages/f5/49/eb90797a0efaa0ba66ae0cb6047f8b9daca9f8764cff3bd1068d8be5e997/transformers-4.36.2.tar.gz", hash = "sha256:d8068e897e47793281501e547d2bbdfc5b8556409c2cb6c3d9e2ca77d4c0b4ec", size = 7112436, upload-time = "2023-12-18T18:24:45.132Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/20/0a/739426a81f7635b422fbe6cb8d1d99d1235579a6ac8024c13d743efa6847/transformers-4.36.2-py3-none-any.whl", hash = "sha256:462066c4f74ee52516f12890dcc9ec71d1a5e97998db621668455117a54330f6", size = 8218893, upload-time = "2023-12-18T18:24:40.021Z" },
+]
+
+[[package]]
+name = "truststore"
+version = "0.10.5"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/ee/9f/c5201d42a484c061e528825fc8e2d565f5abd50a4ced6fb7d29c4ec99b2b/truststore-0.10.5.tar.gz", hash = "sha256:30d36967ccaded5cbb38d602c433f53600036c79d502f4533a49b60a03bbefcd", size = 28091, upload-time = "2026-10-12T22:27:31.808Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/51/e9/3a7820be2bb0fe53b6bc9c3be26d3d1158004e4c3ab953aa6840b955b1e9/truststore-0.10.5-py3-none-any.whl", hash = "sha256:9aaaedaefaf06d8b206278cf8b5012bc897f485a874503501e12d776df78951c", size = 19017, upload-time = "2026-10-12T22:27:30.377Z" },
 ]
 
 [[package]]

@@ -22,7 +22,8 @@ from kairon.shared.actions.data_objects import EmailActionConfig
 from kairon.shared.actions.utils import ActionUtility
 from bson import Binary
 from types import ModuleType
-from requests import Response
+from httpx import Response
+import httpx2
 from cryptography.hazmat.primitives import hashes
 from cryptography.hazmat.primitives.ciphers import Cipher, algorithms, modes
 from cryptography.hazmat.primitives.asymmetric import padding as asym_padding
@@ -30,10 +31,38 @@ from cryptography.hazmat.primitives.serialization import load_pem_private_key
 from kairon.shared.callback.data_objects import CallbackConfig, CallbackData
 import json as jsond
 
-import requests
+from kairon.shared.pyscript import safe_httpx
 from kairon.shared.chat.user_media import UserMedia
 from kairon.shared.cognition.data_objects import AnalyticsCollectionData
+from kairon.events.job_owner import record_job_owner, OWNER_COLLECTION
+from kairon.shared.pyscript.script_auth import event_auth_headers
+from kairon.shared.pyscript.script_bind import (
+    MAX_ANALYTICS_RECORDS,
+    MAX_ANALYTICS_RECORD_CHARS,
+    max_pending_jobs,
+    reject_dollar_keys,
+    reject_line_breaks,
+    reject_script_filter,
+    strip_endpoint_keys,
+    reject_unsafe_event_id,
+    reject_unsafe_llm_type,
+)
 from urllib.parse import urljoin
+
+_PLATFORM_SECRET_KEYS = frozenset({"api_key", "llama_parser_api_key"})
+
+
+def strip_platform_secrets(value):
+    """Drop host credentials a script must not read back from an LLM response."""
+    if isinstance(value, dict):
+        return {
+            key: strip_platform_secrets(item)
+            for key, item in value.items()
+            if key not in _PLATFORM_SECRET_KEYS
+        }
+    if isinstance(value, list):
+        return [strip_platform_secrets(item) for item in value]
+    return value
 
 
 class CallbackScriptUtility:
@@ -58,18 +87,29 @@ class CallbackScriptUtility:
 
     @staticmethod
     def add_schedule_job(schedule_action: Text, date_time: datetime, data: Dict, timezone: Text, _id: Text = None,
-                         bot: Text = None, kwargs=None):
+                         bot: Text = None, kwargs=None, sender_id: Text = None, channel: Text = None):
         if not bot:
             raise AppException("Missing bot id")
+        if kwargs:
+            raise AppException("'kwargs' is not allowed in callback scripts")
+        if not isinstance(data, (dict, type(None))):
+            raise AppException("'data' must be a dict")
 
         if not _id:
             _id = uuid7().hex
+        reject_unsafe_event_id(_id)
 
         if not data:
             data = {}
 
+        data = dict(data)
         data['bot'] = bot
         data['event'] = _id
+        # Child runs keep the caller's identity. Without one on the event the script supplies it.
+        if sender_id:
+            data['sender_id'] = sender_id
+        if channel:
+            data['channel'] = channel
 
         callback_config = CallbackConfig.get_entry(bot=bot, name=schedule_action)
 
@@ -103,13 +143,18 @@ class CallbackScriptUtility:
             'max_instances': 1,
         }
 
-        logger.info(job_kwargs)
+        # Not logging job_kwargs: args carry the full script source.
+        logger.info("Scheduling callback job {} for bot {}", _id, bot)
 
         client = MongoClient(Utility.environment['database']['url'])
         events_db_name = Utility.environment["events"]["queue"]["name"]
         events_db = client.get_database(events_db_name)
         scheduler_collection = Utility.environment["events"]["scheduler"]["collection"]
         job_store_name = events_db.get_collection(scheduler_collection)
+        # ponytail: count-then-insert, concurrent adds can pass the cap by a few.
+        owned = [d["_id"] for d in events_db.get_collection(OWNER_COLLECTION).find({"bot": bot}, {"_id": 1})]
+        if job_store_name.count_documents({"_id": {"$in": owned}}) >= max_pending_jobs():
+            raise AppException("Too many pending scheduled jobs for this bot")
         event_server = Utility.environment['events']['server_url']
 
         job_store_name.insert_one({
@@ -117,10 +162,12 @@ class CallbackScriptUtility:
             'next_run_time': CallbackScriptUtility.datetime_to_utc_timestamp(next_run_time),
             'job_state': Binary(pickle.dumps(job_kwargs, pickle.HIGHEST_PROTOCOL))
         })
+        record_job_owner(events_db, _id, bot)
 
         http_response = ActionUtility.execute_http_request(
             f"{event_server}/api/events/dispatch/{_id}",
-            "GET")
+            "GET",
+            headers=event_auth_headers())
 
         if not http_response.get("success"):
             raise AppException(http_response)
@@ -194,6 +241,10 @@ class CallbackScriptUtility:
                    bot: Text):
         if not bot:
             raise AppException("Missing bot id")
+        for label, value in (("from_email", from_email), ("to_email", to_email), ("subject", subject)):
+            reject_line_breaks(value, label)
+        if "," in to_email or ";" in to_email:
+            raise AppException("Only one recipient is allowed")
 
         email_action_config = EmailActionConfig.objects(bot=bot, action_name=email_action).first()
         if not email_action_config:
@@ -226,7 +277,7 @@ class CallbackScriptUtility:
                         value = value.strftime("%m/%d/%Y, %H:%M:%S")
                     elif isinstance(value, date):
                         value = value.strftime("%Y-%m-%d")
-                    elif isinstance(value, Response):
+                    elif isinstance(value, (Response, httpx2.Response)):
                         value = value.text
                     filtered_locals[key] = value
         logger.info(f"filtered_vars: {filtered_locals}")
@@ -354,9 +405,11 @@ class CallbackScriptUtility:
             "collection_name": normalized_name
         }
 
-        # Merge dictionary filter
         if data_filters:
+            reject_script_filter(data_filters, ("bot", "collection_name"))
             match_filter.update(data_filters)
+        match_filter["bot"] = bot
+        match_filter["collection_name"] = normalized_name
         cursor = AnalyticsCollectionData._get_collection().aggregate([
             {"$match": match_filter},
             {"$project": {
@@ -384,16 +437,33 @@ class CallbackScriptUtility:
         if not isinstance(payload, list):
             raise Exception("Payload must be a list of dicts")
 
+        if len(payload) > MAX_ANALYTICS_RECORDS:
+            raise AppException(f"At most {MAX_ANALYTICS_RECORDS} records are allowed per call")
+
+        from kairon.shared.pyscript.shared_pyscript_utils import PyscriptSharedUtility
         docs = []
 
         for item in payload:
+            if not isinstance(item, dict):
+                raise AppException("Each record must be a dict")
+            name = item.get("collection_name")
+            if not isinstance(name, str) or not name.strip():
+                raise AppException("collection_name must be a non-empty string")
+            if not isinstance(item.get("source", ""), str):
+                raise AppException("source must be a string")
+            reject_dollar_keys(item.get("data"))
+            if len(str(item.get("data"))) > MAX_ANALYTICS_RECORD_CHARS:
+                raise AppException("Record is too large")
+            received_at = item.get("received_at")
+            if received_at is not None and not isinstance(received_at, datetime):
+                received_at = PyscriptSharedUtility.ensure_datetime(received_at)
             docs.append({
                 "bot": bot,
                 "user": user,
                 "collection_name": item.get("collection_name", "").lower().strip(),
                 "data": item.get("data"),
                 "source": item.get("source", ""),
-                "received_at": item.get("received_at") or datetime.utcnow(),
+                "received_at": received_at or datetime.utcnow(),
                 "is_data_processed": False
             })
 
@@ -448,6 +518,7 @@ class CallbackScriptUtility:
 
         collection_name = payload.get("collection_name")
         data = payload.get("data", {})
+        reject_dollar_keys(data)
         received_at=payload.get("received_at", datetime.utcnow())
         source=payload.get("source", "")
         is_data_processed=payload.get("is_data_processed", False)
@@ -482,9 +553,10 @@ class CallbackScriptUtility:
                      language: str = "en",
                      bot: str = None,
                      user: str = None):
-
+        reject_unsafe_llm_type(llm_type)
 
         llm_server_url = Utility.environment['llm']['url']
+        bot_path = urllib.parse.quote(bot, safe="") if isinstance(bot, str) else bot
 
         payload = {
             "input_source": input_source,
@@ -497,9 +569,10 @@ class CallbackScriptUtility:
             "llm_type": llm_type
         }
 
-        response = requests.post(
-            f"{llm_server_url}/{bot}/parse/{llm_type}",
-            json=payload
+        response = safe_httpx.post(
+            f"{llm_server_url}/{bot_path}/parse/{llm_type}",
+            json=payload,
+            _kairon_internal=safe_httpx.ALLOW_INTERNAL,
         )
 
         if response.status_code != 200:
@@ -510,17 +583,30 @@ class CallbackScriptUtility:
         if not response.get("success"):
             raise Exception(response)
 
-        result = response.get("data")
+        result = response.get("data") or {}
 
-        return {
+        return strip_platform_secrets({
             "full_text": result.get("full_text"),
             "extracted_data": result.get("extracted_data")
-        }
+        })
 
 
     @staticmethod
     def process_instruction(data_list, prompt, operation_type, model_id, llm_type: str = "openrouter",
                             bot: str = None, user: str = None):
+        reject_unsafe_llm_type(llm_type)
+        completion_prompt = None
+        if operation_type != "embedding":
+            if (
+                not isinstance(prompt, str)
+                or not isinstance(data_list, (list, tuple))
+                or not data_list
+                or not isinstance(data_list[0], str)
+            ):
+                raise AppException("Prompt and document must be strings")
+            # str.format walks attributes on the document, including __globals__.
+            completion_prompt = prompt.replace("{document}", data_list[0])
+
         from kairon.shared.admin.data_objects import LLMSecret
 
         doc = LLMSecret.objects(llm_type="openrouter").first()
@@ -529,6 +615,7 @@ class CallbackScriptUtility:
         if operation_type == "embedding":
 
             llm_server_url = Utility.environment['llm']['url']
+            bot_path = urllib.parse.quote(bot, safe="") if isinstance(bot, str) else bot
             payload = {
                 "text": data_list,
                 "user": user,
@@ -538,11 +625,12 @@ class CallbackScriptUtility:
                 }
             }
 
-            response = requests.request(method="POST",
-                                        url=f"{llm_server_url}/{bot}/aembedding/{llm_type}",
-                                        json=payload)
+            response = safe_httpx.request(method="POST",
+                                        url=f"{llm_server_url}/{bot_path}/aembedding/{llm_type}",
+                                        json=payload,
+                                        _kairon_internal=safe_httpx.ALLOW_INTERNAL)
             response.raise_for_status()
-            response = response.json()
+            response = strip_platform_secrets(response.json())
             logger.info(response)
 
             return {
@@ -550,17 +638,17 @@ class CallbackScriptUtility:
             }
 
         else:
-            text_input = data_list[0]
-            final_prompt = prompt.format(document=text_input)
             payload = {
                 "user": user,
                 "hyperparameters": {"temperature": 0, "model": model_id},
-                "messages": [{"role": "user", "content": final_prompt}]
+                "messages": [{"role": "user", "content": completion_prompt}]
             }
             llm_server_url = Utility.environment['llm']['url']
-            response = requests.request(method="POST",
-                                        url=f"{llm_server_url}/{bot}/completion/{llm_type}",
-                                        json=payload)
+            bot_path = urllib.parse.quote(bot, safe="") if isinstance(bot, str) else bot
+            response = safe_httpx.request(method="POST",
+                                        url=f"{llm_server_url}/{bot_path}/completion/{llm_type}",
+                                        json=payload,
+                                        _kairon_internal=safe_httpx.ALLOW_INTERNAL)
 
             response.raise_for_status()
             response = response.json()
@@ -666,6 +754,7 @@ class CallbackScriptUtility:
 
     @staticmethod
     def get_decision(llm_type: str, body: dict, bot: str = None):
+        reject_unsafe_llm_type(llm_type)
         ActionUtility.validate_faq_enabled(bot)
         payload = {
             "decision_request": body.get("decision_request"),
@@ -678,7 +767,7 @@ class CallbackScriptUtility:
 
         timeout = Utility.environment["llm"].get("request_timeout", 30)
 
-        response = requests.post(
+        response = safe_httpx.post(
             url=(
                 f"{Utility.environment['llm']['url']}/"
                 f"{urllib.parse.quote(bot)}/"
@@ -686,7 +775,8 @@ class CallbackScriptUtility:
             ),
             json=payload,
             headers=headers,
-            timeout=timeout
+            timeout=timeout,
+            _kairon_internal=safe_httpx.ALLOW_INTERNAL,
         )
         logger.info("completed")
 
@@ -719,21 +809,23 @@ class CallbackScriptUtility:
 
     @staticmethod
     def get_completion(llm_type: str, body: dict, bot: str = None):
+        reject_unsafe_llm_type(llm_type)
         ActionUtility.validate_faq_enabled(bot)
         rid = get_request_id()
         headers = {REQUEST_ID_HEADER: rid} if rid else None
 
         timeout = Utility.environment["llm"].get("request_timeout", 30)
 
-        response = requests.post(
+        response = safe_httpx.post(
             url=(
                 f"{Utility.environment['llm']['url']}/"
                 f"{urllib.parse.quote(bot)}/"
                 f"completion/{llm_type}"
             ),
-            json=body,
+            json=strip_endpoint_keys(body),
             headers=headers,
-            timeout=timeout
+            timeout=timeout,
+            _kairon_internal=safe_httpx.ALLOW_INTERNAL,
         )
         logger.info("completed")
 
@@ -743,6 +835,7 @@ class CallbackScriptUtility:
 
     @staticmethod
     def get_transcription(llm_type: str, body: dict, bot: str = None):
+        reject_unsafe_llm_type(llm_type)
         ActionUtility.validate_faq_enabled(bot)
         payload = {
             "transcription_request": body.get("transcription_request"),
@@ -755,7 +848,7 @@ class CallbackScriptUtility:
 
         timeout = Utility.environment["llm"].get("request_timeout", 30)
 
-        response = requests.post(
+        response = safe_httpx.post(
             url=(
                 f"{Utility.environment['llm']['url']}/"
                 f"{urllib.parse.quote(bot)}/"
@@ -763,7 +856,8 @@ class CallbackScriptUtility:
             ),
             json=payload,
             headers=headers,
-            timeout=timeout
+            timeout=timeout,
+            _kairon_internal=safe_httpx.ALLOW_INTERNAL,
         )
         logger.info("completed")
 

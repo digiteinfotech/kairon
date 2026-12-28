@@ -211,9 +211,12 @@ class ActionSchedule(ActionsBase):
 
         event_server = Utility.environment['events']['server_url']
 
+        from kairon.shared.pyscript.script_auth import event_auth_headers
+
         http_response, status_code, _, _ = await ActionUtility.execute_request_async(
             f"{event_server}/api/events/dispatch/{_id}",
-            "GET")
+            "GET",
+            headers=event_auth_headers())
 
         if status_code != 200:
             raise AppException(http_response)

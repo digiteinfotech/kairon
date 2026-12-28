@@ -300,9 +300,12 @@ class UserMedia:
 
 
     @staticmethod
-    async def get_media_content_buffer(media_id: str, base64_encode: bool = False) -> tuple[BinaryIO|str, str, str]:
+    async def get_media_content_buffer(media_id: str, base64_encode: bool = False, bot: str = None) -> tuple[BinaryIO|str, str, str]:
         try:
-            media_doc = UserMediaData.objects.get(media_id=media_id)
+            query = {"media_id": media_id}
+            if bot:
+                query["bot"] = bot
+            media_doc = UserMediaData.objects.get(**query)
             media_data = media_doc.to_mongo().to_dict()
             media_data['id'] = str(media_doc.id)
             media_data.pop('bot')

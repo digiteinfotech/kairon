@@ -1,0 +1,179 @@
+import inspect
+import os
+import re
+
+from kairon.exceptions import AppException
+
+_MISSING = object()
+_SAFE_EVENT_ID = re.compile(r"^[A-Za-z0-9_-]{1,128}$")
+_SAFE_LLM_TYPE = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
+
+
+def reject_unsafe_event_id(event_id):
+    """Reject an event id that can change the event-server path."""
+    if not isinstance(event_id, str) or not _SAFE_EVENT_ID.fullmatch(event_id):
+        raise AppException("Event id is not allowed")
+
+
+def reject_unsafe_llm_type(llm_type):
+    """Reject an LLM provider segment that can change the bot in the path."""
+    if not isinstance(llm_type, str) or not _SAFE_LLM_TYPE.fullmatch(llm_type):
+        raise AppException("LLM type is not allowed")
+
+
+def bind_script_args(fn, **bound):
+    """Lock arguments so callback script code cannot replace them."""
+    try:
+        parameters = [
+            name for name, p in inspect.signature(fn).parameters.items()
+            if p.kind in (p.POSITIONAL_ONLY, p.POSITIONAL_OR_KEYWORD)
+        ]
+    except (TypeError, ValueError):
+        parameters = []
+
+    def wrapper(*args, **kwargs):
+        for key, value in bound.items():
+            supplied = kwargs.pop(key, _MISSING)
+            if supplied is not _MISSING and supplied != value:
+                raise AppException(f"'{key}' cannot be overridden in callback scripts")
+        extra = []
+        for index, arg in enumerate(args):
+            name = parameters[index] if index < len(parameters) else None
+            if name in bound:
+                if arg != bound[name]:
+                    raise AppException(f"'{name}' cannot be overridden in callback scripts")
+            elif name:
+                # Name it: dropping a locked slot would shift later positionals onto the wrong parameter.
+                if name in kwargs:
+                    raise TypeError(f"{fn.__name__}() got multiple values for argument '{name}'")
+                kwargs[name] = arg
+            else:
+                extra.append(arg)
+        return fn(*extra, **bound, **kwargs)
+
+    return wrapper
+
+
+def _plain_sender(value):
+    """Ids may be plain or encrypted; compare the decrypted form."""
+    from kairon import Utility
+    try:
+        return Utility.decrypt_message(value)
+    except Exception:
+        return value
+
+
+def pin_sender(fn, sender):
+    """Lock sender_id to the conversation's sender. No sender in the event: script supplies it."""
+    if not sender:
+        return fn
+    pinned = _plain_sender(sender)
+
+    def wrapper(*args, **kwargs):
+        if args:
+            supplied = args[0]
+        elif "sender_id" in kwargs:
+            supplied = kwargs["sender_id"]
+        else:
+            return fn(sender, **kwargs)
+        if not isinstance(supplied, str) or _plain_sender(supplied) != pinned:
+            raise AppException("'sender_id' must be the conversation's sender in callback scripts")
+        return fn(*args, **kwargs)
+
+    return wrapper
+
+
+def _reject_filter_node(value, reserved_keys, top):
+    if isinstance(value, dict):
+        for key, item in value.items():
+            if not isinstance(key, str) or key.startswith("$") or (top and key in reserved_keys):
+                raise AppException(f"Filter key '{key}' is not allowed in callback scripts")
+            _reject_filter_node(item, reserved_keys, False)
+    elif isinstance(value, (list, tuple)):
+        for item in value:
+            _reject_filter_node(item, reserved_keys, False)
+
+
+def reject_script_filter(filters, reserved):
+    """Reject tenant keys and Mongo operators in a script-supplied filter."""
+    if not filters:
+        return
+    if not isinstance(filters, dict):
+        raise AppException("Filter must be a dict")
+    _reject_filter_node(filters, set(reserved), True)
+
+
+_LINE_BREAKS = ("\r", "\n", "\x0b", "\x0c", "\x85", "\u2028", "\u2029")
+_ENDPOINT_KEYS = {"api_base", "base_url"}
+MAX_ANALYTICS_RECORDS = 500
+MAX_ANALYTICS_RECORD_CHARS = 256 * 1024
+
+
+def reject_dollar_keys(value):
+    """Reject Mongo operator keys at any depth in data a script writes."""
+    if isinstance(value, dict):
+        for key, item in value.items():
+            if isinstance(key, str) and key.startswith("$"):
+                raise AppException(f"Key '{key}' is not allowed in callback scripts")
+            reject_dollar_keys(item)
+    elif isinstance(value, (list, tuple)):
+        for item in value:
+            reject_dollar_keys(item)
+
+
+def reject_line_breaks(value, label):
+    """Block header injection through CR, LF and the Unicode line separators."""
+    if not isinstance(value, str) or any(c in value for c in _LINE_BREAKS):
+        raise AppException(f"'{label}' is not allowed")
+
+
+def strip_endpoint_keys(value):
+    """Drop script-supplied base URL keys from an LLM body, at any depth, any case."""
+    if isinstance(value, dict):
+        return {k: strip_endpoint_keys(v) for k, v in value.items()
+                if not (isinstance(k, str) and k.lower() in _ENDPOINT_KEYS)}
+    if isinstance(value, (list, tuple)):
+        return [strip_endpoint_keys(v) for v in value]
+    return value
+
+
+def limit_calls(fn, limit, label="calls"):
+    """Allow at most `limit` calls per script execution."""
+    count = [0]
+
+    def wrapper(*args, **kwargs):
+        count[0] += 1
+        if count[0] > limit:
+            raise AppException(f"At most {limit} {label} are allowed per execution")
+        return fn(*args, **kwargs)
+
+    return wrapper
+
+
+def pin_order_owner(fn, sender, bot):
+    """Only orders placed by the conversation's sender. No sender in the event: unrestricted, as before."""
+    if not sender:
+        return fn
+    pinned = _plain_sender(sender)
+
+    def wrapper(order_id=None, *args, **kwargs):
+        from bson import ObjectId
+        from bson.errors import InvalidId
+        from kairon.shared.data.data_objects import OrderDetails
+        try:
+            order = OrderDetails.objects(bot=bot, id=ObjectId(order_id)).only("sender_id").first()
+        except (InvalidId, TypeError):
+            order = None
+        if not order or order.sender_id != pinned:
+            raise AppException("Order not found")
+        return fn(order_id, *args, **kwargs)
+
+    return wrapper
+
+
+def max_pending_jobs():
+    return int(os.environ.get("SCHEDULE_MAX_PENDING_JOBS", 100))
+
+
+def max_script_emails():
+    return int(os.environ.get("SCRIPT_MAX_EMAILS", 10))

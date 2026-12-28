@@ -15,6 +15,7 @@ from kairon.events.models import EventRequest
 from kairon.events.scheduler.kscheduler import KScheduler
 from kairon.events.utility import EventUtility
 from kairon.shared.constants import EventClass
+from kairon.shared.pyscript.script_auth import EVENT_AUTH_HEADER, event_auth_token_ok
 from kairon.shared.utils import Utility
 from contextlib import asynccontextmanager
 from kairon.shared.otel import instrument_fastapi
@@ -109,6 +110,20 @@ async def catch_exceptions_middleware(request: Request, call_next):
                 success=False, error_code=422, message=str(exc)
             ).dict()
         )
+
+
+@app.middleware("http")
+async def event_auth_middleware(request: Request, call_next):
+    """Only trusted Kairon services may touch event or mail routes. Health and index stay open."""
+    path = request.url.path
+    if request.method != "OPTIONS" and path.startswith(("/api/events", "/api/mail")):
+        secret = Utility.environment["security"].get("secret_key")
+        if not event_auth_token_ok(secret, request.headers.get(EVENT_AUTH_HEADER, "")):
+            return JSONResponse(
+                Response(success=False, error_code=401, message="Event authentication failed").dict(),
+                status_code=401,
+            )
+    return await call_next(request)
 
 
 @app.get("/", response_model=Response)

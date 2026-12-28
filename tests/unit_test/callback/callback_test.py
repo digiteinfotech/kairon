@@ -979,7 +979,23 @@ def test_bind_rejects_different_bot():
     fn.assert_not_called()
 
 
-@pytest.mark.parametrize("name", ["get_decision", "get_completion", "get_transcription", "set_store_branch_status"])
+def test_bind_rejects_positional_bot():
+    from kairon.async_callback.utils import _bind
+
+    def add(user, payload, bot=None):
+        return bot
+
+    wrapped = _bind(add, bot="test_bot")
+
+    assert wrapped("user", {}) == "test_bot"
+    with pytest.raises(AppException, match="'bot' cannot be overridden in callback scripts"):
+        wrapped("user", {}, "other_bot")
+
+
+@pytest.mark.parametrize("name", [
+    "get_decision", "get_completion", "get_transcription", "set_store_branch_status",
+    "send_email", "add_data_analytics", "get_data_analytics", "create_callback", "invoke_agentic_flow",
+])
 def test_execute_script_binds_bot_for_helpers(name):
     from kairon.async_callback.utils import CallbackScriptUtility
 
@@ -993,3 +1009,15 @@ def test_execute_script_binds_bot_for_helpers(name):
 
         with pytest.raises(AppException, match="'bot' cannot be overridden"):
             bound(bot="other_bot")
+
+
+def test_execute_script_injects_guarded_httpx():
+    with patch("kairon.async_callback.utils.ActorOrchestrator.run") as mock_run:
+        CallbackUtility.execute_script("pass", {"bot": "test_bot"})
+        client = mock_run.call_args.kwargs["predefined_objects"]["httpx"]
+        assert "requests" not in mock_run.call_args.kwargs["predefined_objects"]
+
+        with pytest.raises(AppException, match="Cloud resource access is not allowed"):
+            client.get("http://169.254.169.254/latest/meta-data/")
+        with pytest.raises(AppException, match="Cloud resource access is not allowed"):
+            client.get("https://s3.amazonaws.com/bucket/key")

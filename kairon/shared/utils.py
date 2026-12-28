@@ -1854,6 +1854,8 @@ class Utility:
         event_server_url = Utility.get_event_server_url()
         request_body = {"data": payload, "cron_exp": cron_exp, "timezone": timezone, "run_at": run_at}
         logger.debug(request_body)
+        from kairon.shared.pyscript.script_auth import event_auth_headers
+
         resp = Utility.execute_http_request(
             method,
             urljoin(
@@ -1861,6 +1863,7 @@ class Utility:
                 f"/api/events/execute/{event_class}?is_scheduled={is_scheduled}",
             ),
             request_body,
+            event_auth_headers(),
             err_msg=f"Failed to trigger {event_class} event: ",
             validate_status=True,
         )
@@ -1875,9 +1878,13 @@ class Utility:
         Trigger request to delete scheduled event.
         """
         event_server_url = Utility.get_event_server_url()
+        from kairon.shared.pyscript.script_auth import event_auth_headers
+
         resp = Utility.execute_http_request(
             "DELETE",
             urljoin(event_server_url, f"/api/events/{event_id}"),
+            None,
+            event_auth_headers(),
             err_msg=f"Failed to delete scheduled event {event_id}: ",
             validate_status=True,
         )

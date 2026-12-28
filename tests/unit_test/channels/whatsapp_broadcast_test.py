@@ -1157,3 +1157,52 @@ def test_prepare_template_params_gupshup_button_preserves_sub_type_and_index():
     assert button["index"] == "1"
     assert button["parameters"] == [{"type": "text", "text": "ORD234"}]
 
+
+def test_broadcast_pyscript_blocks_cloud_and_keeps_helpers_off():
+    import textwrap
+    from kairon.shared.pyscript.safe_httpx import request as real_request
+
+    script = textwrap.dedent("""
+        blocked = False
+        try:
+            httpx.get("http://169.254.169.254/latest/meta-data")
+        except Exception as exc:
+            blocked = "Cloud resource access is not allowed" in str(exc)
+        helper_missing = False
+        try:
+            api_call
+        except NameError:
+            helper_missing = True
+        ok = httpx.get("http://203.0.113.5/ok").status_code
+    """)
+    config = {
+        "pyscript": script,
+        "pyscript_timeout": 15,
+        "template_name": "t",
+        "language_code": "en",
+    }
+    broadcast = WhatsappBroadcast("bot", "user", config, "event", "ref")
+    logged = {}
+
+    def capture(*args, **kwargs):
+        logged.update(kwargs)
+
+    class _Ok:
+        status_code = 200
+
+    def _request(method, url, **kwargs):
+        if "203.0.113.5" in str(url):
+            return _Ok()
+        return real_request(method, url, **kwargs)
+
+    with patch("kairon.shared.pyscript.safe_httpx.request", side_effect=_request), \
+         patch.object(broadcast, "initiate_broadcast", return_value=(0, [])), \
+         patch.object(broadcast, "_WhatsappBroadcast__get_template", return_value=([], None)), \
+         patch.object(MessageBroadcastProcessor, "add_event_log", side_effect=capture), \
+         patch.object(MessageBroadcastProcessor, "update_broadcast_logs_with_template"):
+        broadcast._WhatsappBroadcast__send_using_pyscript()
+
+    assert logged["blocked"] is True
+    assert logged["helper_missing"] is True
+    assert logged["ok"] == 200
+

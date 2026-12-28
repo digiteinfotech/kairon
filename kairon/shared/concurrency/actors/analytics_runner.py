@@ -2,18 +2,17 @@ import html
 import json
 import sys
 import subprocess
-from functools import partial
 from types import ModuleType
 from datetime import datetime, date
 from typing import Dict, Optional, Text, Callable
 
 import bs4
-import requests
 from RestrictedPython import compile_restricted
 from loguru import logger
 
 from kairon.exceptions import AppException
 from kairon.shared.constants import TriggerCondition
+from kairon.shared.pyscript.script_bind import bind_script_args
 
 class AnalyticsRunner():
 
@@ -46,29 +45,30 @@ class AnalyticsRunner():
             logger.exception(e)
             raise AppException(f"Validation failed: {e}")
 
-        bot = predefined_objects.get("slot", {}).get("bot")
-        user = predefined_objects.get("slot", {}).get("user")
+        slot = predefined_objects.get("slot") if isinstance(predefined_objects.get("slot"), dict) else {}
+        bot = slot.get("bot") or predefined_objects.get("bot")
+        user = slot.get("user")
 
         safe_objects = {
-            "add_data": partial(PyscriptSharedUtility.add_data, bot=bot),
-            "get_data": partial(PyscriptSharedUtility.get_data, bot=bot),
-            "delete_data": partial(PyscriptSharedUtility.delete_data, bot=bot),
-            "update_data": partial(PyscriptSharedUtility.update_data, bot=bot),
-            "add_data_analytics": partial(CallbackScriptUtility.add_data_analytics, bot=bot),
-            "get_data_analytics": partial(CallbackScriptUtility.get_data_analytics, bot=bot),
-            "mark_as_processed": partial(CallbackScriptUtility.mark_as_processed, bot=bot),
-            "update_data_analytics": partial(CallbackScriptUtility.update_data_analytics, bot=bot),
-            "delete_data_analytics": partial(CallbackScriptUtility.delete_data_analytics, bot=bot),
-            "extract_data": partial(CallbackScriptUtility.extract_data, bot=bot, user=user),
-            "process_instruction": partial(CallbackScriptUtility.process_instruction, bot=bot, user=user),
-            "create_vector_collection": partial(CallbackScriptUtility.create_vector_collection, bot=bot),
-            "send_email": partial(CallbackScriptUtility.send_email, bot=bot),
+            "add_data": bind_script_args(PyscriptSharedUtility.add_data, bot=bot),
+            "get_data": bind_script_args(PyscriptSharedUtility.get_data, bot=bot),
+            "delete_data": bind_script_args(PyscriptSharedUtility.delete_data, bot=bot),
+            "update_data": bind_script_args(PyscriptSharedUtility.update_data, bot=bot),
+            "add_data_analytics": bind_script_args(CallbackScriptUtility.add_data_analytics, bot=bot),
+            "get_data_analytics": bind_script_args(CallbackScriptUtility.get_data_analytics, bot=bot),
+            "mark_as_processed": bind_script_args(CallbackScriptUtility.mark_as_processed, bot=bot),
+            "update_data_analytics": bind_script_args(CallbackScriptUtility.update_data_analytics, bot=bot),
+            "delete_data_analytics": bind_script_args(CallbackScriptUtility.delete_data_analytics, bot=bot),
+            "extract_data": bind_script_args(CallbackScriptUtility.extract_data, bot=bot, user=user),
+            "process_instruction": bind_script_args(CallbackScriptUtility.process_instruction, bot=bot, user=user),
+            "create_vector_collection": bind_script_args(CallbackScriptUtility.create_vector_collection, bot=bot),
+            "send_email": bind_script_args(CallbackScriptUtility.send_email, bot=bot),
             "srtp_time": PyscriptUtility.srtptime,
             "srtf_time": PyscriptUtility.srtftime,
             "url_parse": PyscriptUtility.url_parse_quote_plus,
             "bs4": bs4,
             "html": html,
-            "requests": requests,
+            "httpx": None,
             "json": json,
             "__builtins__": self.allowed_builtins,
         }
