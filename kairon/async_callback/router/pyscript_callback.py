@@ -87,9 +87,9 @@ async def execute_async_action_standalone(request: Request, token: str) -> BSRes
 @router.post("/main_pyscript/execute-python")
 async def trigger_restricted_python(payload: PyscriptPayload, request: Request):
     try:
-        vals = request.headers.get(b"x-kairon-script-auth") or ()
+        vals = request.headers.get(b"authorization") or ()
         presented = vals[0].decode("utf-8", errors="ignore") if vals else ""
-        if not CallbackUtility.host_helpers_allowed(presented):
+        if not CallbackUtility.script_caller_allowed(presented, payload.predefined_objects):
             return json({"success": False, "error": "Script authentication failed"}, status=401)
         result = CallbackUtility.main_pyscript_handler({
             "source_code": payload.source_code,

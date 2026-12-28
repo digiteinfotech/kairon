@@ -55,3 +55,50 @@ def event_auth_headers() -> dict:
     if not token:
         return {}
     return {EVENT_AUTH_HEADER: token}
+
+
+def script_request_bot(predefined_objects):
+    """Bot a script run is bound to. Same lookup the script runners use."""
+    objects = predefined_objects if isinstance(predefined_objects, dict) else {}
+    slot = objects.get("slot") if isinstance(objects.get("slot"), dict) else {}
+    return slot.get("bot") or objects.get("bot") or ""
+
+
+def script_bearer_token(secret: str, bot: str = "", minutes: int = 5) -> str:
+    """Kairon JWT for the pyscript services: signed with the platform key, bot-bound, expires in minutes.
+
+    Empty when the key is unset or the public default, so the services then reject every caller.
+    """
+    if not _hmac(secret, _TAG):
+        return ""
+    from datetime import datetime, timedelta
+    from jwt import encode
+    from uuid6 import uuid7
+    from kairon import Utility
+    from kairon.shared.auth import Authentication
+    from kairon.shared.data.constant import TOKEN_TYPE
+
+    now = datetime.utcnow()
+    claims = Authentication.encrypt_token_claims({
+        "bot": bot or "", "type": TOKEN_TYPE.SCRIPT.value, "iat": now,
+        "exp": now + timedelta(minutes=minutes), "jti": str(uuid7()),
+    })
+    return encode(claims, secret, algorithm=Utility.environment["security"]["algorithm"])
+
+
+def script_bearer_ok(secret: str, authorization, bot: str = "") -> bool:
+    """True for a valid, unexpired script token whose bot matches the bot the request runs for."""
+    if not _hmac(secret, _TAG) or not isinstance(authorization, str) or not authorization.startswith("Bearer "):
+        return False
+    from jwt import decode
+    from kairon import Utility
+    from kairon.shared.auth import Authentication
+    from kairon.shared.data.constant import TOKEN_TYPE
+
+    try:
+        decoded = decode(authorization[7:].strip(), secret,
+                         algorithms=[Utility.environment["security"]["algorithm"]], options={"require": ["exp"]})
+        claims = Authentication.decrypt_token_claims(decoded["sub"])
+    except Exception:
+        return False
+    return claims.get("type") == TOKEN_TYPE.SCRIPT.value and (claims.get("bot") or "") == (bot or "")

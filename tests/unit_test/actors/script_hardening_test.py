@@ -177,25 +177,6 @@ def test_create_vector_collection_rejects_traversal():
         CallbackScriptUtility.create_vector_collection("a/../victim", "m", "u", bot="b")
 
 
-def test_evaluate_route_requires_script_auth(monkeypatch):
-    from fastapi import FastAPI
-    from starlette.testclient import TestClient
-    from kairon import Utility
-    from kairon.evaluator.router import pyscript as route
-    from kairon.shared.pyscript.script_auth import SCRIPT_HELPER_HEADER, script_helper_token
-
-    monkeypatch.setitem(Utility.environment["security"], "secret_key", "test-secret")
-    app = FastAPI()
-    app.include_router(route.router)
-    client = TestClient(app)
-    body = {"source_code": "x = 1"}
-    assert client.post("/evaluate", json=body).status_code == 401
-    assert client.post("/evaluate", json=body, headers={SCRIPT_HELPER_HEADER: "wrong"}).status_code == 401
-    with mock.patch.object(route.EvaluatorProcessor, "evaluate_pyscript", return_value={"x": 1}):
-        ok = client.post("/evaluate", json=body, headers={SCRIPT_HELPER_HEADER: script_helper_token("test-secret")})
-    assert ok.status_code == 200
-
-
 def test_analytics_timeout_kills_process_group():
     import subprocess
     from kairon.shared.concurrency.actors import analytics_runner as ar

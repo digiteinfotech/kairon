@@ -14,7 +14,7 @@ from kairon.shared.callback.data_objects import CallbackResponseType
 from kairon.shared.concurrency.actors.pyscript_runner import HOST_HELPERS
 from kairon.shared.concurrency.orchestrator import ActorOrchestrator
 from kairon.shared.constants import ActorType
-from kairon.shared.pyscript.script_auth import script_helper_token_ok
+from kairon.shared.pyscript.script_auth import script_bearer_ok, script_request_bot
 from urllib.parse import urlparse
 
 
@@ -134,11 +134,11 @@ class CallbackUtility:
         return output
 
     @staticmethod
-    def host_helpers_allowed(presented: str) -> bool:
+    def script_caller_allowed(authorization: str, predefined_objects: Dict = None) -> bool:
         from kairon import Utility
 
         secret = Utility.environment["security"]["secret_key"]
-        return script_helper_token_ok(secret, presented)
+        return script_bearer_ok(secret, authorization, script_request_bot(predefined_objects))
 
     @staticmethod
     def execute_main_pyscript(source_code: Text, predefined_objects: Dict = None, bind_host_helpers: bool = True):

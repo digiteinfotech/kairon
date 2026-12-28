@@ -21,6 +21,28 @@ def setup():
     connect(**Utility.mongoengine_connection(Utility.environment['database']["url"]))
 
 
+BOT = "5f50fd0a56b698ca10d35d2e"
+
+
+@pytest.fixture(autouse=True)
+def current_user():
+    """/evaluate uses Kairon user auth; most tests stand in for an authorised user."""
+    from kairon.shared.auth import Authentication
+
+    app.dependency_overrides[Authentication.get_current_user_and_bot] = lambda: object()
+    yield
+    app.dependency_overrides.clear()
+
+
+def test_evaluate_requires_kairon_authentication():
+    app.dependency_overrides.clear()
+    response = client.post(f"/{BOT}/evaluate", json={"source_code": "x = 1"})
+    assert response.status_code == 401
+    response = client.post(f"/{BOT}/evaluate", json={"source_code": "x = 1"},
+                           headers={"Authorization": "Bearer not-a-token"})
+    assert response.status_code == 401
+
+
 def test_index():
     response = client.get("/")
     actual = response.json()
@@ -39,7 +61,7 @@ def test_run_pyscript_with_assertion_error(mock_evaluate_pyscript):
     print(total)
     """
     mock_evaluate_pyscript.side_effect = AssertionError("Assertion error")
-    response = client.post("/evaluate", json={"source_code": script})
+    response = client.post(f"/{BOT}/evaluate", json={"source_code": script})
     actual = response.json()
     assert actual == {'success': False, 'message': 'Assertion error', 'data': None, 'error_code': 422}
 
@@ -56,7 +78,7 @@ def test_run_pyscript_with_app_does_not_exist_exception(mock_evaluate_pyscript):
     print(total)
     """
     mock_evaluate_pyscript.side_effect = DoesNotExist("The requested item does not exist")
-    response = client.post("/evaluate", json={"source_code": script})
+    response = client.post(f"/{BOT}/evaluate", json={"source_code": script})
     actual = response.json()
     assert actual == {'success': False, 'message': 'The requested item does not exist', 'data': None, 'error_code': 422}
 
@@ -74,7 +96,7 @@ def test_run_pyscript_with_pymongo_exception(mock_evaluate_pyscript):
     """
     mock_evaluate_pyscript.side_effect = PyMongoError("An error occurred while processing the database request. "
                                                       "Please try again later or contact support for assistance.")
-    response = client.post("/evaluate", json={"source_code": script})
+    response = client.post(f"/{BOT}/evaluate", json={"source_code": script})
     actual = response.json()
     assert actual == {'success': False, 'message': 'An error occurred while processing the database request. '
                                                    'Please try again later or contact support for assistance.',
@@ -94,7 +116,7 @@ def test_run_pyscript_with_app_validation_exception(mock_evaluate_pyscript):
     """
     mock_evaluate_pyscript.side_effect = ValidationError("Validation failed. "
                                                          "Please check your input data for errors and try again.")
-    response = client.post("/evaluate", json={"source_code": script})
+    response = client.post(f"/{BOT}/evaluate", json={"source_code": script})
     actual = response.json()
     assert actual == {'success': False, 'message': 'Validation failed. '
                                                    'Please check your input data for errors and try again.',
@@ -114,7 +136,7 @@ def test_run_pyscript_with_mongoengine_operation_exception(mock_evaluate_pyscrip
     """
     mock_evaluate_pyscript.side_effect = OperationError("An error occurred while processing the operation. "
                                                         "Please try again later or contact support for assistance.")
-    response = client.post("/evaluate", json={"source_code": script})
+    response = client.post(f"/{BOT}/evaluate", json={"source_code": script})
     actual = response.json()
     assert actual == {'success': False, 'message': 'An error occurred while processing the operation. '
                                                    'Please try again later or contact support for assistance.',
@@ -134,7 +156,7 @@ def test_run_pyscript_with_mongoengine_not_registered_exception(mock_evaluate_py
     """
     mock_evaluate_pyscript.side_effect = NotRegistered("An unexpected error occurred. The requested resource "
                                                        "or operation is not registered or supported.")
-    response = client.post("/evaluate", json={"source_code": script})
+    response = client.post(f"/{BOT}/evaluate", json={"source_code": script})
     actual = response.json()
     assert actual == {'success': False, 'message': 'An unexpected error occurred. The requested resource or '
                                                    'operation is not registered or supported.',
@@ -155,7 +177,7 @@ def test_run_pyscript_with_mongoengine_invalid_document_exception(mock_evaluate_
     mock_evaluate_pyscript.side_effect = InvalidDocumentError("The submitted data is invalid. "
                                                               "Please review your input and ensure it meets "
                                                               "the required format and constraints.")
-    response = client.post("/evaluate", json={"source_code": script})
+    response = client.post(f"/{BOT}/evaluate", json={"source_code": script})
     actual = response.json()
     assert actual == {'success': False, 'message': 'The submitted data is invalid. Please review your input and '
                                                    'ensure it meets the required format and constraints.',
@@ -176,7 +198,7 @@ def test_run_pyscript_with_mongoengine_lookup_exception(mock_evaluate_pyscript):
     mock_evaluate_pyscript.side_effect = LookUpError("An unexpected data lookup error occurred.")
     predefined_objects = {'sender_id': 'default', 'user_message': 'get intents',
                           'slot': {"bot": "5f50fd0a56b698ca10d35d2e", "location": "Bangalore", "langauge": "Kannada"}}
-    response = client.post("/evaluate", json={"source_code": script, "predefined_objects": predefined_objects})
+    response = client.post(f"/{BOT}/evaluate", json={"source_code": script, "predefined_objects": predefined_objects})
     actual = response.json()
     assert actual == {'success': False, 'message': 'An unexpected data lookup error occurred.',
                       'data': None, 'error_code': 422}
@@ -197,7 +219,7 @@ def test_run_pyscript_with_mongoengine_multiple_objects_exception(mock_evaluate_
         "Multiple matching records found when only one was expected.")
     predefined_objects = {'sender_id': 'default', 'user_message': 'get intents',
                           'slot': {"bot": "5f50fd0a56b698ca10d35d2e", "location": "Bangalore", "langauge": "Kannada"}}
-    response = client.post("/evaluate", json={"source_code": script, "predefined_objects": predefined_objects})
+    response = client.post(f"/{BOT}/evaluate", json={"source_code": script, "predefined_objects": predefined_objects})
     actual = response.json()
     assert actual == {'success': False, 'message': 'Multiple matching records found when only one was expected.',
                       'data': None, 'error_code': 422}
@@ -218,7 +240,7 @@ def test_run_pyscript_with_mongoengine_invalid_query_exception(mock_evaluate_pys
         "Invalid query error occurred while processing the request.")
     predefined_objects = {'sender_id': 'default', 'user_message': 'get intents',
                           'slot': {"bot": "5f50fd0a56b698ca10d35d2e", "location": "Bangalore", "langauge": "Kannada"}}
-    response = client.post("/evaluate", json={"source_code": script, "predefined_objects": predefined_objects})
+    response = client.post(f"/{BOT}/evaluate", json={"source_code": script, "predefined_objects": predefined_objects})
     actual = response.json()
     assert actual == {'success': False, 'message': 'Invalid query error occurred while processing the request.',
                       'data': None, 'error_code': 422}
@@ -238,7 +260,7 @@ def test_run_pyscript_with_app_exception(mock_evaluate_pyscript):
     mock_evaluate_pyscript.side_effect = AppException("Failed to execute the URL")
     predefined_objects = {'sender_id': 'default', 'user_message': 'get intents',
                           'slot': {"bot": "5f50fd0a56b698ca10d35d2e", "location": "Bangalore", "langauge": "Kannada"}}
-    response = client.post("/evaluate", json={"source_code": script, "predefined_objects": predefined_objects})
+    response = client.post(f"/{BOT}/evaluate", json={"source_code": script, "predefined_objects": predefined_objects})
     actual = response.json()
     assert actual == {'success': False, 'message': 'Failed to execute the URL', 'data': None, 'error_code': 422}
 
@@ -251,7 +273,7 @@ def test_run_pyscript_with_source_code_empty():
         "predefined_objects": predefined_objects
     }
     response = client.post(
-        url=f"/evaluate",
+        url=f"/{BOT}/evaluate",
         json=request_body
     )
     actual = response.json()
@@ -268,7 +290,7 @@ def test_run_pyscript_with_source_code_none():
         "predefined_objects": predefined_objects
     }
     response = client.post(
-        url=f"/evaluate",
+        url=f"/{BOT}/evaluate",
         json=request_body
     )
     actual = response.json()
@@ -291,7 +313,7 @@ def test_run_pyscript():
         "source_code": script, "predefined_objects": {"slot": {}}
     }
     response = client.post(
-        url=f"/evaluate",
+        url=f"/{BOT}/evaluate",
         json=request_body
     )
     actual = response.json()
@@ -318,7 +340,7 @@ def test_run_pyscript_with_predefined_objects():
         "predefined_objects": predefined_objects
     }
     response = client.post(
-        url=f"/evaluate",
+        url=f"/{BOT}/evaluate",
         json=request_body
     )
     actual = response.json()
@@ -344,7 +366,7 @@ def test_run_pyscript_with_script_errors():
         "predefined_objects": predefined_objects
     }
     response = client.post(
-        url=f"/evaluate",
+        url=f"/{BOT}/evaluate",
         json=request_body
     )
     actual = response.json()
@@ -367,7 +389,7 @@ def test_run_pyscript_with_interpreter_error():
         "predefined_objects": predefined_objects
     }
     response = client.post(
-        url=f"/evaluate",
+        url=f"/{BOT}/evaluate",
         json=request_body
     )
     actual = response.json()

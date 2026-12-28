@@ -825,12 +825,12 @@ class ActionUtility:
             result = lambda_response["Payload"].get('body')
         else:
             callback_url=Utility.environment['async_callback_action']['pyscript']['url']
-            from kairon.shared.pyscript.script_auth import SCRIPT_HELPER_HEADER, script_helper_token
+            from kairon.shared.pyscript.script_auth import script_bearer_token, script_request_bot
 
             headers = {"Content-Type": "application/json"}
-            token = script_helper_token(Utility.environment["security"]["secret_key"])
+            token = script_bearer_token(Utility.environment["security"]["secret_key"], script_request_bot(context))
             if token:
-                headers[SCRIPT_HELPER_HEADER] = token
+                headers["Authorization"] = f"Bearer {token}"
             resp = Utility.execute_http_request(
                 "POST",
                 http_url=callback_url,

@@ -211,6 +211,7 @@ class TOKEN_TYPE(str, Enum):
     REFRESH = "refresh"
     DATA_INTEGRATION = "data_integration"
     STORE_PAGE = "store_page"
+    SCRIPT = "script"
 
 
 class ModelTestType(str, Enum):

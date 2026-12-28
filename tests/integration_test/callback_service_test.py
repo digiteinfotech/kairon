@@ -673,7 +673,10 @@ async def test_execute_python_success(mock_handler):
     # Simulate response from handler
     mock_handler.return_value = {"output": "Execution successful", "success": True}
 
-    response = await client.post("/main_pyscript/execute-python", content=JSONContent(payload))
+    with patch.dict(Utility.environment["security"], {"secret_key": "test-secret"}):
+        from kairon.shared.pyscript.script_auth import script_bearer_token
+        response = await client.post("/main_pyscript/execute-python", content=JSONContent(payload),
+                                     headers={"Authorization": f"Bearer {script_bearer_token('test-secret')}"})
     json_response = await response.json()
     print(json_response)
 
@@ -696,7 +699,10 @@ async def test_execute_python_failure(mock_handler):
     # Simulate exception from handler
     mock_handler.side_effect = Exception("Restricted execution error")
     print(app.router.routes)
-    response = await client.post("/main_pyscript/execute-python", content=JSONContent(payload))
+    with patch.dict(Utility.environment["security"], {"secret_key": "test-secret"}):
+        from kairon.shared.pyscript.script_auth import script_bearer_token
+        response = await client.post("/main_pyscript/execute-python", content=JSONContent(payload),
+                                     headers={"Authorization": f"Bearer {script_bearer_token('test-secret')}"})
     json_response = await response.json()
     print(json_response)
 

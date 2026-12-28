@@ -1,19 +1,18 @@
-from fastapi import APIRouter, Header, HTTPException
+from fastapi import APIRouter, Security
 
 from kairon.api.models import Response
 from kairon.evaluator.models import EvaluatorRequest
 from kairon.evaluator.processor import EvaluatorProcessor
-from kairon.shared.pyscript.script_auth import SCRIPT_HELPER_HEADER, script_helper_token_ok
+from kairon.shared.auth import Authentication
+from kairon.shared.constants import CHAT_ACCESS
+from kairon.shared.models import User
 
 router = APIRouter()
 
 
-@router.post("/evaluate", response_model=Response)
-def run_pyscript(request_data: EvaluatorRequest,
-                 x_kairon_script_auth: str = Header(default="", alias=SCRIPT_HELPER_HEADER)):
-    from kairon.shared.utils import Utility
-    if not script_helper_token_ok(Utility.environment["security"]["secret_key"], x_kairon_script_auth):
-        raise HTTPException(status_code=401, detail="Script authentication failed")
+@router.post("/{bot}/evaluate", response_model=Response)
+def run_pyscript(bot: str, request_data: EvaluatorRequest,
+                 current_user: User = Security(Authentication.get_current_user_and_bot, scopes=CHAT_ACCESS)):
     response = EvaluatorProcessor.evaluate_pyscript(source_code=request_data.source_code,
                                                     predefined_objects=request_data.predefined_objects)
     return Response(data=response)

@@ -3,6 +3,7 @@ import re
 import textwrap
 
 import pytest
+from unittest.mock import patch
 from mongoengine import connect
 
 from kairon import Utility
@@ -66,3 +67,20 @@ class TestEvaluatorProcessor:
         script = textwrap.dedent(script)
         with pytest.raises(AppException, match=re.escape('Script execution error: ("Line 2: SyntaxError: expected \':\' at statement: \'for i in 10\'",)')):
             EvaluatorProcessor.evaluate_pyscript(source_code=script, predefined_objects={"slot": {}})
+
+
+def test_script_bearer_token_binds_bot_and_expires():
+    from datetime import datetime, timedelta
+    import kairon.shared.auth  # noqa: F401  first import reloads the environment
+    from kairon.shared.pyscript.script_auth import script_bearer_ok, script_bearer_token
+
+    os.environ["system_file"] = "./tests/testing_data/system.yaml"
+    Utility.load_environment()
+    token = script_bearer_token("test-secret", "bot-a")
+    assert script_bearer_ok("test-secret", f"Bearer {token}", "bot-a")
+    assert not script_bearer_ok("test-secret", f"Bearer {token}", "bot-b")
+    assert not script_bearer_ok("other-secret", f"Bearer {token}", "bot-a")
+    assert not script_bearer_ok("test-secret", token, "bot-a")
+    assert script_bearer_token("", "bot-a") == ""
+    expired = script_bearer_token("test-secret", "bot-a", minutes=-1)
+    assert not script_bearer_ok("test-secret", f"Bearer {expired}", "bot-a")
