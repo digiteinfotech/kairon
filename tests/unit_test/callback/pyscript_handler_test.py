@@ -4506,18 +4506,12 @@ def test_extract_data_payload_structure():
 
 
 def test_process_instruction_embedding():
-    mock_secret = MagicMock()
-    mock_secret.api_key = "encrypted"
-
-    mock_qs = MagicMock()
-    mock_qs.first.return_value = mock_secret
-
     fake_response = MagicMock()
     fake_response.json.return_value = {"embedding": [1, 2, 3]}
     fake_response.raise_for_status = MagicMock()
 
-    with patch("kairon.shared.admin.data_objects.LLMSecret.objects", return_value=mock_qs) as mock_objects, \
-         patch("kairon.shared.utils.Utility.decrypt_message", return_value="decrypted_key"), \
+    with patch("kairon.shared.pyscript.callback_pyscript_utils.Sysadmin.get_llm_secret",
+               return_value={"api_key": "decrypted_key"}) as mock_secret, \
          patch("requests.request", return_value=fake_response), \
          patch("kairon.shared.utils.Utility.environment", {"llm": {"url": "http://fake-llm"}}):
 
@@ -4530,25 +4524,17 @@ def test_process_instruction_embedding():
             user="test_user"
         )
 
-        mock_objects.assert_called_once_with(llm_type="openrouter", bot="bot123")
+        mock_secret.assert_called_once_with("openrouter", "bot123")
         assert "embeddings" in result
         assert result["embeddings"] == {"embedding": [1, 2, 3]}
 
 def test_process_instruction_completion():
-    from kairon.shared.admin.data_objects import LLMSecret
-
-    mock_secret = MagicMock()
-    mock_secret.api_key = "encrypted"
-
-    mock_qs = MagicMock()
-    mock_qs.first.return_value = mock_secret
-
     fake_response = MagicMock()
     fake_response.json.return_value = {"formatted_response": "summary result"}
     fake_response.raise_for_status = MagicMock()
 
-    with patch("kairon.shared.admin.data_objects.LLMSecret.objects", return_value=mock_qs) as mock_objects, \
-            patch("kairon.shared.utils.Utility.decrypt_message", return_value="decrypted_key"), \
+    with patch("kairon.shared.pyscript.callback_pyscript_utils.Sysadmin.get_llm_secret",
+               return_value={"api_key": "decrypted_key"}) as mock_secret, \
             patch("requests.request", return_value=fake_response), \
             patch("kairon.shared.utils.Utility.environment", {"llm": {"url": "http://fake-llm"}}):
         result = CallbackScriptUtility.process_instruction(
@@ -4560,7 +4546,7 @@ def test_process_instruction_completion():
             user="test_user"
         )
 
-        mock_objects.assert_called_once_with(llm_type="openrouter", bot="bot123")
+        mock_secret.assert_not_called()
         assert result == "summary result"
 
 PROCESS_INSTRUCTION_PATH = "kairon.shared.pyscript.callback_pyscript_utils.CallbackScriptUtility.process_instruction"

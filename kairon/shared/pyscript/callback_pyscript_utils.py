@@ -523,12 +523,8 @@ class CallbackScriptUtility:
     @staticmethod
     def process_instruction(data_list, prompt, operation_type, model_id, llm_type: str = "openrouter",
                             bot: str = None, user: str = None):
-        from kairon.shared.admin.data_objects import LLMSecret
-
-        api_key = Sysadmin.get_llm_secret(llm_type, bot)["api_key"]
-
         if operation_type == "embedding":
-
+            api_key = Sysadmin.get_llm_secret(llm_type, bot)["api_key"]
             llm_server_url = Utility.environment['llm']['url']
             payload = {
                 "text": data_list,
