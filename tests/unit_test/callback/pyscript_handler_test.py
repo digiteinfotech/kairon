@@ -4516,7 +4516,7 @@ def test_process_instruction_embedding():
     fake_response.json.return_value = {"embedding": [1, 2, 3]}
     fake_response.raise_for_status = MagicMock()
 
-    with patch("kairon.shared.admin.data_objects.LLMSecret.objects", return_value=mock_qs), \
+    with patch("kairon.shared.admin.data_objects.LLMSecret.objects", return_value=mock_qs) as mock_objects, \
          patch("kairon.shared.utils.Utility.decrypt_message", return_value="decrypted_key"), \
          patch("requests.request", return_value=fake_response), \
          patch("kairon.shared.utils.Utility.environment", {"llm": {"url": "http://fake-llm"}}):
@@ -4530,6 +4530,7 @@ def test_process_instruction_embedding():
             user="test_user"
         )
 
+        mock_objects.assert_called_once_with(llm_type="openrouter", bot="bot123")
         assert "embeddings" in result
         assert result["embeddings"] == {"embedding": [1, 2, 3]}
 
@@ -4546,7 +4547,7 @@ def test_process_instruction_completion():
     fake_response.json.return_value = {"formatted_response": "summary result"}
     fake_response.raise_for_status = MagicMock()
 
-    with patch("kairon.shared.admin.data_objects.LLMSecret.objects", return_value=mock_qs), \
+    with patch("kairon.shared.admin.data_objects.LLMSecret.objects", return_value=mock_qs) as mock_objects, \
             patch("kairon.shared.utils.Utility.decrypt_message", return_value="decrypted_key"), \
             patch("requests.request", return_value=fake_response), \
             patch("kairon.shared.utils.Utility.environment", {"llm": {"url": "http://fake-llm"}}):
@@ -4559,6 +4560,7 @@ def test_process_instruction_completion():
             user="test_user"
         )
 
+        mock_objects.assert_called_once_with(llm_type="openrouter", bot="bot123")
         assert result == "summary result"
 
 PROCESS_INSTRUCTION_PATH = "kairon.shared.pyscript.callback_pyscript_utils.CallbackScriptUtility.process_instruction"

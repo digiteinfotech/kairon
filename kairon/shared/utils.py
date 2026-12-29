@@ -2177,6 +2177,14 @@ class Utility:
             return ["openrouter", "openai", "anthropic"]
 
     @staticmethod
+    def get_bot_llm_provider(bot: str) -> str:
+        from kairon.shared.data.data_objects import BotSettings
+        settings = BotSettings.objects(bot=bot).only("llm_settings").first()
+        if settings and settings.llm_settings and settings.llm_settings.provider:
+            return settings.llm_settings.provider
+        return DEFAULT_LLM
+
+    @staticmethod
     def get_default_llm_hyperparameters():
         return Utility.get_llm_hyperparameters(DEFAULT_LLM)
 

@@ -12320,7 +12320,7 @@ def test_bot_response_action_rephrase_enabled():
     user = "test_user"
     BotSettings(rephrase_response=True, bot=bot, user=user).save()
     llm_secret = LLMSecret(
-        llm_type="openrouter",
+        llm_type="openai",
         api_key="uditpandey",
         models=["gpt-3.5-turbo"],
         bot=bot,
@@ -12473,12 +12473,13 @@ def test_bot_response_action_rephrase_enabled():
 
 @responses.activate
 def test_bot_response_action_rephrase_failure():
+
     action_name = 'utter_greet'
     bot = "5f50fd0a56b698ca10d35d2i"
     user = "test_user"
     BotSettings(rephrase_response=True, bot=bot, user=user).save()
     llm_secret = LLMSecret(
-        llm_type="openrouter",
+        llm_type="openai",
         api_key="uditpandey",
         models=["gpt-3.5-turbo"],
         bot=bot,

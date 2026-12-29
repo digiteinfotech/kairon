@@ -65,7 +65,8 @@ class PyscriptUtility:
             tokens = tokenizer.encode(text)[:embedding_ctx_length]
             truncated_texts.append(tokenizer.decode(tokens))
 
-        llm_secret = Sysadmin.get_llm_secret(llm_type=DEFAULT_LLM, bot=bot)
+        provider = Utility.get_bot_llm_provider(bot)
+        llm_secret = Sysadmin.get_llm_secret(llm_type=provider, bot=bot)
 
         body = {
             "text": texts,
@@ -78,7 +79,7 @@ class PyscriptUtility:
         }
 
         timeout = Utility.environment["llm"].get("request_timeout", 30)
-        url = f"{Utility.environment['llm']['url']}/{parse.quote(bot)}/aembedding/{DEFAULT_LLM}"
+        url = f"{Utility.environment['llm']['url']}/{parse.quote(bot)}/aembedding/{provider}"
         response = requests.request(
             method="POST",
             url=url,

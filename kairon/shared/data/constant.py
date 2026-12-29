@@ -266,6 +266,8 @@ QDRANT_SUFFIX = "_faq_embd"
 class ExcludedLLMTypes(str, Enum):
     openrouter = "openrouter"
 
+SELF_EMBEDDING_LLM_TYPES = {DEFAULT_LLM, "openai", "azure"}
+
 
 class AuditlogActions(str, Enum):
     SAVE = "save"

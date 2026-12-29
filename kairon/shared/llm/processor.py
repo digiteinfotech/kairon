@@ -20,7 +20,7 @@ from kairon.shared.admin.data_objects import LLMSecret, LLMMetadata
 from kairon.shared.admin.processor import Sysadmin
 from kairon.shared.cognition.data_objects import CognitionData, CognitionSchema
 from kairon.shared.cognition.processor import CognitionDataProcessor
-from kairon.shared.data.constant import DEFAULT_LLM, ExcludedLLMTypes
+from kairon.shared.data.constant import DEFAULT_LLM, SELF_EMBEDDING_LLM_TYPES
 from kairon.shared.data.constant import DEFAULT_SYSTEM_PROMPT, DEFAULT_CONTEXT_PROMPT
 from kairon.shared.llm.base import LLMBase
 from kairon.shared.llm.data_objects import LLMLogs
@@ -47,10 +47,13 @@ class LLMProcessor(LLMBase):
         # self.vectors_config = {}
         # self.sparse_vectors_config = {}
         self.llm_secret = Sysadmin.get_llm_secret(llm_type, bot)
-        if llm_type not in {DEFAULT_LLM, "openai", *(e.value for e in ExcludedLLMTypes)}:
-            self.llm_secret_embedding = Sysadmin.get_llm_secret(DEFAULT_LLM, bot)
-        else:
+        if llm_type in SELF_EMBEDDING_LLM_TYPES:
             self.llm_secret_embedding = self.llm_secret
+        else:
+            try:
+                self.llm_secret_embedding = Sysadmin.get_llm_secret(DEFAULT_LLM, bot)
+            except AppException:
+                self.llm_secret_embedding = Sysadmin.get_llm_secret("openai", bot)
         self.tokenizer = get_encoding("cl100k_base")
         self.EMBEDDING_CTX_LENGTH = 8191
         self.__logs = []

@@ -2933,6 +2933,75 @@ class TestLLM:
             Qdrant(bot="test_bot", collection_name="test_collection", llm_settings={})
         mock_llm_2.assert_called_with("test_bot", DEFAULT_LLM)
 
+    def test_llm_processor_azure_and_anthropic_fallback_without_openrouter(self):
+        LLMSecret.objects.delete()
+        bot = str(ObjectId())
+        LLMSecret(
+            llm_type="azure",
+            api_key="azure_api_key",
+            models=["gpt-4.1-mini"],
+            bot=bot,
+            user="creator@demo.com"
+        ).save()
+        LLMSecret(
+            llm_type="openai",
+            api_key="openai_api_key",
+            models=["gpt-4.1-mini"],
+            bot=bot,
+            user="creator@demo.com"
+        ).save()
+        LLMSecret(
+            llm_type="anthropic",
+            api_key="anthropic_api_key",
+            models=["gpt-4.1-mini"],
+            bot=bot,
+            user="creator@demo.com"
+        ).save()
+        azure_processor = LLMProcessor(bot, "azure")
+        anthropic_processor = LLMProcessor(bot, "anthropic")
+        assert azure_processor.llm_type == "azure"
+        assert azure_processor.llm_secret_embedding == azure_processor.llm_secret
+        assert anthropic_processor.llm_secret_embedding["api_key"] == "openai_api_key"
+        LLMSecret.objects.delete()
+
+    def test_get_bot_llm_provider_returns_configured_or_default(self):
+        from kairon.shared.data.data_objects import BotSettings, LLMSettings
+        bot = str(ObjectId())
+        assert Utility.get_bot_llm_provider(bot) == DEFAULT_LLM
+        BotSettings(
+            bot=bot,
+            user="creator@demo.com",
+            llm_settings=LLMSettings(provider="openai")
+        ).save()
+        assert Utility.get_bot_llm_provider(bot) == "openai"
+        BotSettings.objects(bot=bot).delete()
+
+    def test_pyscript_get_embedding_uses_bot_configured_provider(self):
+        from kairon.shared.concurrency.actors.utils import PyscriptUtility
+        from kairon.shared.data.data_objects import BotSettings, LLMSettings
+        bot = str(ObjectId())
+        BotSettings(
+            bot=bot,
+            user="creator@demo.com",
+            llm_settings = LLMSettings(provider="openai")
+        ).save()
+        LLMSecret(
+            llm_type="openai",
+            api_key="openai_api_key",
+            models=["gpt-4.1-mini"],
+            bot=bot,
+            user="creator@demo.com"
+        ).save()
+        mock_response = MagicMock()
+        mock_response.status_code = 200
+        mock_response.json.return_value = [[0.1, 0.2]]
+        with patch("kairon.shared.concurrency.actors.utils.requests.request", return_value=mock_response) as mock_req:
+            result = PyscriptUtility.get_embedding("hello", "creator@demo.com", bot, "test")
+        assert result == [0.1, 0.2]
+        assert mock_req.call_args.kwargs["url"].endswith(f"/{bot}/aembedding/openai")
+        BotSettings.objects(bot=bot).delete()
+        LLMSecret.objects.delete()
+
 # ============================================================
 # Request ID — LLMProcessor payloads
 # ============================================================

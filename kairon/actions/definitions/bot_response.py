@@ -70,7 +70,7 @@ class ActionKaironBotResponse(ActionsBase):
             text_response = random.choice(static_response)
             text_response = text_response.get('text')
             if static_response and bot_settings['rephrase_response'] and not ActionUtility.is_empty(text_response):
-                raw_resp, rephrased_message = ActionUtility.trigger_rephrase(self.bot, DEFAULT_LLM, text_response)
+                raw_resp, rephrased_message = ActionUtility.trigger_rephrase(self.bot, "openai", text_response)
                 if rephrased_message:
                     is_rephrased = True
                     bot_response = {"text": rephrased_message}

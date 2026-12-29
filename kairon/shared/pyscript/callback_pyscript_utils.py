@@ -523,7 +523,7 @@ class CallbackScriptUtility:
                             bot: str = None, user: str = None):
         from kairon.shared.admin.data_objects import LLMSecret
 
-        doc = LLMSecret.objects(llm_type="openrouter").first()
+        doc = LLMSecret.objects(llm_type=llm_type, bot=bot).first()
         api_key = Utility.decrypt_message(doc.api_key)
 
         if operation_type == "embedding":

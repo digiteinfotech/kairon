@@ -547,7 +547,7 @@ class CognitionDataProcessor:
         CognitionSchema.objects(bot=bot, collection_name=collection_name).delete()
         logger.info(f"Deleted schema of collection '{collection_name}' from MongoDB.")
 
-        llm_processor = LLMProcessor(bot, DEFAULT_LLM)
+        llm_processor = LLMProcessor(bot, Utility.get_bot_llm_provider(bot))
         suffix = "_faq_embd"
         qdrant_collection = f"{bot}_{collection_name}{suffix}"
 
@@ -712,7 +712,7 @@ class CognitionDataProcessor:
         """
 
         from kairon.shared.llm.processor import LLMProcessor
-        llm_processor = LLMProcessor(bot, DEFAULT_LLM)
+        llm_processor = LLMProcessor(bot, Utility.get_bot_llm_provider(bot))
         suffix = "_faq_embd"
         qdrant_collection = f"{bot}_{collection_name}{suffix}" if collection_name else f"{bot}{suffix}"
 
@@ -826,13 +826,10 @@ class CognitionDataProcessor:
         """
 
         from kairon.shared.llm.processor import LLMProcessor
-        llm_processor = LLMProcessor(bot, DEFAULT_LLM)
         EmbeddingMetaData = CognitionSchema.objects(bot=bot, collection_name=collection_name).first()
         training_needed = EmbeddingMetaData.schema_metadata.training_needed if EmbeddingMetaData else True
-        if not training_needed:
-            llm_processor.llm_type = "openrouter"
-            llm_processor.llm_secret = Sysadmin.get_llm_secret("openrouter", bot)
-            llm_processor.llm_secret_embedding = llm_processor.llm_secret
+        provider = "openrouter" if not training_needed else Utility.get_bot_llm_provider(bot)
+        llm_processor = LLMProcessor(bot, provider)
         suffix = "_faq_embd"
         qdrant_collection = f"{bot}_{collection_name}{suffix}" if collection_name else f"{bot}{suffix}"
 
