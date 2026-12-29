@@ -23,27 +23,24 @@ from kairon.shared.pyscript.script_auth import (  # noqa: E402
     event_auth_headers,
     event_auth_token,
     event_auth_token_ok,
-    script_helper_token,
-    script_helper_token_ok,
 )
 from kairon.shared.pyscript.shared_pyscript_utils import PyscriptSharedUtility  # noqa: E402
 
 
-def test_event_auth_token_vector():
+def test_event_auth_token_vector(monkeypatch):
     token = event_auth_token("test-secret")
     assert token == "1eb55d2e608cb6159b9b95236c1e8dcd588e32464008297696e382f613c83d7f"
-    assert token != script_helper_token("test-secret")
     assert event_auth_token("") == ""
-    public = "b9d01861392757c66daaf1f214268e2739a5baac935071d06e2ea71a66dc5bcd"
-    assert event_auth_token(public) == ""
-    assert script_helper_token(public) == ""
-    assert event_auth_token("  " + public + "\n") == ""
-    assert not event_auth_token_ok(public, token)
-    assert not script_helper_token_ok(public, script_helper_token("test-secret"))
+    assert event_auth_token("  \n") == ""
+    assert event_auth_token_ok("test-secret", token)
+    assert not event_auth_token_ok("other-secret", token)
+    monkeypatch.setitem(Utility.environment["security"], "secret_key", "")
     assert event_auth_headers() == {}
+    monkeypatch.setitem(Utility.environment["security"], "secret_key", "test-secret")
+    assert event_auth_headers() == {EVENT_AUTH_HEADER: token}
 
 
-def test_event_routes_reject_missing_and_script_helper_tokens(monkeypatch):
+def test_event_routes_reject_missing_and_wrong_tokens(monkeypatch):
     client = TestClient(app)
     secret = "test-secret"
     monkeypatch.setitem(Utility.environment["security"], "secret_key", secret)
@@ -53,7 +50,7 @@ def test_event_routes_reject_missing_and_script_helper_tokens(monkeypatch):
 
     helper = client.delete(
         "/api/events/abc123",
-        headers={EVENT_AUTH_HEADER: script_helper_token(secret)},
+        headers={EVENT_AUTH_HEADER: event_auth_token("another-secret")},
     )
     assert helper.json()["success"] is False
 

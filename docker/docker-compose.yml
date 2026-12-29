@@ -98,26 +98,6 @@ services:
     networks:
       - chatbotnetwork
 
-  kairon-script-executor:
-    image: kairon
-    container_name: kairon-script-executor
-    hostname: kairon-script-executor
-    command:
-      - uvicorn
-      - kairon.evaluator.main:app
-      - --host
-      - 0.0.0.0
-      - --port
-      - "8087"
-      - --no-server-header
-      - --no-access-log
-    ports:
-      - 8087:8087
-    environment:
-      TRACKER_URL: "mongodb://mongo:27017/kairon"
-    networks:
-      - chatbotnetwork
-
   kairon-history-server:
     image: kairon
     container_name: kairon-history-server

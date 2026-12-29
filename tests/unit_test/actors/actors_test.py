@@ -1189,52 +1189,39 @@ def test_execute_script_opts_into_host_helpers():
 
 def test_execute_python_route_rejects_unsigned_callers():
     import asyncio
+    from datetime import datetime, timedelta
     from kairon import Utility
     from kairon.async_callback.router.pyscript_callback import trigger_restricted_python
     from kairon.async_callback.utils import CallbackUtility
-    from kairon.shared.pyscript.script_auth import script_bearer_token
+    from kairon.shared.auth import Authentication
+    from kairon.shared.data.constant import TOKEN_TYPE
 
     os.environ["system_file"] = "./tests/testing_data/system.yaml"
     Utility.load_environment()
-    saved_secret = Utility.environment["security"]["secret_key"]
-    Utility.environment["security"]["secret_key"] = "test-secret"
     payload = MagicMock()
     payload.source_code = "x = 1"
-    payload.predefined_objects = {"bot": "attacker", "host_helpers": True}
+    payload.predefined_objects = {"bot": "mine", "host_helpers": True}
+
+    def request_with(bot, token_type=TOKEN_TYPE.DYNAMIC.value, minutes=5):
+        now = datetime.utcnow()
+        token = Authentication.create_access_token(
+            data={"bot": bot, "iat": now, "exp": now + timedelta(minutes=minutes)}, token_type=token_type)
+        req = MagicMock()
+        req.headers.get.return_value = (f"Bearer {token}".encode(),)
+        return req
 
     unsigned = MagicMock()
     unsigned.headers.get.return_value = ()
-    signed = MagicMock()
-    token = script_bearer_token(Utility.environment["security"]["secret_key"], "attacker")
-    signed.headers.get.return_value = (f"Bearer {token}".encode(),)
-    other_bot = MagicMock()
-    other_bot.headers.get.return_value = (f"Bearer {script_bearer_token('test-secret', 'victim')}".encode(),)
 
-    try:
-        with patch.object(CallbackUtility, "main_pyscript_handler", return_value={"statusCode": 200}) as handler:
-            denied = asyncio.run(trigger_restricted_python(payload, unsigned))
-            assert denied.status == 401
-            handler.assert_not_called()
-            assert asyncio.run(trigger_restricted_python(payload, other_bot)).status == 401
-            handler.assert_not_called()
-            asyncio.run(trigger_restricted_python(payload, signed))
-            handler.assert_called_once()
-    finally:
-        Utility.environment["security"]["secret_key"] = saved_secret
-
-
-def test_script_helper_token_vector():
-    from kairon.shared.pyscript.script_auth import script_helper_token, script_helper_token_ok
-
-    token = script_helper_token("test-secret")
-    assert token == "2d299c57ddb8474fa8f2ec10f30d0ad43e59cca48d54276311ddbdd5f886f74a"
-    assert script_helper_token_ok("test-secret", token)
-    assert not script_helper_token_ok("test-secret", "true")
-    assert not script_helper_token_ok("", token)
-    assert not script_helper_token_ok("test-secret", "")
-    public = "b9d01861392757c66daaf1f214268e2739a5baac935071d06e2ea71a66dc5bcd"
-    assert script_helper_token(public) == ""
-    assert not script_helper_token_ok(public, token)
+    with patch.object(CallbackUtility, "main_pyscript_handler", return_value={"statusCode": 200}) as handler:
+        assert asyncio.run(trigger_restricted_python(payload, unsigned)).status == 401
+        # token minted for another bot, wrong token type, expired
+        assert asyncio.run(trigger_restricted_python(payload, request_with("victim"))).status == 401
+        assert asyncio.run(trigger_restricted_python(payload, request_with("mine", TOKEN_TYPE.LOGIN.value))).status == 401
+        assert asyncio.run(trigger_restricted_python(payload, request_with("mine", minutes=-1))).status == 401
+        handler.assert_not_called()
+        asyncio.run(trigger_restricted_python(payload, request_with("mine")))
+        handler.assert_called_once()
 
 
 def test_unsigned_main_pyscript_has_no_tenant_helpers():
