@@ -9,6 +9,8 @@ from typing import Text, Dict, Callable, List
 import base64
 from apscheduler.triggers.date import DateTrigger
 from apscheduler.util import obj_to_ref, astimezone
+
+from kairon.shared.admin.processor import Sysadmin
 from kairon.shared.request_context import get_request_id, REQUEST_ID_HEADER
 from mongoengine import DoesNotExist
 from pymongo import MongoClient
@@ -523,8 +525,7 @@ class CallbackScriptUtility:
                             bot: str = None, user: str = None):
         from kairon.shared.admin.data_objects import LLMSecret
 
-        doc = LLMSecret.objects(llm_type=llm_type, bot=bot).first()
-        api_key = Utility.decrypt_message(doc.api_key)
+        api_key = Sysadmin.get_llm_secret(llm_type, bot)["api_key"]
 
         if operation_type == "embedding":
 
