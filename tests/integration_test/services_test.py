@@ -4475,7 +4475,8 @@ def test_scheduler_config_cron_interval_message_uses_900():
     assert any("Recurrence interval must be at least 900 seconds!" in err["msg"] for err in data["message"])
 
 
-def test_scheduler_config_cron_15_min_passes_interval_validation():
+@patch("kairon.shared.utils.Utility.request_event_server", autospec=True)
+def test_scheduler_config_cron_15_min_passes_interval_validation(mock_event_server):
     payload = {
         "pipeline_name": "interval_ok_pipeline",
         "callback_name": "callback_test",
@@ -4492,6 +4493,7 @@ def test_scheduler_config_cron_15_min_passes_interval_validation():
         headers={"Authorization": pytest.token_type + " " + pytest.access_token},
     )
     data = response.json()
+    mock_event_server.assert_called_once()
     assert not any(
         "Recurrence interval" in str(err.get("msg", ""))
         for err in (data["message"] if isinstance(data.get("message"), list) else [])
