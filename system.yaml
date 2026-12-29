@@ -186,6 +186,7 @@ events:
     collection: ${EVENT_SCHEDULER_COLLECTION:"kscheduler"}
     type: ${EVENT_SCHEDULER_TYPE:"kscheduler"}
     min_trigger_interval: ${MIN_SCHDULER_TRIGGER_INTERVAL:86340}
+    analytics_pipeline_min_trigger_interval: ${ANALYTICS_PIPELINE_MIN_TRIGGER_INTERVAL:900}
   audit_logs:
     retention: ${AUDIT_LOGS_RETENTION_PERIOD:365}
     attributes:
