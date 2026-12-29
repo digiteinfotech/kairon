@@ -47,7 +47,7 @@ class LLMProcessor(LLMBase):
         # self.vectors_config = {}
         # self.sparse_vectors_config = {}
         self.llm_secret = Sysadmin.get_llm_secret(llm_type, bot)
-        if (llm_type != DEFAULT_LLM and llm_type not in {e.value for e in ExcludedLLMTypes}):
+        if llm_type not in {DEFAULT_LLM, "openai", *(e.value for e in ExcludedLLMTypes)}:
             self.llm_secret_embedding = Sysadmin.get_llm_secret(DEFAULT_LLM, bot)
         else:
             self.llm_secret_embedding = self.llm_secret

@@ -2,6 +2,8 @@ import os
 from http import HTTPStatus
 from urllib.parse import urljoin
 import ujson as json
+from mongomock.object_id import ObjectId
+
 from kairon.shared.utils import Utility
 import urllib
 from unittest import mock
@@ -2897,6 +2899,39 @@ class TestLLM:
             _, call_kwargs = mock_vector_db.perform_operation.call_args
             assert call_kwargs['collection'] == "test_collection"
 
+    def test_default_llm_provider_is_openrouter(self):
+        from kairon.shared.data.data_objects import LLMSettings
+        from kairon.shared.cognition.data_objects import SchemaMetadata
+        from kairon.shared.constants import LLMResourceProvider
+
+        assert DEFAULT_LLM == "openrouter"
+        assert LLMResourceProvider.openrouter.value == "openrouter"
+        assert LLMSettings().provider == "openrouter"
+        assert SchemaMetadata().provider == "openrouter"
+
+    def test_llm_processor_openai_uses_own_embedding_secret(self):
+        LLMSecret.objects.delete()
+        bot = str(ObjectId())
+        LLMSecret(
+            llm_type="openai",
+            api_key="openai_api_key",
+            models=["gpt-4.1-mini"],
+            bot=bot,
+            user="test_user@demo.com"
+        ).save()
+        processor = LLMProcessor(bot, "openai")
+        assert processor.llm_type == "openai"
+        assert processor.llm_secret_embedding == processor.llm_secret
+        LLMSecret.objects.delete()
+
+    def test_qdrant_uses_bot_settings_provider_or_default(self):
+        from kairon.shared.vector_embeddings.db.qdrant import Qdrant
+        with patch("kairon.shared.vector_embeddings.db.qdrant.LLMProcessor") as mock_llm_1:
+            Qdrant(bot="testing_bot", collection_name="test_collection", llm_settings={"provider": "openai"})
+        mock_llm_1.assert_called_with("testing_bot", "openai")
+        with patch("kairon.shared.vector_embeddings.db.qdrant.LLMProcessor") as mock_llm_2:
+            Qdrant(bot="test_bot", collection_name="test_collection", llm_settings={})
+        mock_llm_2.assert_called_with("test_bot", DEFAULT_LLM)
 
 # ============================================================
 # Request ID — LLMProcessor payloads

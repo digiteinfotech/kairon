@@ -1080,7 +1080,7 @@ class TestMongoProcessor:
             'hyperparameters': {'temperature': 0.0, 'max_tokens': 300, 'model': 'gpt-4.1-mini', 'top_p': 0.0,
                                 'n': 1, 'stop': None, 'presence_penalty': 0.0,
                                 'frequency_penalty': 0.0, 'logit_bias': {}},
-            'llm_type': 'openai',
+            'llm_type': 'openrouter',
             "process_media": False,
             'llm_prompts': [
                     {'name': 'System Prompt', 'data': 'You are a personal assistant.',
@@ -1157,7 +1157,7 @@ class TestMongoProcessor:
             'hyperparameters': {'temperature': 0.0, 'max_tokens': 300, 'model': 'gpt-4.1-mini', 'top_p': 0.0,
                                 'n': 1, 'stop': None, 'presence_penalty': 0.0,
                                 'frequency_penalty': 0.0, 'logit_bias': {}},
-            'llm_type': 'openai',
+            'llm_type': 'openrouter',
             "process_media": False,
             'llm_prompts': [
                 {'name': 'System Prompt', 'data': 'You are a personal assistant.',
@@ -1549,7 +1549,7 @@ class TestMongoProcessor:
             'hyperparameters': {'temperature': 0.0, 'max_tokens': 300, 'model': 'gpt-4.1-mini',
                                 'top_p': 0.0, 'n': 1, 'stop': None,
                                 'presence_penalty': 0.0, 'frequency_penalty': 0.0, 'logit_bias': {}},
-            'llm_type': 'openai',
+            'llm_type': 'openrouter',
             'process_media': False,
             'llm_prompts': [
                 {'name': 'System Prompt', 'data': 'You are a personal assistant.', 'type': 'system',
@@ -1581,6 +1581,7 @@ class TestMongoProcessor:
         BotSettings(bot=bot, user=user, llm_settings=LLMSettings(enable_faq=True)).save()
         request = {'name': 'test_add_prompt_action_with_invalid_temperature_hyperparameter', 'num_bot_responses': 5,
                    'failure_message': DEFAULT_NLU_FALLBACK_RESPONSE,
+                   'llm_type': 'openai',
                    'hyperparameters': {'temperature': 3.0, 'max_tokens': 300, 'model': 'gpt-4.1-mini',
                                        'top_p': 0.0,
                                        'n': 1, 'stop': None, 'presence_penalty': 0.0,
@@ -1608,6 +1609,7 @@ class TestMongoProcessor:
         BotSettings(bot=bot, user=user, llm_settings=LLMSettings(enable_faq=True)).save()
         request = {'name': 'test_add_prompt_action_with_invalid_stop_hyperparameter', 'num_bot_responses': 5,
                    'failure_message': DEFAULT_NLU_FALLBACK_RESPONSE,
+                   'llm_type': 'openai',
                    'hyperparameters': {'temperature': 0.0, 'max_tokens': 300, 'model': 'gpt-4.1-mini',
                                        'top_p': 0.0,
                                        'n': 1, 'stop': ["\n", ".", "?", "!", ";"],
@@ -1638,6 +1640,7 @@ class TestMongoProcessor:
         request = {'name': 'test_add_prompt_action_with_invalid_presence_penalty_hyperparameter',
                    'num_bot_responses': 5,
                    'failure_message': DEFAULT_NLU_FALLBACK_RESPONSE,
+                   'llm_type': 'openai',
                    'hyperparameters': {'temperature': 0.0, 'max_tokens': 300, 'model': 'gpt-4.1-mini',
                                        'top_p': 0.0,
                                        'n': 1, 'stop': '?', 'presence_penalty': -3.0,
@@ -1666,6 +1669,7 @@ class TestMongoProcessor:
         request = {'name': 'test_add_prompt_action_with_invalid_frequency_penalty_hyperparameter',
                    'num_bot_responses': 5,
                    'failure_message': DEFAULT_NLU_FALLBACK_RESPONSE,
+                   'llm_type': 'openai',
                    'hyperparameters': {'temperature': 0.0, 'max_tokens': 300, 'model': 'gpt-4.1-mini',
                                        'top_p': 0.0,
                                        'n': 1, 'stop': '?', 'presence_penalty': 0.0,
@@ -1693,6 +1697,7 @@ class TestMongoProcessor:
         BotSettings(bot=bot, user=user, llm_settings=LLMSettings(enable_faq=True)).save()
         request = {'name': 'test_add_prompt_action_with_invalid_max_tokens_hyperparameter', 'num_bot_responses': 5,
                    'failure_message': DEFAULT_NLU_FALLBACK_RESPONSE,
+                   'llm_type': 'openai',
                    'hyperparameters': {'temperature': 0.0, 'max_tokens': 2, 'model': 'gpt-4.1-mini',
                                        'top_p': 0.0,
                                        'n': 1, 'stop': '?', 'presence_penalty': 0.0,
@@ -1720,6 +1725,7 @@ class TestMongoProcessor:
         BotSettings(bot=bot, user=user, llm_settings=LLMSettings(enable_faq=True)).save()
         request = {'name': 'test_add_prompt_action_with_zero_max_tokens_hyperparameter', 'num_bot_responses': 5,
                    'failure_message': DEFAULT_NLU_FALLBACK_RESPONSE,
+                   'llm_type': 'openai',
                    'hyperparameters': {'temperature': 0.0, 'max_tokens': 0, 'model': 'gpt-4.1-mini',
                                        'top_p': 0.0,
                                        'n': 1, 'stop': '?', 'presence_penalty': 0.0,
@@ -1747,6 +1753,7 @@ class TestMongoProcessor:
         BotSettings(bot=bot, user=user, llm_settings=LLMSettings(enable_faq=True)).save()
         request = {'name': 'test_add_prompt_action_with_invalid_top_p_hyperparameter', 'num_bot_responses': 5,
                    'failure_message': DEFAULT_NLU_FALLBACK_RESPONSE,
+                   'llm_type': 'openai',
                    'hyperparameters': {'temperature': 0.0, 'max_tokens': 256, 'model': 'gpt-4.1-mini',
                                        'top_p': 3.0,
                                        'n': 1, 'stop': '?', 'presence_penalty': 0.0,
@@ -1774,6 +1781,7 @@ class TestMongoProcessor:
         BotSettings(bot=bot, user=user, llm_settings=LLMSettings(enable_faq=True)).save()
         request = {'name': 'test_add_prompt_action_with_invalid_n_hyperparameter', 'num_bot_responses': 5,
                    'failure_message': DEFAULT_NLU_FALLBACK_RESPONSE,
+                   'llm_type': 'openai',
                    'hyperparameters': {'temperature': 0.0, 'max_tokens': 200, 'model': 'gpt-4.1-mini',
                                        'top_p': 0.0,
                                        'n': 7, 'stop': '?', 'presence_penalty': 0.0,
@@ -1801,6 +1809,7 @@ class TestMongoProcessor:
         BotSettings(bot=bot, user=user, llm_settings=LLMSettings(enable_faq=True)).save()
         request = {'name': 'test_add_prompt_action_with_zero_n_hyperparameter', 'num_bot_responses': 5,
                    'failure_message': DEFAULT_NLU_FALLBACK_RESPONSE,
+                   'llm_type': 'openai',
                    'hyperparameters': {'temperature': 0.0, 'max_tokens': 200, 'model': 'gpt-4.1-mini',
                                        'top_p': 0.0,
                                        'n': 0, 'stop': '?', 'presence_penalty': 0.0,
@@ -1828,6 +1837,7 @@ class TestMongoProcessor:
         BotSettings(bot=bot, user=user, llm_settings=LLMSettings(enable_faq=True)).save()
         request = {'name': 'test_add_prompt_action_with_invalid_logit_bias_hyperparameter', 'num_bot_responses': 5,
                    'failure_message': DEFAULT_NLU_FALLBACK_RESPONSE,
+                   'llm_type': 'openai',
                    'hyperparameters': {'temperature': 0.0, 'max_tokens': 200, 'model': 'gpt-4.1-mini',
                                        'top_p': 0.0,
                                        'n': 2, 'stop': '?', 'presence_penalty': 0.0,
@@ -1951,7 +1961,7 @@ class TestMongoProcessor:
                 'frequency_penalty': 0.0,
                 'logit_bias': {}
             },
-            'llm_type': 'openai',
+            'llm_type': 'openrouter',
             'process_media': False,
             'llm_prompts': [
                 {
@@ -2008,7 +2018,7 @@ class TestMongoProcessor:
             'num_bot_responses': 5,
             'failure_message': "I'm sorry, I didn't quite understand that. Could you rephrase?",
             'user_question': {'type': 'from_slot', 'value': 'prompt_question'},
-            'llm_type': 'openai',
+            'llm_type': 'openrouter',
             "process_media": False,
             'hyperparameters': {'temperature': 0.0, 'max_tokens': 300, 'model': 'gpt-4.1-mini',
                                 'top_p': 0.0, 'n': 1, 'stop': None,
@@ -2190,7 +2200,7 @@ class TestMongoProcessor:
                 'frequency_penalty': 0.0,
                 'logit_bias': {}
             },
-            'llm_type': 'openai',
+            'llm_type': 'openrouter',
             "process_media": False,
             'llm_prompts': [
                 {'name': 'System Prompt',
@@ -2277,7 +2287,7 @@ class TestMongoProcessor:
                 'frequency_penalty': 0.0,
                 'logit_bias': {}
             },
-            'llm_type': 'openai',
+            'llm_type': 'openrouter',
             "process_media": False,
             'llm_prompts': [
                 {'name': 'System Prompt',
@@ -2870,7 +2880,7 @@ class TestMongoProcessor:
 
         secrets = [
             {
-                "llm_type": "openai",
+                "llm_type": "openrouter",
                 "api_key": "common_openai_key",
                 "models": ["common_openai_model1", "common_openai_model2"],
                 "user": "123",
@@ -4069,7 +4079,7 @@ class TestMongoProcessor:
         sync_type = 'push_menu'
 
         llm_secret = LLMSecret(
-            llm_type="openai",
+            llm_type="openrouter",
             api_key='value',
             models=["gpt-3.5-turbo", "gpt-4.1-mini", "gpt-4.1"],
             bot=bot,
@@ -4159,7 +4169,7 @@ class TestMongoProcessor:
         call_kwargs = mock_embedding.call_args.kwargs
 
         assert call_kwargs["request_method"] == "POST"
-        assert call_kwargs["http_url"].endswith("/test_bot/aembedding/openai")
+        assert call_kwargs["http_url"].endswith("/test_bot/aembedding/openrouter")
 
         body = call_kwargs["request_body"]
 
@@ -4194,7 +4204,7 @@ class TestMongoProcessor:
         sync_type = 'item_toggle'
 
         llm_secret = LLMSecret(
-            llm_type="openai",
+            llm_type="openrouter",
             api_key='value',
             models=["gpt-3.5-turbo", "gpt-4.1-mini", "gpt-4.1"],
             bot=bot,
@@ -4299,7 +4309,7 @@ class TestMongoProcessor:
         call_kwargs = mock_embedding.call_args.kwargs
 
         assert call_kwargs["request_method"] == "POST"
-        assert call_kwargs["http_url"].endswith("/test_bot/aembedding/openai")
+        assert call_kwargs["http_url"].endswith("/test_bot/aembedding/openrouter")
 
         body = call_kwargs["request_body"]
 
@@ -4370,7 +4380,7 @@ class TestMongoProcessor:
         upsert_data = []
 
         llm_secret = LLMSecret(
-            llm_type="openai",
+            llm_type="openrouter",
             api_key="openai_key",
             models=["model1", "model2"],
             api_base_url="https://api.example.com",
@@ -7507,7 +7517,7 @@ class TestMongoProcessor:
             data="Java is a high-level, class-based, object-oriented programming language that is designed to have as few implementation dependencies as possible.",
             bot=bot, user=user).save()
         llm_secret = LLMSecret(
-            llm_type="openai",
+            llm_type="openrouter",
             api_key=value,
             models=["model1", "model2"],
             api_base_url="https://api.example.com",

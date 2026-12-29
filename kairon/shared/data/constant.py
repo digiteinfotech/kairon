@@ -265,7 +265,6 @@ QDRANT_SUFFIX = "_faq_embd"
 
 class ExcludedLLMTypes(str, Enum):
     openrouter = "openrouter"
-    openai = "openai"
 
 
 class AuditlogActions(str, Enum):
