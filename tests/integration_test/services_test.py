@@ -4454,6 +4454,51 @@ def test_scheduler_config_cron_interval_too_small():
     assert any("Recurrence interval must be at least" in err["msg"] for err in data["message"])
 
 
+def test_scheduler_config_cron_interval_message_uses_900():
+    payload = {
+        "pipeline_name": "interval_msg_pipeline",
+        "callback_name": "callback_test",
+        "timestamp": "2025-11-25T14:30:00Z",
+        "scheduler_config": {
+            "expression_type": "cron",
+            "schedule": "*/10 * * * *",
+            "timezone": "Asia/Kolkata",
+        },
+    }
+    response = client.post(
+        f"/api/bot/{pytest.bot}/pipeline_analytics/events",
+        json=payload,
+        headers={"Authorization": pytest.token_type + " " + pytest.access_token},
+    )
+    data = response.json()
+    assert data["error_code"] == 422
+    assert any("Recurrence interval must be at least 900 seconds!" in err["msg"] for err in data["message"])
+
+
+def test_scheduler_config_cron_15_min_passes_interval_validation():
+    payload = {
+        "pipeline_name": "interval_ok_pipeline",
+        "callback_name": "callback_test",
+        "timestamp": "2025-11-25T14:30:00Z",
+        "scheduler_config": {
+            "expression_type": "cron",
+            "schedule": "*/15 * * * *",
+            "timezone": "Asia/Kolkata",
+        },
+    }
+    response = client.post(
+        f"/api/bot/{pytest.bot}/pipeline_analytics/events",
+        json=payload,
+        headers={"Authorization": pytest.token_type + " " + pytest.access_token},
+    )
+    data = response.json()
+    assert not any(
+        "Recurrence interval" in str(err.get("msg", ""))
+        for err in (data["message"] if isinstance(data.get("message"), list) else [])
+    )
+    assert data["success"]
+    assert data["error_code"] == 0
+
 def test_scheduler_config_epoch_invalid_integer():
     payload = {
         "pipeline_name": "daily_pipeline",

@@ -8,7 +8,7 @@ from mongoengine import DoesNotExist
 
 from kairon import Utility
 from kairon.exceptions import AppException
-from kairon.shared.actions.data_objects import AnalyticsPipelineConfig, SchedulerConfiguration, EmailActionConfig
+from kairon.shared.actions.data_objects import AnalyticsPipelineConfig, AnalyticsPipelineSchedulerConfiguration, EmailActionConfig
 from kairon.shared.callback.data_objects import CallbackConfig
 from kairon.shared.chat.broadcast.data_objects import AnalyticsPipelineLogs
 
@@ -89,7 +89,7 @@ class AnalyticsPipelineProcessor:
             settings.pipeline_name = config["pipeline_name"]
             settings.callback_name = config.get("callback_name")
 
-            scheduler_config = SchedulerConfiguration(**config["scheduler_config"])
+            scheduler_config = AnalyticsPipelineSchedulerConfiguration(**config["scheduler_config"])
 
             if scheduler_config.expression_type == "epoch":
                 try:

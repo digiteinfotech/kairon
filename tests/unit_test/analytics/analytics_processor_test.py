@@ -2,7 +2,8 @@ import os
 import pytest
 from datetime import datetime
 from zoneinfo import ZoneInfo
-from mongoengine import connect, disconnect
+from mongoengine import connect
+from mongoengine.errors import ValidationError
 
 from kairon import Utility
 from kairon.exceptions import AppException
@@ -10,7 +11,7 @@ from fastapi import HTTPException
 
 from kairon.shared.actions.data_objects import (
     AnalyticsPipelineConfig,
-    SchedulerConfiguration,
+    AnalyticsPipelineSchedulerConfiguration,
 )
 from kairon.shared.analytics.analytics_pipeline_processor import AnalyticsPipelineProcessor
 from kairon.shared.callback.data_objects import CallbackConfig
@@ -59,7 +60,7 @@ class TestAnalyticsPipelineProcessor:
             pipeline_name="p1",
             bot="b1",
             user="u1",
-            scheduler_config=SchedulerConfiguration(expression_type="cron", schedule="30 20 * * *", timezone = "Asia/Kolkata")
+            scheduler_config=AnalyticsPipelineSchedulerConfiguration(expression_type="cron", schedule="30 20 * * *", timezone = "Asia/Kolkata")
         ).save()
 
         AnalyticsPipelineProcessor.delete_task(str(obj.id), "b1", delete_permanently=True)
@@ -72,7 +73,7 @@ class TestAnalyticsPipelineProcessor:
             bot="b1",
             user="u1",
             status=True,
-            scheduler_config=SchedulerConfiguration(expression_type="cron", schedule="30 20 * * *",  timezone = "Asia/Kolkata")
+            scheduler_config=AnalyticsPipelineSchedulerConfiguration(expression_type="cron", schedule="30 20 * * *",  timezone = "Asia/Kolkata")
         ).save()
 
         AnalyticsPipelineProcessor.delete_task(str(obj.id), "b1", delete_permanently=False)
@@ -88,7 +89,7 @@ class TestAnalyticsPipelineProcessor:
             pipeline_name="p4",
             bot="b1",
             user="u1",
-            scheduler_config=SchedulerConfiguration(expression_type="cron", schedule="30 20 * * *", timezone = "Asia/Kolkata")
+            scheduler_config=AnalyticsPipelineSchedulerConfiguration(expression_type="cron", schedule="30 20 * * *", timezone = "Asia/Kolkata")
         ).save()
 
         data = AnalyticsPipelineProcessor.retrieve_config(str(obj.id), "b1")
@@ -104,14 +105,14 @@ class TestAnalyticsPipelineProcessor:
             pipeline_name="p3",
             bot="b1",
             user="u1",
-            scheduler_config=SchedulerConfiguration(expression_type="cron", schedule="30 20 * * *",
+            scheduler_config=AnalyticsPipelineSchedulerConfiguration(expression_type="cron", schedule="30 20 * * *",
                                                     timezone="Asia/Kolkata")
         ).save()
         AnalyticsPipelineConfig(
             pipeline_name="p2",
             bot="b1",
             user="u1",
-            scheduler_config=SchedulerConfiguration(expression_type="cron", schedule="30 20 * * *", timezone = "Asia/Kolkata")
+            scheduler_config=AnalyticsPipelineSchedulerConfiguration(expression_type="cron", schedule="30 20 * * *", timezone = "Asia/Kolkata")
         ).save()
 
         result = AnalyticsPipelineProcessor.get_all_analytics_pipelines("b1")
@@ -123,7 +124,7 @@ class TestAnalyticsPipelineProcessor:
             pipeline_name="test_pipeline",
             bot="b1",
             user = "u1",
-            scheduler_config=SchedulerConfiguration(expression_type="cron", schedule="30 20 * * *", timezone= "Asia/Kolkata")
+            scheduler_config=AnalyticsPipelineSchedulerConfiguration(expression_type="cron", schedule="30 20 * * *", timezone= "Asia/Kolkata")
         ).save()
 
         result = AnalyticsPipelineProcessor.delete_analytics_pipeline("b1", str(obj.id))
@@ -133,13 +134,71 @@ class TestAnalyticsPipelineProcessor:
         with pytest.raises(HTTPException):
             AnalyticsPipelineProcessor.delete_analytics_pipeline("b1", "69255e0feddf7785bcc0831b")
 
+    def test_analytics_scheduler_config_min_interval_default(self):
+        assert Utility.environment["events"]["scheduler"]["analytics_pipeline_min_trigger_interval"] == 900
+        assert Utility.environment["events"]["scheduler"]["min_trigger_interval"] == 86340
+
+    def test_analytics_scheduler_config_hourly_allowed(self):
+        config = AnalyticsPipelineSchedulerConfiguration(
+            expression_type="cron", schedule="0 * * * *", timezone="UTC"
+        )
+        config.validate()
+
+    def test_analytics_scheduler_config_15_min_allowed(self):
+        config = AnalyticsPipelineSchedulerConfiguration(
+            expression_type="cron", schedule="*/15 * * * *", timezone="UTC"
+        )
+        config.validate()
+
+    def test_analytics_scheduler_config_below_15_min_rejected(self):
+        config = AnalyticsPipelineSchedulerConfiguration(
+            expression_type="cron", schedule="*/10 * * * *", timezone="UTC"
+        )
+        with pytest.raises(ValidationError, match="Recurrence interval must be at least 900 seconds!"):
+            config.validate()
+
+    def test_analytics_scheduler_config_every_minute_rejected(self):
+        config = AnalyticsPipelineSchedulerConfiguration(
+            expression_type="cron", schedule="* * * * *", timezone="UTC"
+        )
+        with pytest.raises(ValidationError, match="Recurrence interval must be at least 900 seconds!"):
+            config.validate()
+
+    def test_analytics_scheduler_config_invalid_cron(self):
+        config = AnalyticsPipelineSchedulerConfiguration(
+            expression_type="cron", schedule="invalid", timezone="UTC"
+        )
+        with pytest.raises(ValidationError, match="Invalid cron expression"):
+            config.validate()
+
+    def test_analytics_scheduler_config_invalid_timezone(self):
+        config = AnalyticsPipelineSchedulerConfiguration(
+            expression_type="cron", schedule="*/15 * * * *", timezone="Not/AZone"
+        )
+        with pytest.raises(ValidationError, match="Unknown timezone"):
+            config.validate()
+
+    def test_analytics_scheduler_config_epoch_skips_interval_check(self):
+        config = AnalyticsPipelineSchedulerConfiguration(
+            expression_type="epoch", schedule="1893456000", timezone="UTC"
+        )
+        config.validate()
+
+    def test_other_scheduler_still_uses_86340(self):
+        from kairon.shared.actions.data_objects import SchedulerConfiguration
+        config = SchedulerConfiguration(
+            expression_type="cron", schedule="*/15 * * * *", timezone="UTC"
+        )
+        with pytest.raises(ValidationError, match="Recurrence interval must be at least 86340 seconds!"):
+            config.validate()
+
     def test_update_scheduled_task_normal(self):
         obj = AnalyticsPipelineConfig(
             pipeline_name="old",
             bot="b1",
             user="u1",
             status=True,
-            scheduler_config=SchedulerConfiguration(expression_type="cron", schedule="20 16 * * *", timezone="Asia/Kolkata")
+            scheduler_config=AnalyticsPipelineSchedulerConfiguration(expression_type="cron", schedule="20 16 * * *", timezone="Asia/Kolkata")
         ).save()
 
         payload = {
@@ -162,6 +221,9 @@ class TestAnalyticsPipelineProcessor:
         assert updated.pipeline_name == "new-name"
         assert updated.callback_name == "cb"
         assert updated.user == "updated_user"
+        assert updated.scheduler_config.expression_type == "cron"
+        assert updated.scheduler_config.schedule == "30 20 * * *"
+        assert updated.scheduler_config.timezone == "Asia/Kolkata"
 
     def test_update_scheduled_task_epoch_conversion(self):
         obj = AnalyticsPipelineConfig(
@@ -169,23 +231,40 @@ class TestAnalyticsPipelineProcessor:
             bot="b1",
             user="u1",
             status=True,
-            scheduler_config=SchedulerConfiguration(expression_type="cron", schedule="20 16 * * *", timezone="Asia/Kolkata")
+            scheduler_config=AnalyticsPipelineSchedulerConfiguration(
+                expression_type="cron",
+                schedule="20 16 * * *",
+                timezone="Asia/Kolkata"
+            )
         ).save()
+
+        future_epoch = 1893456000
+        timezone = "Asia/Kolkata"
 
         payload = {
             "pipeline_name": "epoch-event",
             "callback_name": "cb",
             "scheduler_config": {
                 "expression_type": "epoch",
-                "schedule": "1700000000",
-                "timezone": "Asia/Kolkata",
+                "schedule": str(future_epoch),
+                "timezone": timezone,
             }
         }
 
-        AnalyticsPipelineProcessor.update_scheduled_task(str(obj.id), "b1", "u2", payload)
+        AnalyticsPipelineProcessor.update_scheduled_task(
+            str(obj.id), "b1", "u2", payload
+        )
 
         updated = AnalyticsPipelineConfig.objects().get(id=obj.id)
-        assert updated.pipeline_name ==  "epoch-event"
+
+        expected_schedule = datetime.fromtimestamp(
+            future_epoch, ZoneInfo(timezone)
+        ).isoformat()
+
+        assert updated.pipeline_name == "epoch-event"
+        assert updated.scheduler_config.expression_type == "epoch"
+        assert updated.scheduler_config.schedule == expected_schedule
+        assert updated.scheduler_config.timezone == timezone
 
     def test_update_scheduled_task_invalid_epoch(self):
         obj = AnalyticsPipelineConfig(
@@ -193,7 +272,7 @@ class TestAnalyticsPipelineProcessor:
             bot="b1",
             user="u1",
             status=True,
-            scheduler_config=SchedulerConfiguration(expression_type="cron", schedule="30 20 * * *", timezone = "Asia/Kolkata")
+            scheduler_config=AnalyticsPipelineSchedulerConfiguration(expression_type="cron", schedule="30 20 * * *", timezone = "Asia/Kolkata")
         ).save()
 
         payload = {

@@ -177,6 +177,7 @@ events:
     mail_scheduler_collection: ${MAIL_SCHEDULER_COLLECTION:"mail_scheduler"}
     type: ${EVENT_SCHEDULER_TYPE:"kscheduler"}
     min_trigger_interval: ${MIN_SCHDULER_TRIGGER_INTERVAL:86340}
+    analytics_pipeline_min_trigger_interval: ${ANALYTICS_PIPELINE_MIN_TRIGGER_INTERVAL:900}
 
 evaluator:
   url: ${EXPRESSION_EVALUATOR_ENDPOINT:"http://localhost:8080/format"}
