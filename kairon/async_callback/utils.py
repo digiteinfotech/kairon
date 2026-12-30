@@ -13,7 +13,6 @@ from kairon.shared.callback.data_objects import CallbackResponseType
 from kairon.shared.concurrency.actors.pyscript_runner import HOST_HELPERS
 from kairon.shared.concurrency.orchestrator import ActorOrchestrator
 from kairon.shared.constants import ActorType
-from kairon.shared.pyscript.script_auth import script_request_bot
 from urllib.parse import urlparse
 
 

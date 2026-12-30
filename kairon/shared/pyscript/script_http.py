@@ -321,7 +321,8 @@ class ScriptClient:
 
 
 script_httpx = ModuleType("httpx")
-script_httpx.request = lambda method, url, **kwargs: _request(method, url, **kwargs)
+# lambda on purpose: looks _request up at call time so tests can patch it
+script_httpx.request = lambda method, url, **kwargs: _request(method, url, **kwargs)  # pylint: disable=unnecessary-lambda
 script_httpx.get = lambda url, **kwargs: _request("GET", url, **kwargs)
 script_httpx.post = lambda url, **kwargs: _request("POST", url, **kwargs)
 script_httpx.put = lambda url, **kwargs: _request("PUT", url, **kwargs)

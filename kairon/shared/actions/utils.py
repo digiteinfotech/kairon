@@ -825,7 +825,7 @@ class ActionUtility:
             result = lambda_response["Payload"].get('body')
         else:
             callback_url=Utility.environment['async_callback_action']['pyscript']['url']
-            from datetime import datetime, timedelta
+            from datetime import timedelta
             from kairon.shared.auth import Authentication
             from kairon.shared.data.constant import TOKEN_TYPE
             from kairon.shared.pyscript.script_auth import script_request_bot
