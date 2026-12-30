@@ -3345,26 +3345,23 @@ class TestEventExecution:
             assert headers.get("access_key") == "dsfghjkl"
 
             class _Body:
-                def json(self):
-                    return {"contacts": ["9876543210", "876543212345"]}
+                status_code = 200
+                headers = {}
+                text = '{"contacts": ["9876543210", "876543212345"]}'
 
             return _Body()
 
-        from kairon.shared.pyscript import safe_httpx
-        original_request = safe_httpx.request
         with patch.dict(Utility.environment["channels"]["360dialog"], {"partner_id": "sdfghjkjhgfddfghj"}):
             event = MessageBroadcastEvent(bot, user)
             event.validate()
             event_id = event.enqueue(EventRequestType.trigger_async.value, config=config)
-            safe_httpx.request = _kairon_local
-            try:
+            with patch("kairon.shared.pyscript.script_http._request", side_effect=_kairon_local):
                 event.execute(event_id, is_resend="False")
-            finally:
-                safe_httpx.request = original_request
 
         logs = MessageBroadcastProcessor.get_broadcast_logs(bot, log_type__ne=MessageBroadcastLogType.progress.value)
 
-        assert len(logs[0]) == logs[1] == 3
+        # 2 send logs, 3 script log() entries, 1 common
+        assert len(logs[0]) == logs[1] == 6
         [log.pop("timestamp") for log in logs[0]]
         reference_id = logs[0][0].get("reference_id")
 
@@ -3436,7 +3433,7 @@ class TestEventExecution:
             }
         ).save()
         logs = MessageBroadcastProcessor.get_broadcast_logs(bot, log_type__ne=MessageBroadcastLogType.progress.value)
-        assert len(logs[0]) == logs[1] == 4
+        assert len(logs[0]) == logs[1] == 7
         logs[0][0].pop("timestamp")
         reference_id = logs[0][0].get("reference_id")
         logged_config = logs[0][0]
@@ -3464,7 +3461,7 @@ class TestEventExecution:
                                                                       log_type="send",
                                                                       retry_count=0)
         logs = MessageBroadcastProcessor.get_broadcast_logs(bot, log_type__ne=MessageBroadcastLogType.progress.value)
-        assert len(logs[0]) == logs[1] == 4
+        assert len(logs[0]) == logs[1] == 7
         logs[0][0].pop("timestamp")
         reference_id = logs[0][0].get("reference_id")
         logged_config = logs[0][0]
@@ -3624,22 +3621,18 @@ class TestEventExecution:
                 assert headers.get("access_key") == "dsfghjkl"
 
                 class _Body:
-                    def json(self):
-                        return {"contacts": ["9876543210", "876543212345"]}
+                    status_code = 200
+                    headers = {}
+                    text = '{"contacts": ["9876543210", "876543212345"]}'
 
                 return _Body()
 
-            from kairon.shared.pyscript import safe_httpx
-            original_request = safe_httpx.request
-            safe_httpx.request = _kairon_local
-            try:
+            with patch("kairon.shared.pyscript.script_http._request", side_effect=_kairon_local):
                 event.execute(event_id, is_resend="False")
-            finally:
-                safe_httpx.request = original_request
 
         logs = MessageBroadcastProcessor.get_broadcast_logs(bot, log_type__ne=MessageBroadcastLogType.progress.value)
 
-        assert len(logs[0]) == logs[1] == 3
+        assert len(logs[0]) == logs[1] == 6
         [log.pop("timestamp") for log in logs[0]]
         reference_id = logs[0][0].get("reference_id")
         completed_present = False
@@ -3709,7 +3702,7 @@ class TestEventExecution:
             }
         ).save()
         logs = MessageBroadcastProcessor.get_broadcast_logs(bot, log_type__ne=MessageBroadcastLogType.progress.value)
-        assert len(logs[0]) == logs[1] == 4
+        assert len(logs[0]) == logs[1] == 7
         logs[0][0].pop("timestamp")
         reference_id = logs[0][0].get("reference_id")
         logged_config = logs[0][0]
@@ -3737,7 +3730,7 @@ class TestEventExecution:
                                                                       retry_count=0,
                                                                       template_exception=template_exception)
         logs = MessageBroadcastProcessor.get_broadcast_logs(bot, log_type__ne=MessageBroadcastLogType.progress.value)
-        assert len(logs[0]) == logs[1] == 4
+        assert len(logs[0]) == logs[1] == 7
         logs[0][0].pop("timestamp")
         reference_id = logs[0][0].get("reference_id")
         logged_config = logs[0][0]
@@ -3779,7 +3772,7 @@ class TestEventExecution:
         bot = 'test_execute_message_broadcast_with_pyscript_failure'
         user = 'test_user'
         script = """
-                import os         
+                import subprocess
                 """
         script = textwrap.dedent(script)
         config = {
@@ -3827,9 +3820,9 @@ class TestEventExecution:
         assert logs[0][0]["user"] == user
 
         exception = logs[0][0]["exception"]
-        assert "import of 'os' is unauthorized" in exception
+        assert "ImportError: No module named 'subprocess'" in exception
         assert "Error on Line" in exception
-        assert "Code: import os" in exception
+        assert "Code: import subprocess" in exception
 
     @responses.activate
     @patch("kairon.shared.channels.broadcast.whatsapp.json")
@@ -3843,7 +3836,8 @@ class TestEventExecution:
         bot = 'test_execute_message_broadcast_with_pyscript_timeout'
         user = 'test_user'
         script = """
-                json()     
+                import time
+                time.sleep(3)
                 """
         script = textwrap.dedent(script)
         config = {

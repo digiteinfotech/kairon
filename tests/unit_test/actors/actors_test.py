@@ -64,22 +64,13 @@ class TestActors:
         """
         script = textwrap.dedent(script)
 
-        from kairon.shared.pyscript import safe_httpx
-        original = safe_httpx.request
-
-        def _fake_request(method, url, **kwargs):
-            return httpx.Response(200, json={"data": "kairon", "message": "OK"})
-
-        safe_httpx.request = _fake_request
-        try:
+        fake = httpx.Response(200, json={"data": "kairon", "message": "OK"})
+        with patch("kairon.shared.pyscript.script_http._request", return_value=fake):
             result = ActorOrchestrator.run(ActorType.pyscript_runner, source_code=script,
                                            predefined_objects={"requests": requests, "json": json, "slot": {}}, timeout=10)
-        finally:
-            safe_httpx.request = original
         assert not result.get("requests")
         assert not result.get("httpx")
         assert not result.get('json')
-        assert result["response"]
         assert result["value"] == {"data": "kairon", "message": "OK"}
         assert result["data"] == "kairon"
 
@@ -285,22 +276,19 @@ class TestActors:
             """
         script = textwrap.dedent(script)
 
-        with pytest.raises(AppException, match="Script execution error: import of 'numpy' is unauthorized"):
+        with pytest.raises(AppException, match="Script execution error: ImportError: No module named 'numpy'"):
             ActorOrchestrator.run(ActorType.pyscript_runner, source_code=script,
                                   predefined_objects={"slot": {}}, timeout=10)
 
     def test_actor_pyrunner_with_timeout(self):
-        import time
-        import pykka
-
         script = """
-            time.sleep(3) 
+            import time
+            time.sleep(3)
             """
         script = textwrap.dedent(script)
 
         with pytest.raises(AppException, match="Operation timed out: 1 seconds"):
-            ActorOrchestrator.run(ActorType.pyscript_runner, source_code=script, predefined_objects={"time": time},
-                                  timeout=1)
+            ActorOrchestrator.run(ActorType.pyscript_runner, source_code=script, predefined_objects={}, timeout=1)
 
     def test_actor_pyrunner_with_interpreter_error(self):
         script = """
@@ -308,8 +296,7 @@ class TestActors:
             """
         script = textwrap.dedent(script)
 
-        with pytest.raises(AppException, match=re.escape(
-                'Script execution error: ("Line 2: SyntaxError: expected \':\' at statement: \'for i in 10\'",)')):
+        with pytest.raises(AppException, match=re.escape("Script execution error: SyntaxError: Expected `:`, found newline")):
             ActorOrchestrator.run(ActorType.pyscript_runner, source_code=script,
                                   predefined_objects={"slot": {}}, timeout=10)
 
@@ -1283,18 +1270,19 @@ def test_fetch_media_ids_exception():
         assert "Error while fetching media ids for bot 'bot123'" in str(e.value)
 
 
+def _monty(ret=None, error=None):
+    """Stand in for the Monty run the AnalyticsRunner makes."""
+    target = "kairon.shared.concurrency.actors.analytics_runner.monty_backend.run"
+    if error:
+        return patch(target, side_effect=Exception(error))
+    return patch(target, return_value=ret if ret is not None else {})
+
+
 def test_analytics_runner_success():
     runner = AnalyticsRunner()
     source = "x = 5\ny = 10"
 
-    mock_process = MagicMock()
-    mock_process.communicate.return_value = (
-        json.dumps({"success": True, "data": {"x": 5, "y": 10}}),
-        ""
-    )
-    mock_process.returncode = 0
-
-    with patch("subprocess.Popen", return_value=mock_process):
+    with _monty({"x": 5, "y": 10}):
         result = runner.execute(source, predefined_objects={"slot": {"bot": "bot123"}})
 
     assert result['data']["x"] == 5
@@ -1304,21 +1292,12 @@ def test_analytics_runner_success():
 def test_analytics_runner_predefined_objects():
     runner = AnalyticsRunner()
 
-    mock_process = MagicMock()
-    mock_process.communicate.return_value = (
-        json.dumps({"success": True, "data": {"z": "bar"}}),
-        ""
-    )
-    mock_process.returncode = 0
-
     predefined = {"foo": "bar", "slot": {"bot": "botX"}}
 
-    with patch("subprocess.Popen", return_value=mock_process) as popen_mock:
+    with _monty({"z": "bar"}) as run_mock:
         result = runner.execute("z = foo", predefined_objects=predefined)
-        sent_input = popen_mock.return_value.communicate.call_args[1]["input"]
-        payload = json.loads(sent_input)
 
-    assert payload["predefined_objects"]["foo"] == "bar"
+    assert run_mock.call_args.args[1]["foo"] == "bar"
     assert result['data']["z"] == "bar"
 
 
@@ -1331,45 +1310,33 @@ def test_analytics_runner_validation_failure():
 def test_analytics_runner_subprocess_error():
     runner = AnalyticsRunner()
 
-    mock_process = MagicMock()
-    mock_process.communicate.return_value = ("", "Some error happened")
-    mock_process.returncode = 1
-
-    with patch("subprocess.Popen", return_value=mock_process):
+    with _monty(error="Some error happened"):
         with pytest.raises(AppException) as exc:
             runner.execute("x = 1", predefined_objects={"slot": {"bot": "id"}})
 
-    assert "Subprocess error" in str(exc.value)
+    assert "Execution error: Some error happened" in str(exc.value)
 
 
 def test_execute_success_no_failure_email():
     runner = AnalyticsRunner()
-
-    mock_process = MagicMock()
-    mock_process.communicate.return_value = ('{"a": 1}', "")
-    mock_process.returncode = 0
 
     predefined_objects = {
         "slot": {"bot": "test_bot"},
         "config": {"triggers": []}
     }
 
-    with patch("subprocess.Popen", return_value=mock_process), \
+    with _monty({"a": 1}), \
          patch(
              "kairon.shared.analytics.analytics_pipeline_processor.AnalyticsPipelineProcessor.trigger_email"
          ) as mock_trigger_email:
 
         result = runner.execute("x = 1", predefined_objects=predefined_objects)
 
-        assert result == {"a": 1}
+        assert result == {"success": True, "data": {"a": 1}}
         mock_trigger_email.assert_not_called()
 
 def test_execute_sends_actual_email_on_failure_trigger_fixed():
     runner = AnalyticsRunner()
-
-    mock_process = MagicMock()
-    mock_process.communicate.return_value = ("some stdout", "some error")
-    mock_process.returncode = 1
 
     predefined_objects = {
         "slot": {"bot": "test_bot"},
@@ -1392,7 +1359,7 @@ def test_execute_sends_actual_email_on_failure_trigger_fixed():
     fake_email_action.response = "Test body"
     fake_email_action.bot = "test_bot"
 
-    with patch("subprocess.Popen", return_value=mock_process), \
+    with _monty(error="boom"), \
          patch(
              "kairon.shared.pyscript.callback_pyscript_utils.CallbackScriptUtility.send_email"
          ) as mock_send_email, \
@@ -1409,10 +1376,6 @@ def test_execute_sends_actual_email_on_failure_trigger_fixed():
 
 def test_execute_failure_email_exception_handling():
     runner = AnalyticsRunner()
-
-    mock_process = MagicMock()
-    mock_process.communicate.return_value = ("", "")
-    mock_process.returncode = 1
 
     predefined_objects = {
         "slot": {"bot": "test_bot"},
@@ -1435,7 +1398,7 @@ def test_execute_failure_email_exception_handling():
     mock_email_action.response = "Test body"
     mock_email_action.bot = "test_bot"
 
-    with patch("subprocess.Popen", return_value=mock_process), \
+    with _monty(error="boom"), \
          patch(
              "kairon.shared.analytics.analytics_pipeline_processor.EmailActionConfig.objects"
          ) as mock_objects, \
@@ -1461,10 +1424,6 @@ def test_execute_failure_email_exception_handling():
 def test_execute_skips_email_on_success_condition():
     runner = AnalyticsRunner()
 
-    mock_process = MagicMock()
-    mock_process.communicate.return_value = ("", "error")
-    mock_process.returncode = 1
-
     predefined_objects = {
         "slot": {"bot": "test_bot"},
         "config": {
@@ -1478,7 +1437,7 @@ def test_execute_skips_email_on_success_condition():
         }
     }
 
-    with patch("subprocess.Popen", return_value=mock_process), \
+    with _monty(error="boom"), \
          patch(
              "kairon.shared.pyscript.callback_pyscript_utils.CallbackScriptUtility.send_email"
          ) as mock_send_email:
@@ -1490,10 +1449,6 @@ def test_execute_skips_email_on_success_condition():
 
 def test_execute_skips_email_when_action_type_not_email():
     runner = AnalyticsRunner()
-
-    mock_process = MagicMock()
-    mock_process.communicate.return_value = ("", "error")
-    mock_process.returncode = 1
 
     predefined_objects = {
         "slot": {"bot": "test_bot"},
@@ -1508,7 +1463,7 @@ def test_execute_skips_email_when_action_type_not_email():
         }
     }
 
-    with patch("subprocess.Popen", return_value=mock_process), \
+    with _monty(error="boom"), \
          patch(
              "kairon.shared.pyscript.callback_pyscript_utils.CallbackScriptUtility.send_email"
          ) as mock_send_email:
@@ -1519,10 +1474,6 @@ def test_execute_skips_email_when_action_type_not_email():
 
 def test_execute_skips_email_trigger_without_action_name():
     runner = AnalyticsRunner()
-
-    mock_process = MagicMock()
-    mock_process.communicate.return_value = ("", "error")
-    mock_process.returncode = 1
 
     predefined_objects = {
         "slot": {"bot": "test_bot"},
@@ -1537,7 +1488,7 @@ def test_execute_skips_email_trigger_without_action_name():
         }
     }
 
-    with patch("subprocess.Popen", return_value=mock_process), \
+    with _monty(error="boom"), \
          patch(
              "kairon.shared.pyscript.callback_pyscript_utils.CallbackScriptUtility.send_email"
          ) as mock_send_email:
@@ -1550,10 +1501,6 @@ def test_execute_skips_email_trigger_without_action_name():
 
 def test_execute_triggers_email_on_success_condition():
     runner = AnalyticsRunner()
-
-    mock_process = MagicMock()
-    mock_process.communicate.return_value = ('{"a": 1}', "")
-    mock_process.returncode = 0
 
     predefined_objects = {
         "slot": {"bot": "test_bot"},
@@ -1568,14 +1515,14 @@ def test_execute_triggers_email_on_success_condition():
         }
     }
 
-    with patch("subprocess.Popen", return_value=mock_process), \
+    with _monty({"a": 1}), \
          patch(
              "kairon.shared.analytics.analytics_pipeline_processor.AnalyticsPipelineProcessor.trigger_email"
          ) as mock_trigger_email:
 
         result = runner.execute("x=1", predefined_objects=predefined_objects)
 
-        assert result == {"a": 1}
+        assert result == {"success": True, "data": {"a": 1}}
 
         mock_trigger_email.assert_called_once_with(
             predefined_objects["config"]["triggers"],
@@ -1585,10 +1532,6 @@ def test_execute_triggers_email_on_success_condition():
 
 def test_execute_calls_trigger_email_even_when_action_is_none():
     runner = AnalyticsRunner()
-
-    mock_process = MagicMock()
-    mock_process.communicate.return_value = ('{"a": 1}', "")
-    mock_process.returncode = 0
 
     predefined_objects = {
         "slot": {"bot": "test_bot"},
@@ -1603,14 +1546,14 @@ def test_execute_calls_trigger_email_even_when_action_is_none():
         }
     }
 
-    with patch("subprocess.Popen", return_value=mock_process), \
+    with _monty({"a": 1}), \
          patch(
              "kairon.shared.analytics.analytics_pipeline_processor.AnalyticsPipelineProcessor.trigger_email"
          ) as mock_trigger_email:
 
         result = runner.execute("x=1", predefined_objects=predefined_objects)
 
-        assert result == {"a": 1}
+        assert result == {"success": True, "data": {"a": 1}}
 
         mock_trigger_email.assert_called_once_with(
             predefined_objects["config"]["triggers"],
@@ -1670,10 +1613,6 @@ def test_trigger_email_logs_error_when_config_missing():
 def test_execute_success_trigger_email_exception_handling():
     runner = AnalyticsRunner()
 
-    mock_process = MagicMock()
-    mock_process.communicate.return_value = ('{"a": 1}', "")
-    mock_process.returncode = 0
-
     predefined_objects = {
         "slot": {"bot": "test_bot"},
         "config": {
@@ -1695,7 +1634,7 @@ def test_execute_success_trigger_email_exception_handling():
     mock_email_action.response = "Test body"
     mock_email_action.bot = "test_bot"
 
-    with patch("subprocess.Popen", return_value=mock_process), \
+    with _monty({"a": 1}), \
          patch(
              "kairon.shared.analytics.analytics_pipeline_processor.EmailActionConfig.objects"
          ) as mock_objects, \
@@ -1709,7 +1648,7 @@ def test_execute_success_trigger_email_exception_handling():
 
         mock_objects.return_value.first.return_value = mock_email_action
         result = runner.execute("x=1", predefined_objects=predefined_objects)
-        assert result == {"a": 1}
+        assert result == {"success": True, "data": {"a": 1}}
         mock_logger.exception.assert_any_call(
             "triggering email failed on success case"
         )
@@ -1719,10 +1658,6 @@ def test_execute_success_trigger_email_exception_handling():
 @pytest.mark.parametrize("action_name", ["test_mail", "test_mail_fixed"])
 def test_execute_triggers_email_on_failure_condition(action_name):
     runner = AnalyticsRunner()
-    mock_process = MagicMock()
-    mock_process.communicate.return_value = ('{"a":1}', "")
-    mock_process.returncode = 1
-
     predefined_objects = {
         "slot": {"bot": "test_bot"},
         "config": {
@@ -1736,7 +1671,7 @@ def test_execute_triggers_email_on_failure_condition(action_name):
         }
     }
 
-    with patch("subprocess.Popen", return_value=mock_process), \
+    with _monty(error="boom"), \
          patch(
              "kairon.shared.analytics.analytics_pipeline_processor.AnalyticsPipelineProcessor.trigger_email"
          ) as mock_trigger_email:
@@ -1757,19 +1692,7 @@ def test_analytics_runner_cleanup_datetime():
     dt = datetime(2021, 5, 17, 8, 9, 10)
     d = date(2021, 5, 17)
 
-    worker_output = json.dumps({
-        "success": True,
-        "data": {
-            "dt": str(dt),
-            "d": str(d)
-        }
-    })
-
-    mock_process = MagicMock()
-    mock_process.communicate.return_value = (worker_output, "")
-    mock_process.returncode = 0
-
-    with patch("subprocess.Popen", return_value=mock_process):
+    with _monty({"dt": dt, "d": d}):
         result = runner.execute("pass", predefined_objects={"slot": {"bot": "botid"}})
 
     assert result['data']["dt"] == str(dt)
@@ -1779,17 +1702,7 @@ def test_analytics_runner_cleanup_datetime():
 def test_analytics_runner_execution_error():
     runner = AnalyticsRunner()
 
-    error_json = json.dumps({
-        "success": False,
-        "error": "Runtime failure",
-        "trace": "stacktrace..."
-    })
-
-    mock_process = MagicMock()
-    mock_process.communicate.return_value = (error_json, "")
-    mock_process.returncode = 1
-
-    with patch("subprocess.Popen", return_value=mock_process):
+    with _monty(error="Runtime failure"):
         with pytest.raises(AppException) as exc:
             runner.execute("raise Exception()", predefined_objects={"slot": {"bot": "botid"}})
 
@@ -1799,36 +1712,18 @@ def test_analytics_runner_execution_error():
 def test_analytics_runner_sends_safe_globals():
     runner = AnalyticsRunner()
 
-    mock_process = MagicMock()
-    mock_process.communicate.return_value = (
-        json.dumps({"success": True, "data": {}}),
-        ""
-    )
-    mock_process.returncode = 0
-
-    with patch("subprocess.Popen", return_value=mock_process) as popen_mock:
+    with _monty({}) as run_mock:
         runner.execute("x=1", predefined_objects={"slot": {"bot": "abc"}})
 
-        sent_input = popen_mock.return_value.communicate.call_args[1]["input"]
-        payload = json.loads(sent_input)
-
-    assert "safe_globals" in payload
-    assert "add_data" in payload["safe_globals"]
-    assert payload["rpc"] and "add_data" in payload["rpc"]
-    assert "httpx" in payload["safe_globals"]
-    assert "requests" not in payload["safe_globals"]
+    objects = run_mock.call_args.args[1]
+    assert callable(objects["add_data"]) and callable(objects["upsert_embedding"])
+    assert "requests" not in objects and "httpx" not in objects
 
 
 def test_analytics_runner_parses_worker_output():
     runner = AnalyticsRunner()
 
-    output = json.dumps({"success": True, "data": {"a": 100}})
-
-    mock_process = MagicMock()
-    mock_process.communicate.return_value = (output, "")
-    mock_process.returncode = 0
-
-    with patch("subprocess.Popen", return_value=mock_process):
+    with _monty({"a": 100}):
         result = runner.execute("a=100", predefined_objects={"slot": {"bot": "xx"}})
 
     print(result)
@@ -2127,60 +2022,52 @@ async def test_get_media_content_file_stream_not_found(mock_get_buffer):
     Channels.objects().delete()
 
 
-def test_format_script_error_includes_line_details():
-    src_code = "x = 1\nraise ValueError('test error')"
+def test_script_error_includes_line_details():
+    from kairon.shared.pyscript import monty_backend
 
-    try:
-        exec(compile(src_code, "<inline code>", "exec"), {})
-    except ValueError as exc:
-        result = PyScriptRunner._format_script_error(src_code, exc)
+    with pytest.raises(AppException) as exc:
+        monty_backend.run("x = 1\nraise ValueError('test error')", {}, 10)
 
-    assert "Script execution error: test error" in result
+    result = str(exc.value)
+    assert "Script execution error: ValueError: test error" in result
     assert "Error on Line 2" in result
     assert "Code: raise ValueError('test error')" in result
     assert "Detail: ValueError: test error" in result
 
 
-def test_format_script_error_without_inline_traceback():
-    src_code = "x = 1\nraise ValueError('test error')"
+def test_script_error_for_syntax_error():
+    from kairon.shared.pyscript import monty_backend
 
-    try:
-        raise ValueError("test error")
-    except ValueError as exc:
-        result = PyScriptRunner._format_script_error(src_code, exc)
+    with pytest.raises(AppException) as exc:
+        monty_backend.run("x = 1\nfor i in 10", {}, 10)
 
-    assert result == "Script execution error: test error"
-
-
-def test_format_script_error_when_source_line_missing():
-    src_code = ""
-
-    try:
-        exec(compile("raise ValueError('test error')", "<inline code>", "exec"), {})
-    except ValueError as exc:
-        result = PyScriptRunner._format_script_error(src_code, exc)
-
-    assert "Script execution error: test error" in result
-    assert "Error on Line 1" in result
-    assert "Code: " in result
-    assert "Detail: ValueError: test error" in result
-
-def test_format_script_error_for_compiler_error():
-    src_code = "x = 1\nreturn x"
-
-    try:
-        compile(
-            src_code,
-            "<inline code>",
-            "exec"
-        )
-    except SyntaxError as exc:
-        result = PyScriptRunner._format_script_error(src_code, exc)
-
-    assert "Script execution error:" in result
+    result = str(exc.value)
+    assert "Script execution error: SyntaxError:" in result
     assert "Error on Line 2" in result
-    assert "Code: return x" in result
-    assert "Detail: SyntaxError:" in result
+    assert "Code: for i in 10" in result
+
+
+def test_script_error_for_time_limit():
+    from kairon.shared.pyscript import monty_backend
+
+    with pytest.raises(AppException, match="Script exceeded the 1s time limit"):
+        monty_backend.run("import time\ntime.sleep(3)", {}, 1)
+
+
+def test_script_error_redacts_helper_failure():
+    from kairon.shared.pyscript import monty_backend
+
+    class DbError(Exception):  # library error, not a builtin: its message must not reach the script author
+        pass
+
+    def boom():
+        raise DbError("mongodb://user:secret@host")
+
+    with pytest.raises(AppException) as exc:
+        monty_backend.run("boom()", {"boom": boom}, 10)
+
+    assert "Helper failed (ref:" in str(exc.value)
+    assert "secret" not in str(exc.value)
 
 
 def test_send_waba_message_bsp_routes_via_channel_config():

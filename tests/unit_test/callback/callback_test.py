@@ -988,8 +988,11 @@ def test_bind_rejects_positional_bot():
     wrapped = _bind(add, bot="test_bot")
 
     assert wrapped("user", {}) == "test_bot"
-    with pytest.raises(AppException, match="'bot' cannot be overridden in callback scripts"):
+    # `bot` is pinned out of the positional slots, so a third positional argument is refused outright.
+    with pytest.raises(TypeError, match="takes 2 positional arguments but 3 were given"):
         wrapped("user", {}, "other_bot")
+    with pytest.raises(AppException, match="'bot' cannot be overridden in callback scripts"):
+        wrapped("user", {}, bot="other_bot")
 
 
 @pytest.mark.parametrize("name", [
@@ -1011,13 +1014,10 @@ def test_execute_script_binds_bot_for_helpers(name):
             bound(bot="other_bot")
 
 
-def test_execute_script_injects_guarded_httpx():
-    with patch("kairon.async_callback.utils.ActorOrchestrator.run") as mock_run:
-        CallbackUtility.execute_script("pass", {"bot": "test_bot"})
-        client = mock_run.call_args.kwargs["predefined_objects"]["httpx"]
-        assert "requests" not in mock_run.call_args.kwargs["predefined_objects"]
+@pytest.mark.parametrize("url", ["http://169.254.169.254/latest/meta-data/", "https://s3.amazonaws.com/bucket/key"])
+@pytest.mark.parametrize("module", ["httpx", "requests"])
+def test_script_http_blocks_cloud_urls(module, url):
+    from kairon.shared.pyscript import monty_backend
 
-        with pytest.raises(AppException, match="Cloud resource access is not allowed"):
-            client.get("http://169.254.169.254/latest/meta-data/")
-        with pytest.raises(AppException, match="Cloud resource access is not allowed"):
-            client.get("https://s3.amazonaws.com/bucket/key")
+    with pytest.raises(AppException, match="Cloud resource access is not allowed"):
+        monty_backend.run(f"import {module}\n{module}.get({url!r})", {}, 20)

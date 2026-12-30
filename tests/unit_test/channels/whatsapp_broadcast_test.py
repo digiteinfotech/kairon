@@ -1189,6 +1189,8 @@ def test_broadcast_pyscript_blocks_cloud_and_keeps_helpers_off():
 
     class _Ok:
         status_code = 200
+        text = ""
+        headers = {}
 
     def _request(method, url, **kwargs):
         if "203.0.113.5" in str(url):
