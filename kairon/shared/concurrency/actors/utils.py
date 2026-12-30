@@ -6,6 +6,8 @@ from http import HTTPStatus
 from typing import Text, List, Union, Dict
 from urllib import parse
 
+import httpx
+
 from kairon.shared.pyscript import safe_httpx
 from loguru import logger
 from orjson import orjson
@@ -47,10 +49,14 @@ def _request_guarded_action(method, url, saved_url, headers, body):
     """
     method = (method or "GET").upper()
     followed = 0
+    jar = httpx.Cookies()
     while True:
+        extra = {"cookies": jar} if jar else {}
         response = safe_httpx.request(
-            method, url, headers=headers, json=body, follow_redirects=False
+            method, url, headers=headers, json=body, follow_redirects=False, **extra
         )
+        # Same-host hops only (guarded below), so carrying cookies is safe.
+        jar.update(getattr(response, "cookies", None) or {})
         status = response.status_code
         if status not in _ACTION_REDIRECTS:
             return response

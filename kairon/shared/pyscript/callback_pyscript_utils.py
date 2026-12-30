@@ -34,7 +34,7 @@ import json as jsond
 from kairon.shared.pyscript import safe_httpx
 from kairon.shared.chat.user_media import UserMedia
 from kairon.shared.cognition.data_objects import AnalyticsCollectionData
-from kairon.events.job_owner import record_job_owner, OWNER_COLLECTION
+from kairon.events.job_owner import record_job_owner, drop_job_owner, OWNER_COLLECTION
 from kairon.shared.pyscript.script_auth import event_auth_headers
 from kairon.shared.pyscript.script_bind import (
     MAX_ANALYTICS_RECORDS,
@@ -156,17 +156,28 @@ class CallbackScriptUtility:
         scheduler_collection = Utility.environment["events"]["scheduler"]["collection"]
         job_store_name = events_db.get_collection(scheduler_collection)
         # ponytail: count-then-insert, concurrent adds can pass the cap by a few.
-        owned = [d["_id"] for d in events_db.get_collection(OWNER_COLLECTION).find({"bot": bot}, {"_id": 1})]
-        if job_store_name.count_documents({"_id": {"$in": owned}}) >= max_pending_jobs():
+        # Join owners to live jobs in Mongo; finished jobs' owner rows fall out of the count.
+        pending = next(events_db.get_collection(OWNER_COLLECTION).aggregate([
+            {"$match": {"bot": bot}},
+            {"$lookup": {"from": scheduler_collection, "localField": "_id", "foreignField": "_id", "as": "j"}},
+            {"$match": {"j.0": {"$exists": True}}},
+            {"$count": "n"},
+        ]), {}).get("n", 0)
+        if pending >= max_pending_jobs():
             raise AppException("Too many pending scheduled jobs for this bot")
         event_server = Utility.environment['events']['server_url']
 
-        job_store_name.insert_one({
-            '_id': _id,
-            'next_run_time': CallbackScriptUtility.datetime_to_utc_timestamp(next_run_time),
-            'job_state': Binary(pickle.dumps(job_kwargs, pickle.HIGHEST_PROTOCOL))
-        })
+        # Owner first: an owner row without a job is harmless, a job without an owner can't be cancelled.
         record_job_owner(events_db, _id, bot)
+        try:
+            job_store_name.insert_one({
+                '_id': _id,
+                'next_run_time': CallbackScriptUtility.datetime_to_utc_timestamp(next_run_time),
+                'job_state': Binary(pickle.dumps(job_kwargs, pickle.HIGHEST_PROTOCOL))
+            })
+        except Exception:
+            drop_job_owner(events_db, _id)
+            raise
 
         http_response = ActionUtility.execute_http_request(
             f"{event_server}/api/events/dispatch/{_id}",

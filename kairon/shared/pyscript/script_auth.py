@@ -23,7 +23,8 @@ def event_auth_token_ok(secret: str, presented: str) -> bool:
     expected = event_auth_token(secret)
     if not expected or not isinstance(presented, str) or not presented:
         return False
-    return hmac.compare_digest(expected, presented)
+    # Encode first: compare_digest raises TypeError on non-ASCII str.
+    return hmac.compare_digest(expected.encode(), presented.encode())
 
 
 def event_auth_headers() -> dict:

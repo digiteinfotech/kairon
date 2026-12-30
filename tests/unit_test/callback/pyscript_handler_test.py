@@ -1938,6 +1938,12 @@ class DummyCollection:
     def count_documents(self, *args, **kwargs):
         return self.pending
 
+    def delete_one(self, *args, **kwargs):
+        return None
+
+    def aggregate(self, *args, **kwargs):
+        return iter([{"n": self.pending}] if self.pending else [])
+
 
 class DummyDB:
     def __init__(self, collection):
@@ -2102,6 +2108,11 @@ def test_delete_schedule_job_success(monkeypatch):
         "kairon.shared.pyscript.shared_pyscript_utils.job_owned_by",
         lambda database, event_id, bot: True,
     )
+    dropped = []
+    monkeypatch.setattr(
+        "kairon.shared.pyscript.shared_pyscript_utils.drop_job_owner",
+        lambda database, event_id: dropped.append(event_id),
+    )
 
     mock_env = {
         "events": {"server_url": "http://mockserver.com", "queue": {"name": "db"}},
@@ -2114,6 +2125,7 @@ def test_delete_schedule_job_success(monkeypatch):
     mock_execute_http_request.assert_called_once_with(
         "http://mockserver.com/api/events/test_event", "DELETE", headers={}
     )
+    assert dropped == [event_id]
 
 
 def test_delete_schedule_job_missing_bot():

@@ -106,3 +106,8 @@ def test_delete_schedule_job_requires_owner(monkeypatch):
     PyscriptSharedUtility.delete_schedule_job("job-a", "bot-a")
     assert called["url"] == "http://events/api/events/job-a"
     assert called["headers"][EVENT_AUTH_HEADER] == event_auth_token("test-secret")
+
+
+def test_event_auth_token_ok_rejects_non_ascii_without_raising():
+    from kairon.shared.pyscript.script_auth import event_auth_token_ok
+    assert event_auth_token_ok("secret", "é") is False
