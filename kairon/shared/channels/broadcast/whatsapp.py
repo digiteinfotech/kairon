@@ -18,7 +18,6 @@ from kairon.shared.constants import ChannelTypes, ActorType, WhatsappBSPTypes
 from kairon.shared.data.collection_processor import DataProcessor
 from kairon.shared.data.constant import EVENT_STATUS, MEDIA_TYPES, STATUSES
 from kairon.shared.data.processor import MongoProcessor
-from kairon.shared.pyscript.script_http import script_httpx
 from loguru import logger
 from mongoengine import DoesNotExist
 from more_itertools import chunked
@@ -230,7 +229,7 @@ class WhatsappBroadcast(MessageBroadcastFromConfig):
 
         script_variables = ActorOrchestrator.run(
             ActorType.pyscript_runner.value, source_code=script, timeout=timeout,
-            predefined_objects={"httpx": script_httpx, "json": json, "send_msg": partial(send_msg, self.messages_list, self.recipients_list),
+            predefined_objects={"send_msg": partial(send_msg, self.messages_list, self.recipients_list),
                                 "log": log, "messages_list": self.messages_list, "recipients_list": self.recipients_list}
         )
 

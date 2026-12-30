@@ -6,7 +6,6 @@ from httpx import Response
 import httpx2
 from types import ModuleType
 from typing import Text, Dict, Callable
-from AccessControl.SecurityInfo import allow_module
 import json
 from loguru import logger
 from kairon.api.app.routers.bot.data import CognitionDataProcessor
@@ -20,16 +19,15 @@ from urllib.parse import urlparse
 
 from kairon.shared.pyscript.callback_pyscript_utils import CallbackScriptUtility
 from kairon.shared.pyscript.script_bind import bind_script_args as _bind, limit_calls, max_script_emails
-from kairon.shared.pyscript.script_http import script_getattr, script_httpx, script_module
 from kairon.shared.pyscript.shared_pyscript_utils import PyscriptSharedUtility
 
-allow_module("datetime")
-allow_module("time")
-allow_module("_strptime")
-allow_module("orjson")
 cognition_processor = CognitionDataProcessor()
 
 
+
+
+# Callback scripts have always had the `datetime` class in scope.
+_DATETIME_PRELUDE = "from datetime import datetime\n"
 
 
 class CallbackUtility:
@@ -62,11 +60,6 @@ class CallbackUtility:
         channel = predefined_objects.get("channel")
         sender_id = predefined_objects.get("sender_id")
 
-        predefined_objects['_getattr_'] = script_getattr
-        predefined_objects.pop("requests", None)
-        predefined_objects['httpx'] = script_httpx
-        predefined_objects['json'] = script_module("json")
-        predefined_objects['datetime']= datetime
         predefined_objects['add_schedule_job'] = _bind(CallbackScriptUtility.add_schedule_job, bot=bot,
                                                        sender_id=sender_id, channel=channel)
         predefined_objects['delete_schedule_job'] = _bind(PyscriptSharedUtility.delete_schedule_job, bot=bot)
@@ -95,6 +88,8 @@ class CallbackUtility:
         predefined_objects['get_decision'] = _bind(CallbackScriptUtility.get_decision, bot=bot)
         predefined_objects['get_completion'] = _bind(CallbackScriptUtility.get_completion, bot=bot)
         predefined_objects['get_transcription'] = _bind(CallbackScriptUtility.get_transcription, bot=bot)
+        predefined_objects['get_embedding'] = _bind(CallbackScriptUtility.get_embedding, bot=bot)
+        predefined_objects['upsert_embedding'] = _bind(CallbackScriptUtility.upsert_embedding, bot=bot)
         predefined_objects['set_store_branch_status'] = _bind(CallbackScriptUtility.set_store_branch_status, bot=bot)
         predefined_objects["invoke_agentic_flow"] = _bind(CallbackScriptUtility.invoke_agentic_flow,
                                                             bot=bot,
@@ -104,6 +99,7 @@ class CallbackUtility:
         script_variables = ActorOrchestrator.run(
             ActorType.pyscript_runner.value, source_code=source_code, timeout=60,
             predefined_objects=predefined_objects, host_helpers=HOST_HELPERS,
+            prelude=_DATETIME_PRELUDE,
         )
         return script_variables
 

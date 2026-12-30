@@ -65,34 +65,33 @@ def reject_unsafe_input_source(source):
 
 
 def bind_script_args(fn, **bound):
-    """Lock arguments so callback script code cannot replace them."""
+    """Lock arguments so callback script code cannot replace them.
+
+    Positional arguments fill only the parameters that are not pinned, so the script-facing signature
+    omits them: `get_embedding(text, user, llm_type)` stays that whatever slot `bot` has. Unpinned parameters
+    take positional or keyword arguments; a pinned name passed by keyword must equal the pinned value.
+    """
     try:
-        parameters = [
-            name for name, p in inspect.signature(fn).parameters.items()
-            if p.kind in (p.POSITIONAL_ONLY, p.POSITIONAL_OR_KEYWORD)
-        ]
+        sig = inspect.signature(fn).parameters.values()
+        free = [p.name for p in sig if p.kind in (p.POSITIONAL_ONLY, p.POSITIONAL_OR_KEYWORD) and p.name not in bound]
+        var_positional = any(p.kind is p.VAR_POSITIONAL for p in sig)
     except (TypeError, ValueError):
-        parameters = []
+        free, var_positional = [], True  # unknown signature: pass positionals through untouched
 
     def wrapper(*args, **kwargs):
         for key, value in bound.items():
             supplied = kwargs.pop(key, _MISSING)
             if supplied is not _MISSING and supplied != value:
                 raise AppException(f"'{key}' cannot be overridden in callback scripts")
-        extra = []
-        for index, arg in enumerate(args):
-            name = parameters[index] if index < len(parameters) else None
-            if name in bound:
-                if arg != bound[name]:
-                    raise AppException(f"'{name}' cannot be overridden in callback scripts")
-            elif name:
-                # Name it: dropping a locked slot would shift later positionals onto the wrong parameter.
-                if name in kwargs:
-                    raise TypeError(f"{fn.__name__}() got multiple values for argument '{name}'")
-                kwargs[name] = arg
-            else:
-                extra.append(arg)
-        return fn(*extra, **bound, **kwargs)
+        if len(args) > len(free) and not var_positional:
+            raise TypeError(f"{fn.__name__}() takes {len(free)} positional arguments but {len(args)} were given")
+        if var_positional:
+            return fn(*args, **bound, **kwargs)
+        for name, arg in zip(free, args):
+            if name in kwargs:
+                raise TypeError(f"{fn.__name__}() got multiple values for argument '{name}'")
+            kwargs[name] = arg
+        return fn(**bound, **kwargs)
 
     return wrapper
 

@@ -1,40 +1,21 @@
 import os
-import traceback
-import uuid
 from types import ModuleType
 from typing import Text, Dict, Optional, Callable
 from datetime import datetime, date
-from AccessControl.ZopeGuards import _safe_globals
-from RestrictedPython import compile_restricted
-from loguru import logger
-from timeout_decorator import timeout_decorator
 
-from kairon.exceptions import AppException
 from ..actors.base import BaseActor
-from AccessControl.SecurityInfo import allow_module
 from kairon.shared.concurrency.actors.utils import PyscriptUtility
-from kairon.shared.pyscript.script_limits import limit_script_process
+from kairon.shared.pyscript import monty_backend
 from kairon.shared.pyscript.script_bind import bind_script_args, pin_order_owner, pin_sender, reject_oversize_source
-from kairon.shared.pyscript.script_http import (
-    drop_live_requests, install_script_import_guard, script_getattr, script_module,
-)
 
-
-allow_module("datetime")
-allow_module("time")
-allow_module("decimal")
-allow_module("_strptime")
-allow_module("orjson")
-
-global_safe = _safe_globals
-global_safe['_getattr_'] = script_getattr
-global_safe['json'] = script_module("json")
-global_safe['srtp_time'] = PyscriptUtility.srtptime
-global_safe['srtf_time'] = PyscriptUtility.srtftime
-global_safe['url_parse'] = PyscriptUtility.url_parse_quote_plus
+# Helpers every script gets. Tenant helpers are added per run in execute().
+global_safe = {
+    'srtp_time': PyscriptUtility.srtptime,
+    'srtf_time': PyscriptUtility.srtftime,
+    'url_parse': PyscriptUtility.url_parse_quote_plus,
+}
 
 DEFAULT_SCRIPT_TIMEOUT = int(os.environ.get("SCRIPT_TIMEOUT_SECONDS", 60))
-_limit_script_process = limit_script_process
 
 
 # Identity token. True, a copied object, and a JSON field are not this object.
@@ -43,64 +24,6 @@ HOST_HELPERS = object()
 
 class PyScriptRunner(BaseActor):
 
-    @staticmethod
-    def _is_script_error(exc: Exception) -> bool:
-        """AppException and plain builtin errors keep their message; library errors (Mongo, HTTP) do not."""
-        module = type(exc).__module__
-        return (isinstance(exc, AppException) or module == "builtins"
-                or module.split(".")[0] in ("AccessControl", "RestrictedPython", "zExceptions"))
-
-    @staticmethod
-    def _format_script_error(src_code: Text, exc: Exception, ref: Optional[Text] = None) -> str:
-        shown = f"Helper failed (ref: {ref})" if ref else f"{type(exc).__name__}: {exc}"
-        exc_tb = exc.__traceback__
-        filename = '<inline code>'
-        lines = src_code.splitlines()
-
-        error_details = []
-
-        for frame in traceback.extract_tb(exc_tb):
-            if frame.filename == filename:
-                line_number = frame.lineno
-
-                source_line = (
-                    lines[line_number - 1].strip()
-                    if 1 <= line_number <= len(lines)
-                    else ""
-                )
-
-                error_details.append(
-                    f"Error on Line {line_number}:\n"
-                    f"    Code: {source_line}\n"
-                    f"    Detail: {shown}"
-                )
-
-        if not error_details:
-            line_number = getattr(exc, "lineno", None)
-
-            if line_number is None:
-                line_number = getattr(exc, "line_number", None)
-
-            if line_number is not None:
-                source_line = (
-                    lines[line_number - 1].strip()
-                    if 1 <= line_number <= len(lines)
-                    else ""
-                )
-
-                error_details.append(
-                    f"Error on Line {line_number}:\n"
-                    f"    Code: {source_line}\n"
-                    f"    Detail: {shown}"
-                )
-
-        error_message = f"Script execution error: {exc}" if not ref else f"Script execution error: {shown}"
-
-        if error_details:
-            error_message += "\n" + error_details[-1]
-
-        return error_message
-
     def execute(self, source_code: Text, predefined_objects: Optional[Dict] = None, **kwargs):
         """
         Executes a python script. Objects(variables/callables) present in predefined_objects will be
@@ -108,7 +31,6 @@ class PyScriptRunner(BaseActor):
         will also be present in local dict which is returned as is from this method.
         """
         objects = predefined_objects or {}
-        local_vars = objects.copy()
         script_timeout = kwargs.get("timeout") or DEFAULT_SCRIPT_TIMEOUT
         slot = objects.get("slot") if isinstance(objects.get("slot"), dict) else {}
         bot = slot.get("bot") or objects.get("bot")
@@ -148,31 +70,11 @@ class PyScriptRunner(BaseActor):
                 PyscriptUtility.upload_media_to_360dialog, bot=bot)
             script_globals['get_media_content'] = bind_script_args(PyscriptUtility.get_media_content, bot=bot)
             script_globals['fetch_media_ids'] = bind_script_args(PyscriptUtility.fetch_media_ids, bot=bot)
-        install_script_import_guard(script_globals)
-        drop_live_requests(local_vars)
-
-        @timeout_decorator.timeout(script_timeout, use_signals=False)
-        def execute_script_with_timeout(src_code: Text, script_globals:Optional[Dict], local: Optional[Dict] = None):
-            _limit_script_process(int(script_timeout))
-            try:
-                reject_oversize_source(src_code)
-                byte_code = compile_restricted(
-                    src_code,
-                    filename='<inline code>',
-                    mode='exec',
-                    flags=0,
-                )
-                exec(byte_code, script_globals, local)
-                filtered_locals = self.__perform_cleanup(local_vars)
-                return filtered_locals
-            except Exception as e:
-                ref = None if PyScriptRunner._is_script_error(e) else uuid.uuid4().hex[:12]
-                # stdlib traceback: loguru's diagnose=True would print local values (script source, tokens)
-                logger.error("Script execution failed (ref: {}): {}", ref, traceback.format_exc())
-                error_message = PyScriptRunner._format_script_error(src_code, e, ref)
-                raise AppException(error_message)
-
-        return execute_script_with_timeout(source_code, script_globals, local_vars)
+        reject_oversize_source(source_code)
+        # Helpers win over caller-supplied names of the same name.
+        script_objects = {**objects, **script_globals}
+        return self.__perform_cleanup(
+            monty_backend.run(source_code, script_objects, script_timeout, prelude=kwargs.get("prelude", "")))
 
     def __perform_cleanup(self, local_vars: Dict):
         filtered_locals = {}

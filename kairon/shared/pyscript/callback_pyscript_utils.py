@@ -597,84 +597,31 @@ class CallbackScriptUtility:
 
 
     @staticmethod
-    def process_instruction(data_list, prompt, operation_type, model_id, llm_type: str = "openrouter",
-                            bot: str = None, user: str = None):
+    def get_embedding(text, user, llm_type, bot, model="text-embedding-3-large", invocation="callback"):
+        """Embed text. The LLM secret is fetched here on the host; scripts never pass or see an api_key."""
+        from kairon.shared.admin.processor import Sysadmin
         reject_unsafe_llm_type(llm_type)
-        reject_unsafe_model_id(model_id)
-        completion_prompt = None
-        if operation_type != "embedding":
-            if (
-                not isinstance(prompt, str)
-                or not isinstance(data_list, (list, tuple))
-                or not data_list
-                or not isinstance(data_list[0], str)
-            ):
-                raise AppException("Prompt and document must be strings")
-            # str.format walks attributes on the document, including __globals__.
-            completion_prompt = prompt.replace("{document}", data_list[0])
-
-        from kairon.shared.admin.data_objects import LLMSecret
-
-        doc = LLMSecret.objects(llm_type="openrouter").first()
-        api_key = Utility.decrypt_message(doc.api_key)
-
-        if operation_type == "embedding":
-
-            llm_server_url = Utility.environment['llm']['url']
-            bot_path = urllib.parse.quote(bot, safe="") if isinstance(bot, str) else bot
-            payload = {
-                "text": data_list,
-                "user": user,
-                "kwargs": {
-                    "model": model_id,
-                    "api_key": api_key
-                }
-            }
-
-            response = safe_httpx.request(method="POST",
-                                        url=f"{llm_server_url}/{bot_path}/aembedding/{llm_type}",
-                                        json=payload,
-                                        _kairon_internal=safe_httpx.ALLOW_INTERNAL)
-            response.raise_for_status()
-            response = strip_platform_secrets(response.json())
-            logger.info(response)
-
-            return {
-                "embeddings": response
-            }
-
-        else:
-            payload = {
-                "user": user,
-                "hyperparameters": {"temperature": 0, "model": model_id},
-                "messages": [{"role": "user", "content": completion_prompt}]
-            }
-            llm_server_url = Utility.environment['llm']['url']
-            bot_path = urllib.parse.quote(bot, safe="") if isinstance(bot, str) else bot
-            response = safe_httpx.request(method="POST",
-                                        url=f"{llm_server_url}/{bot_path}/completion/{llm_type}",
-                                        json=payload,
-                                        _kairon_internal=safe_httpx.ALLOW_INTERNAL)
-
-            response.raise_for_status()
-            response = response.json()
-            extracted_data = response['formatted_response']
-
-            logger.info(response)
-            logger.info(extracted_data)
-
-            return extracted_data
-
+        reject_unsafe_model_id(model)
+        ActionUtility.validate_faq_enabled(bot)
+        kwargs = {"invocation": invocation, "model": model}
+        api_key = Sysadmin.get_llm_secret(llm_type, bot).get("api_key")
+        if api_key:
+            kwargs["api_key"] = api_key
+        bot_path = urllib.parse.quote(bot, safe="") if isinstance(bot, str) else bot
+        response = safe_httpx.request(method="POST",
+                                      url=f"{Utility.environment['llm']['url']}/{bot_path}/aembedding/{llm_type}",
+                                      json={"text": text, "user": user, "kwargs": kwargs},
+                                      _kairon_internal=safe_httpx.ALLOW_INTERNAL)
+        response.raise_for_status()
+        return strip_platform_secrets(response.json())
 
     @staticmethod
     def create_vector_collection(collection_name, model_id: str, user: str,
                                  overwrite: bool = False, metadata: list = None, bot: str = None):
         reject_unsafe_collection_name(collection_name)
         from kairon.shared.cognition.data_objects import CognitionSchema, ColumnMetadata, SchemaMetadata
-        from qdrant_client.models import VectorParams, Distance
-        from qdrant_client import QdrantClient
 
-        db_url = Utility.environment['vector']['db']
+        db_url = Utility.environment['vector']['db'].rstrip('/')
 
         bot_settings = ActionUtility.get_bot_settings(bot=bot)
         if not bot_settings.get("llm_settings", {}).get("enable_faq", False):
@@ -687,29 +634,27 @@ class CallbackScriptUtility:
             "collection_name": knowledge_vault_name
         }
 
-        client = QdrantClient(url=db_url)
+        col_url = f"{db_url}/collections/{urllib.parse.quote(collection_name, safe='')}"
 
-        collections = client.get_collections().collections
-        exists = any(c.name == collection_name for c in collections)
-        embeddings = CallbackScriptUtility.process_instruction(["This is a text to get embedding size"],
-                                                               "This is test prompt", "embedding", model_id, "openrouter", bot, "admin")
-        emb_size = len(embeddings["embeddings"][0])
-        embed_config = {
-            "size": emb_size,
-            "distance": Distance.COSINE
-        }
-        vector_config = VectorParams(**embed_config)
+        def _qdrant(method, url, **kw):
+            resp = safe_httpx.request(method=method, url=url, _kairon_internal=safe_httpx.ALLOW_INTERNAL, **kw)
+            resp.raise_for_status()
+            return resp
+
+        collections = _qdrant("GET", f"{db_url}/collections").json()["result"]["collections"]
+        exists = any(c["name"] == collection_name for c in collections)
+        embeddings = CallbackScriptUtility.get_embedding(["This is a text to get embedding size"], "admin",
+                                                         "openrouter", bot, model=model_id)
+        emb_size = len(embeddings[0])
+        vector_config = {"size": emb_size, "distance": "Cosine"}
         if exists and overwrite:
-            client.delete_collection(collection_name=collection_name)
+            _qdrant("DELETE", col_url)
             exist = CognitionSchema.objects(bot=bot, collection_name=knowledge_vault_name).first()
             if exist:
                 exist.delete()
 
         if not exists or overwrite:
-            client.create_collection(
-                collection_name=collection_name,
-                vectors_config=vector_config
-            )
+            _qdrant("PUT", col_url, json={"vectors": vector_config})
             metadata_obj = CognitionSchema(bot=bot, user=user)
             metadata_obj.metadata = [ColumnMetadata(**meta) for meta in schema.get("metadata") or []]
             metadata_obj.collection_name = schema.get("collection_name")
@@ -729,6 +674,63 @@ class CallbackScriptUtility:
         return {
             "message": "collection created successfully"
         }
+
+    @staticmethod
+    def openai_chat(payload: dict, bot: str = None):
+        """Chat completion against OpenAI. The key is fetched here from the platform LLM secrets; scripts never pass or see it."""
+        from kairon.shared.admin.processor import Sysadmin
+        ActionUtility.validate_faq_enabled(bot)
+        if not isinstance(payload, dict) or payload.get("stream"):
+            raise AppException("Invalid OpenAI request")
+        reject_unsafe_model_id(payload.get("model"))
+        secret = Sysadmin.get_llm_secret("openai", bot)
+        if not secret.get("api_key"):
+            raise AppException("LLM secret for 'openai' is not configured!")
+        base = (secret.get("api_base_url") or "https://api.openai.com/v1").rstrip("/")
+        response = safe_httpx.post(f"{base}/chat/completions", json=payload,
+                                   headers={"Authorization": f"Bearer {secret['api_key']}"}, timeout=60)
+        if not response.is_success:
+            raise AppException(f"OpenAI API error {response.status_code}")
+        return response.json()
+
+    @staticmethod
+    def upsert_embedding(collection_name, new_vector, new_payload, bot,
+                         point_id=None, delete_filter=None, delete_first=False):
+        """
+        delete_filter: {key: value} - find existing point id, delete matches, upsert under the same id.
+        delete_first: delete by point_id first, then upsert. Neither: plain upsert (new uuid if no point_id).
+        """
+        import uuid
+        if collection_name:
+            reject_unsafe_collection_name(collection_name)
+        suffix = "_faq_embd"
+        name = f"{bot}_{collection_name}{suffix}" if collection_name else f"{bot}{suffix}"
+        base = f"{Utility.environment['vector']['db'].rstrip('/')}/collections/{urllib.parse.quote(name, safe='')}/points"
+
+        def _qdrant(method, url, **kw):
+            return safe_httpx.request(method=method, url=url, _kairon_internal=safe_httpx.ALLOW_INTERNAL, **kw)
+
+        if delete_filter:
+            flt = {"must": [{"key": k, "match": {"value": v}} for k, v in delete_filter.items()]}
+            scroll = _qdrant("POST", f"{base}/scroll",
+                             json={"filter": flt, "limit": 1, "with_payload": False, "with_vector": False})
+            if scroll.is_success:
+                points = scroll.json().get("result", {}).get("points", [])
+                if points:
+                    point_id = points[0]["id"]
+            resp = _qdrant("POST", f"{base}/delete", json={"filter": flt})
+            if not resp.is_success:
+                logger.warning(f"Qdrant filter-delete failed: {resp.text}")
+        elif delete_first and point_id:
+            resp = _qdrant("POST", f"{base}/delete", json={"points": [point_id]})
+            if not resp.is_success:
+                logger.warning(f"Qdrant delete point {point_id} failed: {resp.text}")
+
+        point_id = point_id or str(uuid.uuid4())
+        resp = _qdrant("PUT", base, json={"points": [{"id": point_id, "vector": new_vector, "payload": new_payload}]})
+        if not resp.is_success:
+            raise Exception(f"Unable to upsert embedding: {resp.text}")
+        return point_id
 
     @staticmethod
     def invoke_agentic_flow(

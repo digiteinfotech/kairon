@@ -25,7 +25,7 @@ from pymongo import MongoClient
 from kairon import Utility
 from kairon.events.executors.factory import ExecutorFactory
 from kairon.exceptions import AppException
-from kairon.shared.pyscript import analytics_worker
+from kairon.shared.pyscript import monty_backend
 from kairon.shared.actions.data_objects import EmailActionConfig, ActionServerLogs
 from kairon.shared.actions.utils import ActionUtility
 from kairon.shared.callback.data_objects import CallbackConfig, encrypt_secret
@@ -139,7 +139,7 @@ def test_lambda_handler_with_invalid_import():
 
     body = data['body']
 
-    assert "import of 'numpy' is unauthorized" in body
+    assert "ImportError: No module named 'numpy'" in body
     assert "Script execution error:" in body
     assert "Error on Line 2:" in body
     assert "Code: import numpy as np" in body
@@ -391,7 +391,7 @@ def test_lambda_handler_for_send_email_without_bot(mock_smtp):
     body = data['body']
     assert 'Missing bot id' in body
     assert 'Error on Line 2:' in body
-    assert 'Detail: AppException: Missing bot id' in body
+    assert 'Detail: Exception: Missing bot id' in body
 
 
 @responses.activate
@@ -534,7 +534,7 @@ def test_lambda_handler_with_add_schedule_job_without_bot(mock_uuid7):
     }
 
     body = data['body']
-    assert 'Script execution error: Missing bot id' in body
+    assert 'Script execution error: Exception: Missing bot id' in body
 
 
 
@@ -581,7 +581,7 @@ def test_lambda_handler_with_delete_schedule_job_without_bot():
     }
 
     body = data['body']
-    assert 'Script execution error: Missing bot id' in body
+    assert 'Script execution error: Exception: Missing bot id' in body
 
 
 
@@ -630,7 +630,7 @@ def test_lambda_handler_with_delete_schedule_job_without_event_id():
     }
 
     body = data['body']
-    assert 'Script execution error: Missing event id' in body
+    assert 'Script execution error: Exception: Missing event id' in body
 
 
 
@@ -781,7 +781,7 @@ def test_pyscript_handler_for_add_data_without_bot():
     }
 
     body = data['body']
-    assert 'Script execution error: Missing bot id' in body
+    assert 'Script execution error: Exception: Missing bot id' in body
 
 
 def test_pyscript_handler_for_get_data():
@@ -875,7 +875,7 @@ def test_pyscript_handler_for_get_data_without_bot():
     assert data['headers'] == {
         'Content-Type': 'application/json; charset=utf-8'
     }
-    assert 'Script execution error: Missing bot id' in data['body']
+    assert 'Script execution error: Exception: Missing bot id' in data['body']
 
 
 def test_pyscript_handler_for_get_crud_metadata():
@@ -922,7 +922,8 @@ def test_pyscript_handler_for_get_crud_metadata():
         'pan': {'type': 'string'},
         'pincode': {'type': 'integer'}
     }
-    assert bot_response['required'] == ['aadhar', 'mobile_number', 'name', 'pan', 'pincode']
+    # scripts run in-process now, so the record added by test_pyscript_handler_for_add_data is still there
+    assert bot_response['required'] == ['mobile_number', 'name']
     assert data == {
         'statusCode': 200,
         'statusDescription': '200 OK',
@@ -984,7 +985,7 @@ def test_pyscript_handler_for_get_crud_metadata_without_bot():
     assert data['headers'] == {
         'Content-Type': 'application/json; charset=utf-8'
     }
-    assert 'Script execution error: Missing bot id' in data['body']
+    assert 'Script execution error: Exception: Missing bot id' in data['body']
 
 
 def test_pyscript_handler_for_get_crud_metadata_without_collection_name():
@@ -1028,7 +1029,7 @@ def test_pyscript_handler_for_get_crud_metadata_without_collection_name():
     assert data['headers'] == {
         'Content-Type': 'application/json; charset=utf-8'
     }
-    assert 'Script execution error: Missing collection name' in data['body']
+    assert 'Script execution error: Exception: Missing collection name' in data['body']
 
 
 def test_pyscript_handler_for_update_data():
@@ -1117,7 +1118,7 @@ def test_pyscript_handler_for_update_data_without_bot():
     assert data['headers'] == {
         'Content-Type': 'application/json; charset=utf-8'
     }
-    assert 'Script execution error: Missing bot id' in data['body']
+    assert 'Script execution error: Exception: Missing bot id' in data['body']
 
 
 def test_pyscript_handler_for_get_data_after_update():
@@ -1242,7 +1243,7 @@ def test_pyscript_handler_for_delete_data_without_bot():
     assert data['headers'] == {
         'Content-Type': 'application/json; charset=utf-8'
     }
-    assert 'Script execution error: Missing bot id' in data['body']
+    assert 'Script execution error: Exception: Missing bot id' in data['body']
 
 
 def test_pyscript_handler_for_get_data_after_delete():
@@ -1260,6 +1261,7 @@ def test_pyscript_handler_for_get_data_after_delete():
     sender_id = "919876543210"
 
     # resp = add_data(sender_id,json_data)
+    [delete_data(rec["_id"], sender_id) for rec in get_data("testing_crud_api",sender_id,{"name":"Mahesh SV", "mobile_number":"919876543210"})["data"]]
     resp = get_data("testing_crud_api",sender_id,{"name":"Mahesh SV", "mobile_number":"919876543210"})
     # resp = delete_data("67aafc787f4e6043f050496e",sender_id)
     # resp = update_data("67aafc787f4e6043f050496e",sender_id,json_data)
@@ -2215,7 +2217,7 @@ def test_pyscript_handler_for_upload_media_success(mock_get_buffer):
     )
 
     source_code = '''
-        external_media_id = upload_media_to_bsp("test_bot", "360dialog", "0196c9efbf547b81a66ba2af7b72d5aa")
+        external_media_id = upload_media_to_bsp("360dialog", "0196c9efbf547b81a66ba2af7b72d5aa")
         bot_response = external_media_id
         '''
     source_code = textwrap.dedent(source_code)
@@ -2258,7 +2260,7 @@ def test_pyscript_handler_for_upload_media_media_not_found(mock_get_buffer):
     )
 
     source_code = '''
-            external_media_id = upload_media_to_bsp("test_bot", "360dialog", "0196c9efbf547b81a66ba2af7b72d5aa")
+            external_media_id = upload_media_to_bsp("360dialog", "0196c9efbf547b81a66ba2af7b72d5aa")
             bot_response = external_media_id
             '''
     source_code = textwrap.dedent(source_code)
@@ -2280,7 +2282,7 @@ def test_pyscript_handler_for_upload_media_media_not_found(mock_get_buffer):
     }
 
     expected_error = (
-        'Script execution error: UserMediaData not found for media_id: '
+        'Script execution error: Exception: UserMediaData not found for media_id: '
         '0196c9efbf547b81a66ba2af7b72d5aa'
     )
     assert expected_error in data['body']
@@ -2322,7 +2324,7 @@ def test_pyscript_handler_for_upload_media_channel_not_configured(mock_get_buffe
     )
 
     source_code = '''
-            external_media_id = upload_media_to_bsp("test_bot", "360dialog", "0196c9efbf547b81a66ba2af7b72d5aa")
+            external_media_id = upload_media_to_bsp("360dialog", "0196c9efbf547b81a66ba2af7b72d5aa")
             bot_response = external_media_id
             '''
     source_code = textwrap.dedent(source_code)
@@ -2345,7 +2347,7 @@ def test_pyscript_handler_for_upload_media_channel_not_configured(mock_get_buffe
         }
 
         expected_error = (
-            f"Script execution error: Channel config not found for bot: {bot}, "
+            f"Script execution error: Exception: Channel config not found for bot: {bot}, "
             "connector_type: whatsapp, bsp_type: 360dialog"
         )
         assert expected_error in data['body']
@@ -2411,7 +2413,7 @@ def test_pyscript_handler_for_upload_media_access_token_not_found(mock_get_buffe
     )
 
     source_code = '''
-            external_media_id = upload_media_to_bsp("test_bot", "360dialog", "0196c9efbf547b81a66ba2af7b72d5aa")
+            external_media_id = upload_media_to_bsp("360dialog", "0196c9efbf547b81a66ba2af7b72d5aa")
             bot_response = external_media_id
             '''
     source_code = textwrap.dedent(source_code)
@@ -2433,7 +2435,7 @@ def test_pyscript_handler_for_upload_media_access_token_not_found(mock_get_buffe
             'Content-Type': 'application/json; charset=utf-8'
         }
         assert (
-                'Script execution error: API key (access token) not found in channel config'
+                'Script execution error: Exception: API key (access token) not found in channel config'
                 in data['body']
         )
     finally:
@@ -2496,7 +2498,7 @@ def test_pyscript_handler_for_upload_media_file_stream_not_found(mock_get_buffer
     )
 
     source_code = '''
-            external_media_id = upload_media_to_bsp("test_bot", "360dialog", "0196c9efbf547b81a66ba2af7b72d5aa")
+            external_media_id = upload_media_to_bsp("360dialog", "0196c9efbf547b81a66ba2af7b72d5aa")
             bot_response = external_media_id
             '''
     source_code = textwrap.dedent(source_code)
@@ -2517,7 +2519,7 @@ def test_pyscript_handler_for_upload_media_file_stream_not_found(mock_get_buffer
         assert data['headers'] == {
             'Content-Type': 'application/json; charset=utf-8'
         }
-        assert 'Script execution error: File stream not found' in data['body']
+        assert 'Script execution error: Exception: File stream not found' in data['body']
     finally:
         UserMediaData.objects(bot=bot).delete()
         BotSettings.objects(bot=bot).delete()
@@ -2582,7 +2584,7 @@ def test_pyscript_handler_for_upload_media_360dialog_upload_failed(mock_get_buff
     )
 
     source_code = '''
-        external_media_id = upload_media_to_bsp("test_bot", "360dialog", "0196c9efbf547b81a66ba2af7b72d5aa")
+        external_media_id = upload_media_to_bsp("360dialog", "0196c9efbf547b81a66ba2af7b72d5aa")
         bot_response = external_media_id
         '''
     source_code = textwrap.dedent(source_code)
@@ -2603,7 +2605,7 @@ def test_pyscript_handler_for_upload_media_360dialog_upload_failed(mock_get_buff
         assert data['headers'] == {
             'Content-Type': 'application/json; charset=utf-8'
         }
-        assert 'Script execution error: Failure Test Case Simulation' in data['body']
+        assert 'Script execution error: Exception: Failure Test Case Simulation' in data['body']
     finally:
         UserMediaData.objects(bot=bot).delete()
         BotSettings.objects(bot=bot).delete()
@@ -2669,7 +2671,7 @@ def test_pyscript_handler_for_upload_media_legacy_360dialog_alias_success(mock_g
     )
 
     source_code = '''
-        external_media_id = upload_media_to_360dialog("test_bot", "360dialog", "0196c9efbf547b81a66ba2af7b72d5aa")
+        external_media_id = upload_media_to_360dialog("360dialog", "0196c9efbf547b81a66ba2af7b72d5aa")
         bot_response = external_media_id
         '''
     source_code = textwrap.dedent(source_code)
@@ -3585,7 +3587,8 @@ def test_pyscript_handler_for_crud_metadata_in_main_pyscript():
         'pan': {'type': 'string'},
         'pincode': {'type': 'integer'}
     }
-    assert bot_response['required'] == ['aadhar', 'mobile_number', 'name', 'pan', 'pincode']
+    # scripts run in-process now, so the record added by test_pyscript_handler_for_add_data is still there
+    assert bot_response['required'] == ['mobile_number', 'name']
     assert data == {
         'statusCode': 200,
         'body': {
@@ -3998,6 +4001,7 @@ def test_pyscript_handler_for_get_data_after_delete_in_main_pyscript():
     sender_id = "919876543210"
 
     # resp = add_data(sender_id,json_data)
+    [delete_data(rec["_id"], sender_id) for rec in get_data("testing_crud_api",sender_id,{"name":"Mahesh SV", "mobile_number":"919876543210"})["data"]]
     resp = get_data("testing_crud_api",sender_id,{"name":"Mahesh SV", "mobile_number":"919876543210"})
     # resp = delete_data("67aafc787f4e6043f050496e",sender_id)
     # resp = update_data("67aafc787f4e6043f050496e",sender_id,json_data)
@@ -4637,67 +4641,6 @@ def test_extract_data_payload_structure():
         assert kwargs["json"]["llm_type"] == "openrouter"
 
 
-def test_process_instruction_embedding():
-    mock_secret = MagicMock()
-    mock_secret.api_key = "encrypted"
-
-    mock_qs = MagicMock()
-    mock_qs.first.return_value = mock_secret
-
-    fake_response = MagicMock()
-    fake_response.json.return_value = {"embedding": [1, 2, 3]}
-    fake_response.raise_for_status = MagicMock()
-
-    with patch("kairon.shared.admin.data_objects.LLMSecret.objects", return_value=mock_qs), \
-         patch("kairon.shared.utils.Utility.decrypt_message", return_value="decrypted_key"), \
-         patch("kairon.shared.pyscript.safe_httpx.request", return_value=fake_response), \
-         patch("kairon.shared.utils.Utility.environment", {"llm": {"url": "http://fake-llm"}}):
-
-        result = CallbackScriptUtility.process_instruction(
-            data_list=["hello world"],
-            prompt="",
-            operation_type="embedding",
-            model_id="text-embedding-3-small",
-            bot="bot123",
-            user="test_user"
-        )
-
-        assert "embeddings" in result
-        assert result["embeddings"] == {"embedding": [1, 2, 3]}
-
-
-def test_process_instruction_embedding_strips_platform_keys():
-    mock_secret = MagicMock()
-    mock_secret.api_key = "encrypted"
-    mock_qs = MagicMock()
-    mock_qs.first.return_value = mock_secret
-    fake_response = MagicMock()
-    fake_response.raise_for_status = MagicMock()
-    fake_response.json.return_value = {
-        "embedding": [1, 2, 3],
-        "kwargs": {"api_key": "decrypted_key", "model": "text-embedding-3-small"},
-        "echo": [{"llama_parser_api_key": "parse-key", "text": "kept"}],
-    }
-
-    with patch("kairon.shared.admin.data_objects.LLMSecret.objects", return_value=mock_qs), \
-         patch("kairon.shared.utils.Utility.decrypt_message", return_value="decrypted_key"), \
-         patch("kairon.shared.pyscript.safe_httpx.request", return_value=fake_response), \
-         patch("kairon.shared.utils.Utility.environment", {"llm": {"url": "http://fake-llm"}}):
-        result = CallbackScriptUtility.process_instruction(
-            data_list=["hello world"],
-            prompt="",
-            operation_type="embedding",
-            model_id="text-embedding-3-small",
-            bot="bot123",
-            user="test_user",
-        )
-
-    assert result["embeddings"]["kwargs"] == {"model": "text-embedding-3-small"}
-    assert result["embeddings"]["echo"] == [{"text": "kept"}]
-    assert "decrypted_key" not in str(result)
-    assert "parse-key" not in str(result)
-
-
 def test_extract_data_strips_platform_keys():
     mock_response = MagicMock()
     mock_response.status_code = 200
@@ -4730,101 +4673,52 @@ def test_extract_data_strips_platform_keys():
     assert "llm-key" not in str(result)
 
 
-def test_process_instruction_completion():
-    from kairon.shared.admin.data_objects import LLMSecret
-
-    mock_secret = MagicMock()
-    mock_secret.api_key = "encrypted"
-
-    mock_qs = MagicMock()
-    mock_qs.first.return_value = mock_secret
-
-    fake_response = MagicMock()
-    fake_response.json.return_value = {"formatted_response": "summary result"}
-    fake_response.raise_for_status = MagicMock()
-
-    with patch("kairon.shared.admin.data_objects.LLMSecret.objects", return_value=mock_qs), \
-            patch("kairon.shared.utils.Utility.decrypt_message", return_value="decrypted_key"), \
-            patch("kairon.shared.pyscript.safe_httpx.request", return_value=fake_response), \
-            patch("kairon.shared.utils.Utility.environment", {"llm": {"url": "http://fake-llm"}}):
-        result = CallbackScriptUtility.process_instruction(
-            data_list=["This is document"],
-            prompt="Summarize {document}",
-            operation_type="completion",
-            model_id="openai/gpt-4o-mini",
-            bot="bot123",
-            user="test_user"
-        )
-
-        assert result == "summary result"
+GET_EMBEDDING_PATH = "kairon.shared.pyscript.callback_pyscript_utils.CallbackScriptUtility.get_embedding"
+FAKE_EMBEDDINGS = [[0.1] * 3072]
 
 
-def test_process_instruction_completion_rejects_non_string_document():
-    with patch("kairon.shared.pyscript.safe_httpx.request") as request:
-        with pytest.raises(AppException, match="Prompt and document must be strings"):
-            CallbackScriptUtility.process_instruction(
-                data_list=[len],
-                prompt="{document}",
-                operation_type="completion",
-                model_id="openai/gpt-4o-mini",
-                bot="bot123",
-                user="test_user",
-            )
-        request.assert_not_called()
+def test_get_embedding_uses_host_secret_and_strips_platform_keys():
+    resp = MagicMock()
+    resp.json.return_value = [{"kwargs": {"api_key": "k", "model": "m"}, "v": 1}]
+    with patch("kairon.shared.pyscript.safe_httpx.request", return_value=resp) as req, \
+         patch("kairon.shared.pyscript.callback_pyscript_utils.ActionUtility.validate_faq_enabled"), \
+         patch("kairon.shared.admin.processor.Sysadmin.get_llm_secret", return_value={"api_key": "host-key"}) as sec, \
+         patch("kairon.shared.utils.Utility.environment", {"llm": {"url": "http://fake-llm"}}):
+        out = CallbackScriptUtility.get_embedding("hi", "u", "openrouter", "bot 1", model="text-embedding-3-small")
+    sec.assert_called_once_with("openrouter", "bot 1")
+    assert req.call_args.kwargs["url"] == "http://fake-llm/bot%201/aembedding/openrouter"
+    assert req.call_args.kwargs["json"]["kwargs"]["api_key"] == "host-key"
+    assert "host-key" not in str(out) and "api_key" not in str(out)
 
 
-def test_process_instruction_completion_does_not_walk_format_attributes():
-    from kairon.shared.admin.data_objects import LLMSecret
+def _qdrant_http(existing=()):
+    """Fake safe_httpx for Qdrant REST; records (method, url, json) calls."""
+    calls = []
 
-    mock_secret = MagicMock()
-    mock_secret.api_key = "encrypted"
-    mock_qs = MagicMock()
-    mock_qs.first.return_value = mock_secret
-    fake_response = MagicMock()
-    fake_response.json.return_value = {"formatted_response": "ok"}
-    fake_response.raise_for_status = MagicMock()
-    sent = {}
+    def request(method, url, json=None, **kw):
+        calls.append((method, url, json))
+        resp = MagicMock()
+        resp.json.return_value = {"result": {"collections": [{"name": n} for n in existing]}}
+        return resp
 
-    def capture(method, url, json=None, **kwargs):
-        sent["content"] = json["messages"][0]["content"]
-        return fake_response
-
-    prompt = "prefix {document.__globals__[Utility]} {document} tail"
-    with patch("kairon.shared.admin.data_objects.LLMSecret.objects", return_value=mock_qs), \
-            patch("kairon.shared.utils.Utility.decrypt_message", return_value="decrypted_key"), \
-            patch("kairon.shared.pyscript.safe_httpx.request", side_effect=capture), \
-            patch("kairon.shared.utils.Utility.environment", {"llm": {"url": "http://fake-llm"}}):
-        result = CallbackScriptUtility.process_instruction(
-            data_list=["{document}"],
-            prompt=prompt,
-            operation_type="completion",
-            model_id="openai/gpt-4o-mini",
-            bot="bot123",
-            user="test_user",
-        )
-
-    assert result == "ok"
-    assert sent["content"] == "prefix {document.__globals__[Utility]} {document} tail"
-    assert "secret" not in sent["content"]
-
-
-PROCESS_INSTRUCTION_PATH = "kairon.shared.pyscript.callback_pyscript_utils.CallbackScriptUtility.process_instruction"
-FAKE_EMBEDDINGS = {"embeddings": [[0.1] * 3072]}
+    fake = MagicMock()
+    fake.request.side_effect = request
+    fake.calls = calls
+    return fake
 
 
 def test_create_vector_collection_success():
-    mock_client = MagicMock()
-    mock_client.get_collections.return_value.collections = []
+    mock_client = _qdrant_http()
 
     mock_schema = MagicMock()
 
-    with patch("qdrant_client.QdrantClient", return_value=mock_client), \
+    with patch("kairon.shared.pyscript.callback_pyscript_utils.safe_httpx", mock_client), \
          patch("kairon.shared.pyscript.callback_pyscript_utils.ActionUtility.get_bot_settings") as mock_get_bot_settings, \
          patch("kairon.shared.cognition.data_objects.CognitionSchema", return_value=mock_schema), \
          patch("kairon.shared.cognition.data_objects.SchemaMetadata"), \
          patch("kairon.shared.cognition.data_objects.ColumnMetadata", side_effect=lambda **x: x), \
          patch("kairon.shared.utils.Utility.environment", {"vector": {"db": "http://fake-qdrant"}}), \
-         patch(PROCESS_INSTRUCTION_PATH, return_value=FAKE_EMBEDDINGS) as mock_proc:
+         patch(GET_EMBEDDING_PATH, return_value=FAKE_EMBEDDINGS) as mock_proc:
 
         mock_get_bot_settings.return_value = {"llm_settings": {"enable_faq": True}}
 
@@ -4837,19 +4731,15 @@ def test_create_vector_collection_success():
         )
 
         mock_proc.assert_called_once_with(
-            ["This is a text to get embedding size"],
-            "This is test prompt", "embedding", "text-embedding-3-small", "openrouter", "bot123", "admin"
+            ["This is a text to get embedding size"], "admin", "openrouter", "bot123",
+            model="text-embedding-3-small"
         )
-        mock_client.create_collection.assert_called_once()
+        assert [c[0] for c in mock_client.calls] == ["GET", "PUT"]
         assert result["message"] == "collection created successfully"
 
 
 def test_create_vector_collection_overwrite():
-    mock_collection = MagicMock()
-    mock_collection.name = "bot123_test_collection_faq_embd"
-
-    mock_client = MagicMock()
-    mock_client.get_collections.return_value.collections = [mock_collection]
+    mock_client = _qdrant_http(["bot123_test_collection_faq_embd"])
 
     mock_existing_schema = MagicMock()
     mock_existing_schema.delete = MagicMock()
@@ -4857,13 +4747,13 @@ def test_create_vector_collection_overwrite():
     mock_schema_cls = MagicMock()
     mock_schema_cls.objects.return_value.first.return_value = mock_existing_schema
 
-    with patch("qdrant_client.QdrantClient", return_value=mock_client), \
+    with patch("kairon.shared.pyscript.callback_pyscript_utils.safe_httpx", mock_client), \
          patch("kairon.shared.cognition.data_objects.CognitionSchema", mock_schema_cls), \
          patch("kairon.shared.pyscript.callback_pyscript_utils.ActionUtility.get_bot_settings") as mock_get_bot_settings, \
          patch("kairon.shared.cognition.data_objects.SchemaMetadata"), \
          patch("kairon.shared.cognition.data_objects.ColumnMetadata", side_effect=lambda **x: x), \
          patch("kairon.shared.utils.Utility.environment", {"vector": {"db": "http://fake-qdrant"}}), \
-         patch(PROCESS_INSTRUCTION_PATH, return_value=FAKE_EMBEDDINGS):
+         patch(GET_EMBEDDING_PATH, return_value=FAKE_EMBEDDINGS):
 
         mock_get_bot_settings.return_value = {"llm_settings": {"enable_faq": True}}
 
@@ -4876,22 +4766,20 @@ def test_create_vector_collection_overwrite():
             bot="bot123"
         )
 
-        mock_client.delete_collection.assert_called_once()
-        mock_client.create_collection.assert_called_once()
+        assert [c[0] for c in mock_client.calls] == ["GET", "DELETE", "PUT"]
         assert result["message"] == "collection created successfully"
 
 
 def test_create_vector_collection_embedding_metadata_exists():
-    mock_client = MagicMock()
-    mock_client.get_collections.return_value.collections = []
+    mock_client = _qdrant_http()
 
-    with patch("qdrant_client.QdrantClient", return_value=mock_client), \
+    with patch("kairon.shared.pyscript.callback_pyscript_utils.safe_httpx", mock_client), \
             patch("kairon.shared.cognition.data_objects.CognitionSchema") as mock_schema_class, \
             patch("kairon.shared.pyscript.callback_pyscript_utils.ActionUtility.get_bot_settings") as mock_get_bot_settings, \
             patch("kairon.shared.cognition.data_objects.SchemaMetadata"), \
             patch("kairon.shared.cognition.data_objects.ColumnMetadata", side_effect=lambda **x: x), \
             patch("kairon.shared.utils.Utility.environment", {"vector": {"db": "http://fake-qdrant"}}), \
-            patch(PROCESS_INSTRUCTION_PATH, return_value=FAKE_EMBEDDINGS):
+            patch(GET_EMBEDDING_PATH, return_value=FAKE_EMBEDDINGS):
 
         mock_get_bot_settings.return_value = {"llm_settings": {"enable_faq": True}}
 
@@ -4907,22 +4795,18 @@ def test_create_vector_collection_embedding_metadata_exists():
         )
 
         assert result["message"] == "collection created successfully"
-        mock_client.create_collection.assert_called_once()
+        assert [c[0] for c in mock_client.calls] == ["GET", "PUT"]
         assert mock_instance.save.called
         assert mock_instance.schema_metadata is not None
 
 
 def test_create_vector_collection_exists():
-    mock_collection = MagicMock()
-    mock_collection.name = "bot123_test_collection_faq_embd"
+    mock_client = _qdrant_http(["bot123_test_collection_faq_embd"])
 
-    mock_client = MagicMock()
-    mock_client.get_collections.return_value.collections = [mock_collection]
-
-    with patch("qdrant_client.QdrantClient", return_value=mock_client), \
+    with patch("kairon.shared.pyscript.callback_pyscript_utils.safe_httpx", mock_client), \
          patch("kairon.shared.pyscript.callback_pyscript_utils.ActionUtility.get_bot_settings") as mock_get_bot_settings, \
          patch("kairon.shared.utils.Utility.environment", {"vector": {"db": "http://fake-qdrant"}}), \
-         patch(PROCESS_INSTRUCTION_PATH, return_value=FAKE_EMBEDDINGS):
+         patch(GET_EMBEDDING_PATH, return_value=FAKE_EMBEDDINGS):
 
         mock_get_bot_settings.return_value = {"llm_settings": {"enable_faq": True}}
 
@@ -4934,7 +4818,7 @@ def test_create_vector_collection_exists():
         )
 
         assert result["message"] == "collection already exists"
-        mock_client.create_collection.assert_not_called()
+        assert [c[0] for c in mock_client.calls] == ["GET"]
 
 
 def test_create_vector_collection_llm_disabled():
@@ -4954,88 +4838,39 @@ def test_create_vector_collection_llm_disabled():
         assert "LLM is disabled, please enable it" in str(exc.value)
 
 
-def test_analytics_worker_handles_app_exception(monkeypatch, capsys):
-    monkeypatch.setattr("sys.stdin", io.StringIO("{}"))
-
-    def mock_exec(*args, **kwargs):
-        raise AppException("LLM is disabled, please enable it")
-
-    def mock_cleanup(*args, **kwargs):
-        return
-
-    monkeypatch.setattr("builtins.exec", mock_exec)
-    monkeypatch.setattr(analytics_worker, "_cleanup_and_exit", mock_cleanup)
-    analytics_worker.main()
-    captured = capsys.readouterr()
-
-    assert '"success": false' in captured.out.lower()
-    assert '"message": "LLM is disabled, please enable it"' in captured.out
 
 
-def _run_analytics_worker(monkeypatch, capsys, source, safe_globals):
-    payload = {
-        "source_code": source,
-        "safe_globals": safe_globals,
-        "predefined_objects": {},
-        "bot": "bot-lock",
-    }
-    monkeypatch.setattr("sys.stdin", io.StringIO(json.dumps(payload) + "\n"))
-    monkeypatch.setattr(analytics_worker, "_cleanup_and_exit", lambda code: None)
-    analytics_worker.main()
-    return capsys.readouterr().out
+def _run_monty(_mp, _cap, source, _globals):
+    """Run `source` in the Monty sandbox and return the old worker's JSON envelope."""
+    try:
+        data = monty_backend.run(source, {}, 20)
+        return json.dumps({"success": True, "data": data}, default=str)
+    except Exception as e:
+        return json.dumps({"success": False, "message": str(e)})
 
 
-def test_analytics_worker_keeps_safe_python(monkeypatch, capsys):
-    output = _run_analytics_worker(
-        monkeypatch,
-        capsys,
-        "text = html.escape('<b>')\nvalue = len([1, 2, 3])",
-        ["html"],
-    )
-    parsed = json.loads(output)
+def test_monty_keeps_safe_python():
+    parsed = json.loads(_run_monty(
+        None, None, "import html\ntext = html.escape('<b>')\nvalue = len([1, 2, 3])", []))
     assert parsed["success"] is True
     assert parsed["data"]["text"] == "&lt;b&gt;"
     assert parsed["data"]["value"] == 3
-    assert "_print" not in parsed["data"]
 
 
-def test_analytics_worker_blocks_import_open_and_private_attr(monkeypatch, capsys):
-    output = _run_analytics_worker(monkeypatch, capsys, "import os", ["json"])
-    assert '"success": false' in output.lower()
-    assert "unauthorized" in output.lower()
+def test_monty_has_no_file_or_env_access():
+    # Monty's os/pathlib are inert stubs: importable, but every file or env access is refused.
+    for source, reason in (
+        ("open('/etc/passwd')", "Permission denied"),
+        ("import os\nos.listdir('/')", "Permission denied"),
+        ("import pathlib\npathlib.Path('/etc/passwd').read_text()", "Permission denied"),
+        ("import os\nos.getenv('HOME')", "not supported"),
+        ("import os\nos.environ.get('HOME')", "not supported"),
+    ):
+        parsed = json.loads(_run_monty(None, None, source, []))
+        assert parsed["success"] is False, source
+        assert reason in parsed["message"], source
 
-    output = _run_analytics_worker(monkeypatch, capsys, "open('/etc/passwd')", ["json"])
-    assert '"success": false' in output.lower()
-    assert "open" in output.lower()
 
-    output = _run_analytics_worker(monkeypatch, capsys, "x = ().__class__", ["json"])
-    assert '"success": false' in output.lower()
-    assert "invalid attribute" in output.lower()
-
-
-def test_analytics_worker_rejects_bot_override(monkeypatch, capsys):
-    """Bindings now live in the runner: the worker proxies the call, the runner refuses the override."""
-    import socket
-    import threading
-    from kairon.shared.pyscript.script_bind import bind_script_args
-    from kairon.shared.pyscript.script_rpc import serve
-
-    parent, child = socket.socketpair()
-    handlers = {"add_data": bind_script_args(lambda user, payload, bot=None: bot, bot="real-bot")}
-    thread = threading.Thread(target=serve, args=(parent, handlers), daemon=True)
-    thread.start()
-    payload = {
-        "source_code": "add_data('user', {}, bot='other-bot')",
-        "safe_globals": ["add_data"], "rpc": ["add_data"], "rpc_fd": child.fileno(),
-        "predefined_objects": {}, "bot": "real-bot",
-    }
-    monkeypatch.setattr("sys.stdin", io.StringIO(json.dumps(payload) + "\n"))
-    monkeypatch.setattr(analytics_worker, "_cleanup_and_exit", lambda code: None)
-    analytics_worker.main()
-    parsed = json.loads(capsys.readouterr().out)
-    parent.close()
-    assert parsed["success"] is False
-    assert "cannot be overridden" in parsed["message"]
 
 
 def test_script_http_rejects_cloud_targets():
@@ -5274,188 +5109,50 @@ def test_safe_httpx_pins_checked_address_and_fails_closed(monkeypatch):
     assert seen == [("93.184.216.34", "docs.example", "docs.example")]
 
 
-def test_analytics_worker_blocks_cloud_http(monkeypatch, capsys):
-    output = _run_analytics_worker(
-        monkeypatch,
-        capsys,
-        "httpx.get('http://169.254.169.254/latest/meta-data/')",
-        ["httpx"],
-    )
-    parsed = json.loads(output)
-    assert parsed["success"] is False
-    assert "Cloud resource access is not allowed" in parsed["message"]
-
-    output = _run_analytics_worker(
-        monkeypatch,
-        capsys,
+def test_monty_blocks_cloud_http():
+    for source in (
+        "import httpx\nhttpx.get('http://169.254.169.254/latest/meta-data/')",
         "import requests\nrequests.get('https://storage.googleapis.com/bucket')",
-        ["json"],
-    )
-    parsed = json.loads(output)
-    assert parsed["success"] is False
-    assert "Cloud resource access is not allowed" in parsed["message"]
+    ):
+        parsed = json.loads(_run_monty(None, None, source, []))
+        assert parsed["success"] is False
+        assert "Cloud resource access is not allowed" in parsed["message"]
 
-    output = _run_analytics_worker(
-        monkeypatch,
-        capsys,
-        "import httpx\nhttpx.get('https://storage.googleapis.com/bucket')",
-        ["json"],
-    )
-    parsed = json.loads(output)
-    assert parsed["success"] is False
-    assert "Cloud resource access is not allowed" in parsed["message"]
-
-    output = _run_analytics_worker(monkeypatch, capsys, "import googlemaps", ["json"])
-    parsed = json.loads(output)
-    assert parsed["success"] is False
-    assert "Cloud resource access is not allowed" in parsed["message"]
-
-    output = _run_analytics_worker(monkeypatch, capsys, "import boto3", ["json"])
-    parsed = json.loads(output)
-    assert parsed["success"] is False
-    assert "Cloud resource access is not allowed" in parsed["message"]
+    for module in ("googlemaps", "boto3"):
+        parsed = json.loads(_run_monty(None, None, f"import {module}", []))
+        assert parsed["success"] is False
+        assert f"No module named '{module}'" in parsed["message"]
 
 
-def test_analytics_worker_allows_non_cloud_http(monkeypatch, capsys):
-    class FakeResponse:
-        status_code = 204
-        text = "ok"
+def test_monty_allows_non_cloud_http(monkeypatch):
+    from types import SimpleNamespace
+    from kairon.shared.pyscript import script_http
 
-    monkeypatch.setattr(
-        "kairon.shared.pyscript.safe_httpx.request",
-        lambda method, url, **kwargs: FakeResponse(),
-    )
-    output = _run_analytics_worker(
-        monkeypatch,
-        capsys,
-        "import httpx\nstatus = httpx.get('https://example.com').status_code",
-        ["json"],
-    )
-    parsed = json.loads(output)
+    monkeypatch.setattr(script_http, "_request",
+                        lambda method, url, **kw: SimpleNamespace(status_code=204, text="ok", headers={}))
+    parsed = json.loads(_run_monty(
+        None, None, "import httpx\nstatus = httpx.get('https://example.com').status_code", []))
     assert parsed["success"] is True
     assert parsed["data"]["status"] == 204
 
 
-_MODULE_ESCAPE_SCRIPT = textwrap.dedent("""
-    import json
-    import datetime
-    import decimal
-    import orjson
-    import bs4
-    from json import loads
-    from httpx import get as req_get
-    loads_ok = loads('{"a": 1}')["a"] == 1
-    date_ok = datetime.datetime(2020, 1, 2).day == 2
-    decimal_ok = decimal.Decimal("2") + decimal.Decimal("2") == decimal.Decimal("4")
-    orjson_ok = orjson.loads(b'{"a": 1}')["a"] == 1
-    soup_ok = bs4.BeautifulSoup("<p>hi</p>", "html.parser").p.get_text() == "hi"
-    math_ok = math.sin(0) == 0
-    digits_ok = string.digits == "0123456789"
-    os_escaped = False
-    try:
-        candidate = json.codecs.sys.modules.get("os")
-        os_escaped = candidate is not None
-    except Exception:
-        os_escaped = False
-    from_import_escaped = False
-    try:
-        from datetime import sys as leaked_sys
-        from_import_escaped = leaked_sys.modules.get("os") is not None
-    except Exception:
-        from_import_escaped = False
-    getattr_escaped = False
-    try:
-        leaked = getattr(datetime, "sys")
-        getattr_escaped = leaked is not None and leaked.modules.get("os") is not None
-    except Exception:
-        getattr_escaped = False
-    builder_escaped = False
-    try:
-        from bs4 import builder as leaked_builder
-        builder_escaped = leaked_builder.sys.modules.get("os") is not None
-    except Exception:
-        builder_escaped = False
-    dotted_blocked = False
-    try:
-        import json.decoder
-    except Exception as exc:
-        dotted_blocked = "unauthorized" in str(exc).lower()
-    import_os_blocked = False
-    try:
-        import os
-    except Exception as exc:
-        import_os_blocked = "unauthorized" in str(exc).lower()
-    cloud_import_blocked = False
-    try:
-        import boto3
-    except Exception as exc:
-        cloud_import_blocked = "Cloud resource access is not allowed" in str(exc)
-    cloud_http = False
-    try:
-        req_get("http://169.254.169.254/")
-    except Exception as exc:
-        cloud_http = "Cloud resource access is not allowed" in str(exc)
-""")
+def test_monty_http_response_truthiness(monkeypatch):
+    from types import SimpleNamespace
+    from kairon.shared.pyscript import script_http
+
+    monkeypatch.setattr(script_http, "_request", lambda method, url, **kw: SimpleNamespace(
+        status_code=int(url.rsplit("/", 1)[1]), text="{}", headers={}))
+    source = ("import requests\nfrom loguru import logger\nfrom requests import get as fetch\n"
+              "logger.info('dropped')\nbad = False\ngood = False\n"
+              "r = requests.get('http://example.com/500')\nif not r:\n    bad = True\n"
+              "r2 = fetch('http://example.com/200')\nif r2:\n    good = True\n")
+    parsed = json.loads(_run_monty(None, None, source, []))
+    assert parsed["data"]["bad"] is True and parsed["data"]["good"] is True
 
 
-def _exec_restricted(source, bind_real_json=True):
-    from AccessControl.ZopeGuards import get_safe_globals
-    from RestrictedPython import compile_restricted
-    from kairon.shared.pyscript.script_http import install_script_import_guard
-
-    script_globals = get_safe_globals()
-    if bind_real_json:
-        script_globals["json"] = json
-    install_script_import_guard(script_globals)
-    local_vars = {}
-    exec(compile_restricted(source, "<inline code>", "exec"), script_globals, local_vars)
-    return local_vars
-
-
-def test_restricted_modules_cannot_reach_os():
-    local_vars = _exec_restricted(_MODULE_ESCAPE_SCRIPT)
-    assert local_vars["loads_ok"] is True
-    assert local_vars["date_ok"] is True
-    assert local_vars["decimal_ok"] is True
-    assert local_vars["orjson_ok"] is True
-    assert local_vars["soup_ok"] is True
-    assert local_vars["math_ok"] is True
-    assert local_vars["digits_ok"] is True
-    assert local_vars["os_escaped"] is False
-    assert local_vars["from_import_escaped"] is False
-    assert local_vars["getattr_escaped"] is False
-    assert local_vars["builder_escaped"] is False
-    assert local_vars["dotted_blocked"] is True
-    assert local_vars["import_os_blocked"] is True
-    assert local_vars["cloud_import_blocked"] is True
-    assert local_vars["cloud_http"] is True
-
-
-def test_runner_blocks_module_escape():
-    from kairon.shared.concurrency.actors.pyscript_runner import PyScriptRunner
-
-    result = PyScriptRunner().execute(_MODULE_ESCAPE_SCRIPT, {}, timeout=30)
-    assert result["os_escaped"] is False
-    assert result["from_import_escaped"] is False
-    assert result["getattr_escaped"] is False
-    assert result["builder_escaped"] is False
-    assert result["loads_ok"] is True
-    assert result["soup_ok"] is True
-    assert result["import_os_blocked"] is True
-    assert result["cloud_http"] is True
-
-
-def test_analytics_worker_blocks_module_escape(monkeypatch, capsys):
-    output = _run_analytics_worker(monkeypatch, capsys, _MODULE_ESCAPE_SCRIPT, ["json", "bs4", "html"])
-    parsed = json.loads(output)
-    assert parsed["success"] is True
-    assert parsed["data"]["os_escaped"] is False
-    assert parsed["data"]["from_import_escaped"] is False
-    assert parsed["data"]["getattr_escaped"] is False
-    assert parsed["data"]["builder_escaped"] is False
-    assert parsed["data"]["loads_ok"] is True
-    assert parsed["data"]["soup_ok"] is True
-    assert parsed["data"]["import_os_blocked"] is True
+def test_monty_allows_many_helper_calls():
+    calls = []
+    assert monty_backend.run("n = 0\nfor i in range(1500):\n    n += ping()", {"ping": lambda: calls.append(1) or 1}, 20)["n"] == 1500
 
 
 def test_runner_blocks_cloud_http():
@@ -5463,26 +5160,25 @@ def test_runner_blocks_cloud_http():
 
     runner = PyScriptRunner()
     with pytest.raises(AppException, match="Cloud resource access is not allowed"):
-        runner.execute("httpx.get('http://169.254.169.254/')", {}, timeout=30)
-    with pytest.raises(AppException, match="unauthorized"):
-        runner.execute("import os", {}, timeout=30)
-    with pytest.raises(AppException, match="Cloud resource access is not allowed"):
+        runner.execute("import httpx\nhttpx.get('http://169.254.169.254/')", {}, timeout=30)
+    with pytest.raises(AppException, match="Permission denied"):
+        runner.execute("open('/etc/passwd')", {}, timeout=30)
+    with pytest.raises(AppException, match="No module named 'googlemaps'"):
         runner.execute("import googlemaps", {}, timeout=30)
 
 
-def test_create_vector_collection_embedding_size_from_process_instruction():
-    mock_client = MagicMock()
-    mock_client.get_collections.return_value.collections = []
+def test_create_vector_collection_embedding_size_from_get_embedding():
+    mock_client = _qdrant_http()
 
-    embeddings_2048 = {"embeddings": [[0.1] * 2048]}
+    embeddings_2048 = [[0.1] * 2048]
 
-    with patch("qdrant_client.QdrantClient", return_value=mock_client), \
+    with patch("kairon.shared.pyscript.callback_pyscript_utils.safe_httpx", mock_client), \
          patch("kairon.shared.pyscript.callback_pyscript_utils.ActionUtility.get_bot_settings") as mock_get_bot_settings, \
          patch("kairon.shared.cognition.data_objects.CognitionSchema") as mock_schema_class, \
          patch("kairon.shared.cognition.data_objects.SchemaMetadata") as mock_schema_meta, \
          patch("kairon.shared.cognition.data_objects.ColumnMetadata", side_effect=lambda **x: x), \
          patch("kairon.shared.utils.Utility.environment", {"vector": {"db": "http://fake-qdrant"}}), \
-         patch(PROCESS_INSTRUCTION_PATH, return_value=embeddings_2048):
+         patch(GET_EMBEDDING_PATH, return_value=embeddings_2048):
 
         mock_get_bot_settings.return_value = {"llm_settings": {"enable_faq": True}}
         mock_instance = MagicMock()
@@ -5495,9 +5191,7 @@ def test_create_vector_collection_embedding_size_from_process_instruction():
             bot="bot123"
         )
 
-        create_call = mock_client.create_collection.call_args
-        vector_params = create_call.kwargs.get("vectors_config") or create_call.args[0] if create_call.args else create_call.kwargs["vectors_config"]
-        assert vector_params.size == 2048
+        assert mock_client.calls[-1][2] == {"vectors": {"size": 2048, "distance": "Cosine"}}
 
         schema_meta_call = mock_schema_meta.call_args
         assert schema_meta_call.kwargs.get("size") == 2048
@@ -6032,9 +5726,7 @@ def test_llm_type_path_never_reaches_the_request():
 
     with patch("kairon.shared.pyscript.safe_httpx.request") as mock_request:
         with pytest.raises(AppException, match="LLM type is not allowed"):
-            CallbackScriptUtility.process_instruction(
-                ["x"], "prompt {document}", "embedding", "model", llm_type="../x", bot="LOCKED"
-            )
+            CallbackScriptUtility.get_embedding(["x"], "u", "../x", "LOCKED")
     mock_request.assert_not_called()
 
 
@@ -6338,3 +6030,28 @@ def test_add_schedule_job_pins_caller_identity(monkeypatch):
     job = pickle.loads(collection.inserted["job_state"])
     assert job["args"][2]["predefined_objects"]["sender_id"] == "real"
     assert job["args"][2]["predefined_objects"]["channel"] == "whatsapp"
+
+
+def _upsert(**kw):
+    fake = _qdrant_http()
+    ok = MagicMock(is_success=True)
+    ok.json.return_value = {"result": {"points": [{"id": "old-id"}]}}
+    fake.request.side_effect = lambda method, url, json=None, **k: (fake.calls.append((method, url, json)) or ok)
+    with patch("kairon.shared.pyscript.callback_pyscript_utils.safe_httpx", fake), \
+         patch("kairon.shared.utils.Utility.environment", {"vector": {"db": "http://fake-qdrant/"}}):
+        pid = CallbackScriptUtility.upsert_embedding("c", [0.1], {"a": 1}, "bot1", **kw)
+    return pid, fake.calls
+
+
+def test_upsert_embedding_plain_and_filter_reuses_id():
+    pid, calls = _upsert()
+    assert [c[0] for c in calls] == ["PUT"] and calls[0][1] == "http://fake-qdrant/collections/bot1_c_faq_embd/points"
+    pid, calls = _upsert(delete_filter={"k": "v"})
+    assert pid == "old-id" and [c[1].rsplit("/", 1)[1] for c in calls] == ["scroll", "delete", "points"]
+    pid, calls = _upsert(point_id="p1", delete_first=True)
+    assert pid == "p1" and calls[0][2] == {"points": ["p1"]}
+
+
+def test_upsert_embedding_rejects_unsafe_collection():
+    with pytest.raises(AppException):
+        CallbackScriptUtility.upsert_embedding("x/../victim", [0.1], {}, "bot1")
