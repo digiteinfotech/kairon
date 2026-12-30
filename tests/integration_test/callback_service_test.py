@@ -17,6 +17,7 @@ from kairon import Utility
 from fastapi.testclient import TestClient
 from blacksheep.testing import TestClient
 from kairon.shared.callback.data_objects import CallbackData, CallbackConfig, encrypt_secret, CallbackExecutionMode
+from kairon.shared.data.data_objects import BotSettings, ScriptSettings
 from kairon.shared.auth import Authentication
 
 from kairon.async_callback.main import app
@@ -173,6 +174,12 @@ def setup():
 
     CallbackData.objects.delete()
     CallbackConfig.objects.delete()
+    BotSettings.objects(bot="6697add6b8e47524eb983373").delete()
+    BotSettings(
+        bot="6697add6b8e47524eb983373",
+        user="test",
+        script_settings=ScriptSettings(callback_script=True),
+    ).save()
     CallbackData.objects.insert(CallbackData(**callback_data_1))
     CallbackConfig.objects.insert(CallbackConfig(**callback_config_1))
     CallbackData.objects.insert(CallbackData(**callback_data_2))

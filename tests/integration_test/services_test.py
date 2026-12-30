@@ -81,6 +81,7 @@ from kairon.shared.data.data_objects import (
     Responses,
     ChatClientConfig,
     BotSettings,
+    ScriptSettings,
     LLMSettings,
     DemoRequestLogs, UserMediaData, POSIntegrations
 )
@@ -4205,6 +4206,17 @@ def test_get_instagram_user_posts(mock_get_config, monkeypatch):
         ]
 
 
+def test_enable_script_settings():
+    bot_settings = BotSettings.objects(bot=pytest.bot).get()
+    bot_settings.script_settings = ScriptSettings(main_script=True, callback_script=True, analytics_script=True)
+    bot_settings.save()
+
+def _set_script_settings(**flags):
+    bot_settings = BotSettings.objects(bot=pytest.bot).get()
+    for k, v in flags.items():
+        setattr(bot_settings.script_settings, k, v)
+    bot_settings.save()
+
 
 @patch("kairon.shared.utils.Utility.request_event_server", autospec=True)
 def test_create_pipeline_event_cron(mock_event_server):
@@ -4645,6 +4657,47 @@ def test_update_pipeline_event_validation_error():
         headers={"Authorization": pytest.token_type + " " + pytest.access_token},
     )
     actual = response.json()
+
+def test_create_pipeline_event_script_setting_disabled():
+    _set_script_settings(analytics_script=False)
+    payload = {
+        "pipeline_name": "daily_analytics_pipeline",
+        "callback_name": "callback_test",
+        "timestamp": "2025-11-25T14:30:00Z",
+        "scheduler_config": {"expression_type": "cron", "schedule": "32 11 * * *",
+                             "timezone": "Asia/Kolkata"},
+        "data_deletion_policy": [],
+        "triggers": []
+    }
+    response = client.post(
+        f"/api/bot/{pytest.bot}/pipeline_analytics/events",
+        json=payload,
+        headers={"Authorization": pytest.token_type + " " + pytest.access_token},
+    )
+    actual = response.json()
+    assert not actual["success"]
+    assert actual["message"] == "Script setting is disabled"
+
+
+def test_update_pipeline_event_script_setting_disabled():
+    payload = {
+        "pipeline_name": "updated_pipeline",
+        "callback_name": "callback_test",
+        "timestamp": "2025-11-25T14:30:00Z",
+        "scheduler_config": {"expression_type": "cron", "schedule": "10 12 * * *",
+                             "timezone": "Asia/Kolkata"},
+        "data_deletion_policy": [],
+        "triggers": []
+    }
+    response = client.put(
+        f"/api/bot/{pytest.bot}/pipeline_analytics/events/{pytest.analytics_event_id}",
+        json=payload,
+        headers={"Authorization": pytest.token_type + " " + pytest.access_token},
+    )
+    actual = response.json()
+    assert not actual["success"]
+    assert actual["message"] == "Script setting is disabled"
+    _set_script_settings(analytics_script=True)
 
 
 def test_search_and_list_analytics_pipeline_logs():
@@ -13484,6 +13537,28 @@ def test_get_live_agent_after_disabled():
     assert actual["success"]
 
 
+def test_callback_config_add_edit_script_setting_disabled():
+    _set_script_settings(callback_script=False)
+    request_body = {
+        "name": "callback_disabled",
+        "pyscript_code": "bot_response = 'Hello World!'",
+        "validation_secret": "string",
+        "execution_mode": "async"
+    }
+    headers = {"Authorization": pytest.token_type + " " + pytest.access_token}
+
+    response = client.post(url=f"/api/bot/{pytest.bot}/action/callback",
+                           json=request_body, headers=headers)
+    actual = response.json()
+    assert not actual["success"]
+    assert actual["message"] == "Script setting is disabled"
+
+    response = client.put(url=f"/api/bot/{pytest.bot}/action/callback",
+                          json=request_body, headers=headers)
+    actual = response.json()
+    assert not actual["success"]
+    assert actual["message"] == "Script setting is disabled"
+    _set_script_settings(callback_script=True)  # restore
 
 
 def test_callback_config_add_syntax_error():
@@ -14103,6 +14178,30 @@ def test_callback_action_delete():
 
     actual = response.json()
     assert actual == {'success': True, 'message': 'Callback action deleted successfully!', 'data': None, 'error_code': 0}
+
+def test_add_update_pyscript_action_script_setting_disabled():
+    _set_script_settings(main_script=False)
+    request_body = {
+        "name": "test_pyscript_script_disabled",
+        "source_code": "bot_response = 'hi'",
+        "dispatch_response": True,
+    }
+    headers = {"Authorization": pytest.token_type + " " + pytest.access_token}
+
+    response = client.post(url=f"/api/bot/{pytest.bot}/action/pyscript",
+                           json=request_body, headers=headers)
+    actual = response.json()
+    assert not actual["success"]
+    assert actual["error_code"] == 422
+    assert actual["message"] == "Script setting is disabled"
+
+    response = client.put(url=f"/api/bot/{pytest.bot}/action/pyscript",
+                          json=request_body, headers=headers)
+    actual = response.json()
+    assert not actual["success"]
+    assert actual["error_code"] == 422
+    assert actual["message"] == "Script setting is disabled"
+    _set_script_settings(main_script=True)  # restore
 
 
 
@@ -36650,6 +36749,11 @@ def test_get_bot_settings():
                                     'kot_enabled': False,
                                     'pos_enabled': False
                                 },
+                              'script_settings': {
+                                  'main_script': False,
+                                  'callback_script': False,
+                                  'analytics_script': False
+                              },
                               'test_limit_per_day': 5,
                               'training_limit_per_day': 5, 'dynamic_broadcast_execution_timeout': 21600,
                               'website_data_generator_depth_search_limit': 2,
@@ -36774,6 +36878,11 @@ def test_update_analytics_settings():
                                     'kot_enabled': False,
                                     'pos_enabled': False
                                 },
+                              'script_settings': {
+                                  'main_script': False,
+                                  'callback_script': False,
+                                  'analytics_script': False
+                              },
                               'cognition_collections_limit': 3,
                               'content_importer_limit_per_day': 5,
                               'system_limits': {'file_upload_limit': 5},

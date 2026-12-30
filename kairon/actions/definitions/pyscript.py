@@ -6,6 +6,7 @@ from rasa_sdk import Tracker
 from rasa_sdk.executor import CollectingDispatcher
 
 from kairon.actions.definitions.base import ActionsBase
+from kairon.exceptions import AppException
 from kairon.shared.actions.data_objects import ActionServerLogs, PyscriptActionConfig, TriggerInfo
 from kairon.shared.request_context import get_request_id
 from kairon.shared.actions.exception import ActionFailure
@@ -66,6 +67,10 @@ class ActionPyscript(ActionsBase):
         msg_logger = []
 
         try:
+            bot_settings = ActionUtility.get_bot_settings(self.bot)
+            if not bot_settings.get("script_settings", {}).get("main_script", False):
+                raise AppException("Script setting is disabled")
+
             pyscript_action_config = self.retrieve_config()
             tracker_data = ActionUtility.build_context(tracker, True)
             dispatch_bot_response = pyscript_action_config['dispatch_response']

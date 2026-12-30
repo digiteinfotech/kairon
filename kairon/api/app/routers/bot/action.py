@@ -1,5 +1,6 @@
 from fastapi import APIRouter, Path, Security, Depends, Request
 
+from kairon.exceptions import AppException
 from kairon.shared.callback.data_objects import CallbackConfig
 from kairon.shared.data.data_models import ParallelActionRequest
 from kairon.shared.utils import Utility
@@ -78,6 +79,10 @@ async def add_pyscript_action(
     """
     Stores the Pyscript action config
     """
+    bot_settings = MongoProcessor.get_bot_settings(current_user.get_bot(), current_user.get_user())
+    if not bot_settings.script_settings.main_script:
+        raise AppException("Script setting is disabled")
+
     pyscript_config_id = mongo_processor.add_pyscript_action(request_data.dict(), current_user.get_user(),
                                                              current_user.get_bot())
     return Response(data={"_id": pyscript_config_id}, message="Action added!")
@@ -101,6 +106,10 @@ async def update_pyscript_action(
     """
     Updates the pyscript action config
     """
+    bot_settings = MongoProcessor.get_bot_settings(current_user.get_bot(), current_user.get_user())
+    if not bot_settings.script_settings.main_script:
+        raise AppException("Script setting is disabled")
+
     action_id = mongo_processor.update_pyscript_action(request_data=request_data.dict(), user=current_user.get_user(),
                                                        bot=current_user.get_bot())
     return Response(data={"_id": action_id}, message="Action updated!")
@@ -677,6 +686,10 @@ async def add_callback(
         request_data: CallbackConfigRequest,
         current_user: User = Security(Authentication.get_current_user_and_bot, scopes=DESIGNER_ACCESS)
 ):
+    bot_settings = MongoProcessor.get_bot_settings(current_user.get_bot(), current_user.get_user())
+    if not bot_settings.script_settings.callback_script:
+        raise AppException("Script setting is disabled")
+
     info = mongo_processor.add_callback(request_data.dict(), current_user.get_bot())
     return Response(data=info, message="Callback added successfully!")
 
@@ -686,6 +699,10 @@ async def edit_callback(
         request_data: CallbackConfigRequest,
         current_user: User = Security(Authentication.get_current_user_and_bot, scopes=DESIGNER_ACCESS)
 ):
+    bot_settings = MongoProcessor.get_bot_settings(current_user.get_bot(), current_user.get_user())
+    if not bot_settings.script_settings.callback_script:
+        raise AppException("Script setting is disabled")
+
     info = mongo_processor.edit_callback(request_data.dict(), current_user.get_bot())
     return Response(data=info, message="Callback updated successfully!")
 

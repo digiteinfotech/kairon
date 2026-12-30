@@ -550,6 +550,7 @@ def test_callback_action_execution_fail_no_callback_config(aioresponses):
 def test_live_agent_action_execution(aioresponses):
     bot_settings = BotSettings(bot='5f50fd0a56b698ca10d35d2z', user='test')
     bot_settings.live_agent_enabled = True
+    bot_settings.script_settings.main_script = True
     bot_settings.save()
     action_name = "live_agent_action"
     Actions(name=action_name, type=ActionType.live_agent_action.value,

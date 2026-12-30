@@ -46,6 +46,10 @@ class AnalyticsPipelineEvent(ScheduledEventsBase):
         callback_name = None
         bot_response = None
         try:
+            bot_settings = ActionUtility.get_bot_settings(self.bot)
+            if not bot_settings.get("script_settings", {}).get("analytics_script", False):
+                raise AppException("Script setting is disabled")
+
             config = AnalyticsPipelineProcessor.retrieve_config(event_id, self.bot)
             pipeline_name = config["pipeline_name"]
             callback_name = config["callback_name"]
