@@ -3002,6 +3002,36 @@ class TestLLM:
         BotSettings.objects(bot=bot).delete()
         LLMSecret.objects.delete()
 
+    @pytest.mark.asyncio
+    async def test_get_embedding_applies_llmsecret_model_and_instructions(self):
+        LLMSecret.objects.delete()
+        bot = str(ObjectId())
+        LLMSecret(
+            llm_type="openrouter",
+            api_key="my_special_key",
+            models={
+                "completion": ["openai/gpt-4.1-mini"],
+            },
+            embedding={"model": "qwen/qwen3-embedding-8b",
+                       "instructions": {"doc": "Represent this document:",
+                                        "query": "Retrieve relevant passages"}},
+            bot=bot,
+            user="creator@demo.com"
+        ).save()
+        processor = LLMProcessor(bot, "openrouter")
+        with patch("kairon.shared.actions.utils.ActionUtility.execute_request_async",
+                   new_callable=AsyncMock, return_value=([[0.1, 0.2]], 200, 0.01, {})) as mock_exec:
+            await processor.get_embedding("hello", "creator@demo.com", collection="default",
+                                          is_query=False)
+            doc_body = mock_exec.call_args.kwargs["request_body"]
+            assert doc_body["kwargs"]["model"] == "qwen/qwen3-embedding-8b"
+            assert doc_body["text"] == ["Represent this document:\nhello"]
+            await processor.get_embedding("hello", "creator@demo.com", collection="default",
+                                          is_query=True)
+            query_body = mock_exec.call_args.kwargs["request_body"]
+            assert query_body["text"] == ["Instruct: Retrieve relevant passages\nQuery: hello"]
+        LLMSecret.objects.delete()
+
 # ============================================================
 # Request ID — LLMProcessor payloads
 # ============================================================

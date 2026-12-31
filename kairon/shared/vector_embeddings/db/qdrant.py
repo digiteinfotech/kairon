@@ -30,7 +30,7 @@ class Qdrant(DatabaseBase, ABC):
 
     async def __get_embedding(self, text: Text, user: str, **kwargs) -> List[float]:
         collection = kwargs.get('collection')
-        return await self.llm.get_embedding(text, user=user, invocation='db_action_qdrant', collection=collection)
+        return await self.llm.get_embedding(text, user=user, invocation='db_action_qdrant', collection=collection, is_query=True)
 
     async def perform_operation(self, data: Dict, user: str, **kwargs):
         request = {}

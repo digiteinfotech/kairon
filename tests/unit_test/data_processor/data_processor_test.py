@@ -2882,7 +2882,7 @@ class TestMongoProcessor:
             {
                 "llm_type": "openrouter",
                 "api_key": "common_openai_key",
-                "models": ["common_openai_model1", "common_openai_model2"],
+                "models": {"completion": ["common_openai_model1", "common_openai_model2"]},
                 "user": "123",
                 "timestamp": datetime.utcnow()
             },

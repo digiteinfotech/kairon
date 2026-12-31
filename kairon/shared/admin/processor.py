@@ -56,6 +56,12 @@ class Sysadmin:
                 result['api_version'] = secret.api_version
             if not Utility.check_empty_string(secret.api_base_url):
                 result['api_base_url'] = secret.api_base_url
+            if secret.embedding and (secret.embedding.model or(
+                secret.embedding.instructions and (
+                secret.embedding.instructions.doc or secret.embedding.instructions.query
+            )
+            )):
+                result['embedding'] = secret.embedding.to_mongo().to_dict()
 
             return result
         except DoesNotExist as e:

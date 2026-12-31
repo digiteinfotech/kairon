@@ -52,10 +52,18 @@ class LLMModels(EmbeddedDocument):
     reranking = ListField(StringField(), default=list)
     embedding = ListField(StringField(), default=list)
 
+class EmbeddingInstructions(EmbeddedDocument):
+    doc = StringField(default="")
+    query = StringField(default="")
+
+class EmbeddingConfig(EmbeddedDocument):
+    model = StringField(default="")
+    instructions = EmbeddedDocumentField(EmbeddingInstructions, default=EmbeddingInstructions)
 
 @auditlogger.log
 @push_notification.apply
 class LLMSecret(Auditlog):
+    embedding = EmbeddedDocumentField(EmbeddingConfig, default=EmbeddingConfig)
     llm_type = StringField(required=True)
     api_key = StringField(required=True)
     models = EmbeddedDocumentField(LLMModels, required=True)
@@ -105,6 +113,16 @@ class LLMSecret(Auditlog):
         self.token = self.token.strip() if self.token else None
         if isinstance(self.models, dict):
             self.models = LLMModels(**self.models)
+        if isinstance(self.embedding, dict):
+            emb = dict(self.embedding)
+            if isinstance(emb.get("instructions"), dict):
+                emb["instructions"] = EmbeddingInstructions(**emb["instructions"])
+            self.embedding = EmbeddingConfig(**emb)
+        if isinstance(self.embedding, EmbeddingConfig):
+            self.embedding.model = self.embedding.model.strip() if self.embedding.model else ""
+            if self.embedding.instructions:
+                self.embedding.instructions.doc = self.embedding.instructions.doc.strip() if self.embedding.instructions.doc else ""
+                self.embedding.instructions.query = self.embedding.instructions.query.strip() if self.embedding.instructions.query else ""
         if isinstance(self.models, LLMModels):
             for field in ("completion", "reranking", "embedding"):
                 values = getattr(self.models, field) or []

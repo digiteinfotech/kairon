@@ -116,7 +116,7 @@ class LLMProcessor(LLMBase):
         collection = kwargs.pop("collection")
         try:
             query_embedding = await self.get_embedding(query, user, invocation=invocation,
-                                                       collection = collection)
+                                                       collection = collection, is_query=True)
             embeddings_created = True
 
             system_prompt = kwargs.pop('system_prompt', DEFAULT_SYSTEM_PROMPT)
@@ -162,6 +162,7 @@ class LLMProcessor(LLMBase):
         Get embeddings for a batch of texts.
         Truncates text in Kairon before sending to LiteLLM.
         """
+        is_query = kwargs.pop("is_query", False)
         is_single_text = isinstance(texts, str)
         if is_single_text:
             texts = [texts]
@@ -172,6 +173,16 @@ class LLMProcessor(LLMBase):
             kwargs.pop("collection")
         else:
             kwargs["model"] = EmbeddingMetaData.schema_metadata.model_id
+        emb_cfg = self.llm_secret_embedding.get("embedding") or {}
+        if emb_cfg.get("model") and "model" not in kwargs:
+            kwargs["model"] = emb_cfg["model"]
+        instructions = emb_cfg.get("instructions") or {}
+        instruction = instructions.get("query" if is_query else "doc") or ""
+        if instruction:
+            texts = [
+                f"Instruct: {instruction}\nQuery: {t}" if is_query else f"{instruction}\n{t}"
+                for t in texts
+            ]
         truncated_texts = self.truncate_text(texts)
         kwargs["truncated_texts"] = truncated_texts
         kwargs["api_key"] = self.llm_secret_embedding.get("api_key")
