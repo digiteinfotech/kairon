@@ -704,7 +704,7 @@ class MongoProcessor:
     def load_bot_content(self, bot: Text):
         doc = BotSettings.objects(bot=bot).get().to_mongo().to_dict()
         bot_content = []
-        if doc['llm_settings'].get('enable_faq'):
+        if doc['llm_settings'].get('enable'):
             bot_content = self.__prepare_cognition_data_for_bot(bot)
         return bot_content
 
@@ -6384,7 +6384,7 @@ class MongoProcessor:
     @staticmethod
     def enable_llm_faq(bot: Text, user: Text):
         bot_settings = MongoProcessor.get_bot_settings(bot, user)
-        bot_settings.llm_settings.enable_faq = True
+        bot_settings.llm_settings.enable = True
         bot_settings.save()
 
     def save_chat_client_config(self, config: dict, bot: Text, user: Text):
@@ -8276,7 +8276,7 @@ class MongoProcessor:
         :param user: user
         """
         bot_settings = self.get_bot_settings(bot=bot, user=user)
-        if not bot_settings["llm_settings"]["enable_faq"]:
+        if not bot_settings["llm_settings"]["enable"]:
             raise AppException(
                 "Faq feature is disabled for the bot! Please contact support."
             )

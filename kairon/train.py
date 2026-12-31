@@ -107,8 +107,8 @@ def start_training(bot: str, user: str, token: str = None):
         ModelProcessor.set_training_status(bot=bot, user=user, status=EVENT_STATUS.INPROGRESS.value)
         settings = processor.get_bot_settings(bot, user)
         settings = settings.to_mongo().to_dict()
-        if settings["llm_settings"]['enable_faq']:
-            provider = settings["llm_settings"].get("provider") or DEFAULT_LLM
+        if settings["llm_settings"]['enable']:
+            provider = settings["llm_settings"].get("provider")
             llm_processor = LLMProcessor(bot, provider)
             faqs = asyncio.run(llm_processor.train(user=user, invocation='model_training'))
             account = AccountProcessor.get_bot(bot)['account']

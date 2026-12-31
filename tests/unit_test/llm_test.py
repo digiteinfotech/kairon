@@ -152,7 +152,7 @@ class TestLLM:
         llm_secret = LLMSecret(
             llm_type=DEFAULT_LLM,
             api_key= value,
-            models=["model1", "model2"],
+            models={"completion": ["model1", "model2"]},
             api_base_url="https://api.example.com",
             bot=bot,
             user=user
@@ -245,7 +245,7 @@ class TestLLM:
         llm_secret = LLMSecret(
             llm_type=DEFAULT_LLM,
             api_key=value,
-            models=["model1", "model2"],
+            models={"completion": ["model1", "model2"]},
             api_base_url="https://api.example.com",
             bot=bot,
             user=user
@@ -356,7 +356,7 @@ class TestLLM:
         llm_secret = LLMSecret(
             llm_type=DEFAULT_LLM,
             api_key=value,
-            models=["model1", "model2"],
+            models={"completion": ["model1", "model2"]},
             api_base_url="https://api.example.com",
             bot=bot,
             user=user
@@ -430,7 +430,7 @@ class TestLLM:
         llm_secret = LLMSecret(
             llm_type=DEFAULT_LLM,
             api_key=value,
-            models=["model1", "model2"],
+            models={"completion": ["model1", "model2"]},
             api_base_url="https://api.example.com",
             bot=bot,
             user=user
@@ -512,7 +512,7 @@ class TestLLM:
         llm_secret = LLMSecret(
             llm_type=DEFAULT_LLM,
             api_key=value,
-            models=["model1", "model2"],
+            models={"completion": ["model1", "model2"]},
             api_base_url="https://api.example.com",
             bot=bot,
             user=user
@@ -594,7 +594,7 @@ class TestLLM:
         llm_secret = LLMSecret(
             llm_type=DEFAULT_LLM,
             api_key=value,
-            models=["model1", "model2"],
+            models={"completion": ["model1", "model2"]},
             api_base_url="https://api.example.com",
             bot=bot,
             user=user
@@ -672,7 +672,7 @@ class TestLLM:
         llm_secret = LLMSecret(
             llm_type=llm_type,
             api_key=value,
-            models=["model1", "model2"],
+            models={"completion": ["model1", "model2"]},
             api_base_url="https://api.example.com",
             bot=bot,
             user=user
@@ -754,7 +754,7 @@ class TestLLM:
         llm_secret = LLMSecret(
             llm_type=llm_type,
             api_key=value,
-            models=["model1", "model2"],
+            models={"completion": ["model1", "model2"]},
             api_base_url="https://api.example.com",
             bot=bot,
             user=user
@@ -836,7 +836,7 @@ class TestLLM:
         llm_secret = LLMSecret(
             llm_type=llm_type,
             api_key=key,
-            models=["model1", "model2"],
+            models={"completion": ["model1", "model2"]},
             api_base_url="https://api.example.com",
             bot=test_content.bot,
             user=user
@@ -925,7 +925,7 @@ class TestLLM:
         llm_secret = LLMSecret(
             llm_type=llm_type,
             api_key=key,
-            models=["model1", "model2"],
+            models={"completion": ["model1", "model2"]},
             api_base_url="https://api.example.com",
             bot=test_content.bot,
             user=user
@@ -1044,7 +1044,7 @@ class TestLLM:
         llm_secret = LLMSecret(
             llm_type=llm_type,
             api_key=key,
-            models=["model1", "model2"],
+            models={"completion": ["model1", "model2"]},
             api_base_url="https://api.example.com",
             bot=bot,
             user=user
@@ -1167,7 +1167,7 @@ class TestLLM:
         llm_secret = LLMSecret(
             llm_type=llm_type,
             api_key=key,
-            models=["model1", "model2"],
+            models={"completion": ["model1", "model2"]},
             api_base_url="https://api.example.com",
             bot=test_content.bot,
             user=user
@@ -1250,7 +1250,7 @@ class TestLLM:
         llm_secret = LLMSecret(
             llm_type=DEFAULT_LLM,
             api_key=key,
-            models=["model1", "model2"],
+            models={"completion": ["model1", "model2"]},
             api_base_url="https://api.example.com",
             bot=test_content.bot,
             user=user
@@ -1306,7 +1306,7 @@ class TestLLM:
         llm_secret = LLMSecret(
             llm_type=DEFAULT_LLM,
             api_key=key,
-            models=["model1", "model2"],
+            models={"completion": ["model1", "model2"]},
             api_base_url="https://api.example.com",
             bot=test_content.bot,
             user=user
@@ -1357,7 +1357,7 @@ class TestLLM:
         llm_secret = LLMSecret(
             llm_type=DEFAULT_LLM,
             api_key=key,
-            models=["model1", "model2"],
+            models={"completion": ["model1", "model2"]},
             api_base_url="https://api.example.com",
             bot=test_content.bot,
             user=user
@@ -1446,7 +1446,7 @@ class TestLLM:
         llm_secret = LLMSecret(
             llm_type=llm_type,
             api_key=key,
-            models=["model1", "model2"],
+            models={"completion": ["model1", "model2"]},
             api_base_url="https://api.example.com",
             bot=test_content.bot,
             user=user
@@ -1541,7 +1541,7 @@ class TestLLM:
         llm_secret = LLMSecret(
             llm_type=llm_type,
             api_key=key,
-            models=["model1", "model2"],
+            models={"completion": ["model1", "model2"]},
             api_base_url="https://api.example.com",
             bot=bot,
             user=user
@@ -1629,7 +1629,7 @@ class TestLLM:
         llm_secret = LLMSecret(
             llm_type=DEFAULT_LLM,
             api_key="openai_key",
-            models=["model1", "model2"],
+            models={"completion": ["model1", "model2"]},
             api_base_url="https://api.example.com",
             bot=bot,
             user=user
@@ -1663,7 +1663,7 @@ class TestLLM:
         llm_secret = LLMSecret(
             llm_type=DEFAULT_LLM,
             api_key="openai_key",
-            models=["model1", "model2"],
+            models={"completion": ["model1", "model2"]},
             api_base_url="https://api.example.com",
             bot=bot,
             user=user
@@ -1697,7 +1697,7 @@ class TestLLM:
         llm_secret = LLMSecret(
             llm_type=DEFAULT_LLM,
             api_key="openai_key",
-            models=["model1", "model2"],
+            models={"completion": ["model1", "model2"]},
             api_base_url="https://api.example.com",
             bot=bot,
             user=user
@@ -1730,7 +1730,7 @@ class TestLLM:
         llm_secret = LLMSecret(
             llm_type=DEFAULT_LLM,
             api_key="openai_key",
-            models=["model1", "model2"],
+            models={"completion": ["model1", "model2"]},
             api_base_url="https://api.example.com",
             bot=bot,
             user=user
@@ -1764,7 +1764,7 @@ class TestLLM:
         llm_secret = LLMSecret(
             llm_type=llm_type,
             api_key=key,
-            models=["model1", "model2"],
+            models={"completion": ["model1", "model2"]},
             api_base_url="https://api.example.com",
             bot=bot,
             user=user
@@ -1816,7 +1816,7 @@ class TestLLM:
         llm_secret = LLMSecret(
             llm_type=llm_type,
             api_key=key,
-            models=["model1", "model2"],
+            models={"completion": ["model1", "model2"]},
             api_base_url="https://api.example.com",
             bot=bot,
             user=user
@@ -1843,7 +1843,7 @@ class TestLLM:
         llm_secret = LLMSecret(
             llm_type=llm_type,
             api_key=key,
-            models=["model1", "model2"],
+            models={"completion": ["model1", "model2"]},
             api_base_url="https://api.example.com",
             bot=bot,
             user=user
@@ -1874,7 +1874,7 @@ class TestLLM:
         llm_secret = LLMSecret(
             llm_type=llm_type,
             api_key=key,
-            models=["model1", "model2"],
+            models={"completion": ["model1", "model2"]},
             api_base_url="https://api.example.com",
             bot=bot,
             user=user
@@ -1971,7 +1971,7 @@ class TestLLM:
         llm_secret = LLMSecret(
             llm_type=llm_type,
             api_key=key,
-            models=["model1", "model2"],
+            models={"completion": ["model1", "model2"]},
             api_base_url="https://api.example.com",
             bot=bot,
             user=user
@@ -2007,7 +2007,7 @@ class TestLLM:
         llm_secret = LLMSecret(
             llm_type=llm_type,
             api_key=key,
-            models=["model1", "model2"],
+            models={"completion": ["model1", "model2"]},
             api_base_url="https://api.example.com",
             bot=bot,
             user=user
@@ -2040,7 +2040,7 @@ class TestLLM:
         llm_secret = LLMSecret(
             llm_type=llm_type,
             api_key=key,
-            models=["model1", "model2"],
+            models={"completion": ["model1", "model2"]},
             api_base_url="https://api.example.com",
             bot=bot,
             user=user
@@ -2069,7 +2069,7 @@ class TestLLM:
         llm_secret = LLMSecret(
             llm_type=llm_type,
             api_key=key,
-            models=["model1", "model2"],
+            models={"completion": ["model1", "model2"]},
             api_base_url="https://api.example.com",
             bot=bot,
             user=user
@@ -2102,7 +2102,7 @@ class TestLLM:
         llm_secret = LLMSecret(
             llm_type=llm_type,
             api_key=key,
-            models=["model1", "model2"],
+            models={"completion": ["model1", "model2"]},
             api_base_url="https://api.example.com",
             bot=bot,
             user=user
@@ -2129,7 +2129,7 @@ class TestLLM:
         llm_secret = LLMSecret(
             llm_type=llm_type,
             api_key=key,
-            models=["model1", "model2"],
+            models={"completion": ["model1", "model2"]},
             api_base_url="https://api.example.com",
             bot=bot,
             user=user
@@ -2157,7 +2157,7 @@ class TestLLM:
         llm_secret = LLMSecret(
             llm_type=llm_type,
             api_key=key,
-            models=["model1", "model2"],
+            models={"completion": ["model1", "model2"]},
             api_base_url="https://api.example.com",
             bot=bot,
             user=user
@@ -2190,7 +2190,7 @@ class TestLLM:
         llm_secret = LLMSecret(
             llm_type=llm_type,
             api_key=key,
-            models=["model1", "model2"],
+            models={"completion": ["model1", "model2"]},
             api_base_url="https://api.example.com",
             bot=bot,
             user=user
@@ -2225,7 +2225,7 @@ class TestLLM:
         llm_secret = LLMSecret(
             llm_type=llm_type,
             api_key=key,
-            models=["model1", "model2"],
+            models={"completion": ["model1", "model2"]},
             api_base_url="https://api.example.com",
             bot=bot,
             user=user
@@ -2254,7 +2254,7 @@ class TestLLM:
         llm_secret = LLMSecret(
             llm_type=llm_type,
             api_key=key,
-            models=["model1", "model2"],
+            models={"completion": ["model1", "model2"]},
             api_base_url="https://api.example.com",
             bot=bot,
             user=user
@@ -2284,7 +2284,7 @@ class TestLLM:
     #     llm_secret = LLMSecret(
     #         llm_type=llm_type,
     #         api_key=key,
-    #         models=["model1", "model2"],
+    #         models={"completion": ["model1", "model2"]},
     #         api_base_url="https://api.example.com",
     #         bot=bot,
     #         user=user
@@ -2341,7 +2341,7 @@ class TestLLM:
     #     llm_secret = LLMSecret(
     #         llm_type=llm_type,
     #         api_key=key,
-    #         models=["model1", "model2"],
+    #         models={"completion": ["model1", "model2"]},
     #         api_base_url="https://api.example.com",
     #         bot=bot,
     #         user=user
@@ -2403,7 +2403,7 @@ class TestLLM:
     #     llm_secret = LLMSecret(
     #         llm_type=llm_type,
     #         api_key=key,
-    #         models=["model1", "model2"],
+    #         models={"completion": ["model1", "model2"]},
     #         api_base_url="https://api.example.com",
     #         bot=bot,
     #         user=user
@@ -2453,7 +2453,7 @@ class TestLLM:
     #     llm_secret = LLMSecret(
     #         llm_type=llm_type,
     #         api_key=key,
-    #         models=["model1", "model2"],
+    #         models={"completion": ["model1", "model2"]},
     #         api_base_url="https://api.example.com",
     #         bot=bot,
     #         user=user
@@ -2502,7 +2502,7 @@ class TestLLM:
     #     llm_secret = LLMSecret(
     #         llm_type=llm_type,
     #         api_key=key,
-    #         models=["model1", "model2"],
+    #         models={"completion": ["model1", "model2"]},
     #         api_base_url="https://api.example.com",
     #         bot=bot,
     #         user=user
@@ -2548,7 +2548,7 @@ class TestLLM:
         llm_secret = LLMSecret(
             llm_type=llm_type,
             api_key=key,
-            models=["model1", "model2"],
+            models={"completion": ["model1", "model2"]},
             api_base_url="https://api.example.com",
             bot=bot,
             user=user
@@ -2580,7 +2580,7 @@ class TestLLM:
         llm_secret = LLMSecret(
             llm_type=llm_type,
             api_key=key,
-            models=["model1", "model2"],
+            models={"completion": ["model1", "model2"]},
             api_base_url="https://api.example.com",
             bot=bot,
             user=user
@@ -2610,7 +2610,7 @@ class TestLLM:
         llm_secret = LLMSecret(
             llm_type=llm_type,
             api_key=key,
-            models=["model1", "model2"],
+            models={"completion": ["model1", "model2"]},
             api_base_url="https://api.example.com",
             bot=bot,
             user=user
@@ -2647,7 +2647,7 @@ class TestLLM:
         llm_secret = LLMSecret(
             llm_type=llm_type,
             api_key=key,
-            models=["model1", "model2"],
+            models={"completion": ["model1", "model2"]},
             api_base_url="https://api.example.com",
             bot=bot,
             user=user
@@ -2680,7 +2680,7 @@ class TestLLM:
         llm_secret = LLMSecret(
             llm_type=llm_type,
             api_key=key,
-            models=["model1", "model2"],
+            models={"completion": ["model1", "model2"]},
             api_base_url="https://api.example.com",
             bot=bot,
             user=user
@@ -2710,7 +2710,7 @@ class TestLLM:
         llm_secret = LLMSecret(
             llm_type=llm_type,
             api_key=key,
-            models=["model1", "model2"],
+            models={"completion": ["model1", "model2"]},
             api_base_url="https://api.example.com",
             bot=bot,
             user=user
@@ -2754,7 +2754,7 @@ class TestLLM:
             llm_secret = LLMSecret(
                 llm_type=llm_type,
                 api_key=key,
-                models=["model1", "model2"],
+                models={"completion": ["model1", "model2"]},
                 api_base_url="https://api.example.com",
                 bot=bot,
                 user=user
@@ -2855,7 +2855,7 @@ class TestLLM:
             'payload': [],
             'set_slots': []
         }
-        mock_bot_settings = {"llm_settings": {"enable_faq": True}}
+        mock_bot_settings = {"llm_settings": {"enable": True}}
 
         mock_schema = MagicMock()
 
@@ -2915,7 +2915,7 @@ class TestLLM:
         LLMSecret(
             llm_type="openai",
             api_key="openai_api_key",
-            models=["gpt-4.1-mini"],
+            models={"completion": ["gpt-4.1-mini"]},
             bot=bot,
             user="test_user@demo.com"
         ).save()
@@ -2930,7 +2930,7 @@ class TestLLM:
             Qdrant(bot="testing_bot", collection_name="test_collection", llm_settings={"provider": "openai"})
         mock_llm_1.assert_called_with("testing_bot", "openai")
         with patch("kairon.shared.vector_embeddings.db.qdrant.LLMProcessor") as mock_llm_2:
-            Qdrant(bot="test_bot", collection_name="test_collection", llm_settings={})
+            Qdrant(bot="test_bot", collection_name="test_collection", llm_settings={"provider": DEFAULT_LLM})
         mock_llm_2.assert_called_with("test_bot", DEFAULT_LLM)
 
     def test_llm_processor_azure_and_anthropic_fallback_without_openrouter(self):
@@ -2939,21 +2939,21 @@ class TestLLM:
         LLMSecret(
             llm_type="azure",
             api_key="azure_api_key",
-            models=["gpt-4.1-mini"],
+            models={"completion": ["gpt-4.1-mini"]},
             bot=bot,
             user="creator@demo.com"
         ).save()
         LLMSecret(
             llm_type="openai",
             api_key="openai_api_key",
-            models=["gpt-4.1-mini"],
+            models={"completion": ["gpt-4.1-mini"]},
             bot=bot,
             user="creator@demo.com"
         ).save()
         LLMSecret(
             llm_type="anthropic",
             api_key="anthropic_api_key",
-            models=["gpt-4.1-mini"],
+            models={"completion": ["gpt-4.1-mini"]},
             bot=bot,
             user="creator@demo.com"
         ).save()
@@ -2988,7 +2988,7 @@ class TestLLM:
         LLMSecret(
             llm_type="openai",
             api_key="openai_api_key",
-            models=["gpt-4.1-mini"],
+            models={"completion": ["gpt-4.1-mini"]},
             bot=bot,
             user="creator@demo.com"
         ).save()

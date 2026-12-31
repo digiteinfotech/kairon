@@ -41,7 +41,7 @@ class TestQdrant:
         llm_secret = LLMSecret(
             llm_type="openai",
             api_key="key_value",
-            models=["model1", "model2"],
+            models={"completion": ["model1", "model2"]},
             api_base_url="https://api.example.com",
             bot="5f50fd0a56v098ca10d75d2g",
             user="user"

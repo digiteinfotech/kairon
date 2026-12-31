@@ -1099,7 +1099,7 @@ class TrainingDataValidator(Validator):
         bot_content_errors = []
 
         settings = MongoProcessor.get_bot_settings(bot, user)
-        if not settings.to_mongo().to_dict()['llm_settings'].get('enable_faq'):
+        if not settings.to_mongo().to_dict()['llm_settings'].get('enable'):
             bot_content_errors.append("Please enable GPT on bot before uploading")
 
         current_dir = os.path.dirname(os.path.realpath(__file__))

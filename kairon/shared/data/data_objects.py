@@ -884,11 +884,8 @@ class TrainingDataGeneratorResponse(EmbeddedDocument):
 
 
 class LLMSettings(EmbeddedDocument):
-    enable_faq = BooleanField(default=False)
-    provider = StringField(
-        default=LLMResourceProvider.openrouter.value,
-        choices=[p.value for p in LLMResourceProvider],
-    )
+    enable = BooleanField(default=False)
+    provider = StringField(default=LLMResourceProvider.openrouter.value)
     embeddings_model_id = StringField()
     chat_completion_model_id = StringField()
     api_version = StringField()

@@ -3405,9 +3405,6 @@ class TestActions:
         action_type = ActionUtility.get_action_type(bot, 'test_get_action_type')
         assert action_type == "slot_set_action"
 
-        action_type = ActionUtility.get_action_type(bot, 'utter_greet')
-        assert action_type == "kairon_bot_response"
-
     def test_get_action_type_kairon_voice_disconnect(self):
         result = ActionUtility.get_action_type("any_bot", "kairon_voice_disconnect")
         assert result == ActionType.kairon_voice_disconnect
@@ -3719,11 +3716,11 @@ class TestActions:
         bot = 'test_action_server'
         user = 'test_user'
         Actions(name='kairon_faq_action', type=ActionType.prompt_action.value, bot=bot, user=user).save()
-        BotSettings(bot=bot, user=user, llm_settings=LLMSettings(enable_faq=True)).save()
+        BotSettings(bot=bot, user=user, llm_settings=LLMSettings(enable=True)).save()
         llm_secret = LLMSecret(
             llm_type="openrouter",
             api_key='value',
-            models=["gpt-3.5-turbo", "gpt-4.1-mini"],
+            models={"completion": ["gpt-3.5-turbo", "gpt-4.1-mini"]},
             bot=bot,
             user=user
         )
@@ -3779,7 +3776,7 @@ class TestActions:
                                 'enable_voice': False,
                                 'force_import': False,
                                 'ignore_utterances': False,
-                                'llm_settings': {'enable_faq': True, 'provider': 'openrouter'},
+                                'llm_settings': {'enable': True, 'provider': 'openrouter'},
                                 'max_actions_per_parallel_action': 5,
                                 'analytics': {'fallback_intent': 'nlu_fallback'},
                                 'multilingual_limit_per_day': 2,
@@ -5094,7 +5091,7 @@ class TestActions:
                                 'data_importer_limit_per_day': 5,
                                 'force_import': False,
                                 'ignore_utterances': False,
-                                'llm_settings': {'enable_faq': False, 'provider': 'openrouter'},
+                                'llm_settings': {'enable': False, 'provider': 'openrouter'},
                                 'analytics': {'fallback_intent': 'nlu_fallback'},
                                 'max_actions_per_parallel_action': 5,
                                 'multilingual_limit_per_day': 2,
@@ -5132,7 +5129,7 @@ class TestActions:
         llm_secret = LLMSecret(
             llm_type="openrouter",
             api_key='value',
-            models=["gpt-3.5-turbo", "gpt-4.1-mini"],
+            models={"completion": ["gpt-3.5-turbo", "gpt-4.1-mini"]},
             bot=bot,
             user=user
         )
@@ -5296,11 +5293,11 @@ class TestActions:
         bot = "test_bot_action_test"
         user = "test_user_action_test"
         processor = MongoProcessor()
-        BotSettings(bot=bot, user=user, llm_settings=LLMSettings(enable_faq=True)).save()
+        BotSettings(bot=bot, user=user, llm_settings=LLMSettings(enable=True)).save()
         llm_secret = LLMSecret(
             llm_type="openai",
             api_key='value',
-            models=["gpt-3.5-turbo", "gpt-4.1-mini"],
+            models={"completion": ["gpt-3.5-turbo", "gpt-4.1-mini"]},
             bot=bot,
             user=user
         )
@@ -5496,7 +5493,7 @@ class TestActions:
         with patch.object(
                 ActionUtility,
                 "get_bot_settings",
-                return_value={"llm_settings": {"enable_faq": True}}
+                return_value={"llm_settings": {"enable": True}}
         ) as mock_settings:
             ActionUtility.validate_faq_enabled(bot)
 
@@ -5508,7 +5505,7 @@ class TestActions:
         with patch.object(
                 ActionUtility,
                 "get_bot_settings",
-                return_value={"llm_settings": {"enable_faq": False}}
+                return_value={"llm_settings": {"enable": False}}
         ):
             with pytest.raises(AppException, match="LLM/FAQ feature is disabled for this bot!"):
                 ActionUtility.validate_faq_enabled(bot)
@@ -5524,7 +5521,7 @@ class TestActions:
             with pytest.raises(AppException, match="LLM/FAQ feature is disabled for this bot!"):
                 ActionUtility.validate_faq_enabled(bot)
 
-    def test_validate_faq_when_enable_faq_key_missing(self):
+    def test_validate_faq_when_enable_key_missing(self):
         bot = "test_bot"
 
         with patch.object(

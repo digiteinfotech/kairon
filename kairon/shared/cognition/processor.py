@@ -162,7 +162,7 @@ class CognitionDataProcessor:
         from kairon import Utility
 
         bot_settings = MongoProcessor.get_bot_settings(bot=bot, user=user)
-        if not bot_settings["llm_settings"]['enable_faq']:
+        if not bot_settings["llm_settings"]['enable']:
             raise AppException('Faq feature is disabled for the bot! Please contact support.')
 
         if payload.get('content_type') == CognitionDataType.text.value and len(payload.get('data').split()) < 10:

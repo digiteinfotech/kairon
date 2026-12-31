@@ -579,7 +579,7 @@ class CallbackScriptUtility:
         db_url = Utility.environment['vector']['db']
 
         bot_settings = ActionUtility.get_bot_settings(bot=bot)
-        if not bot_settings.get("llm_settings", {}).get("enable_faq", False):
+        if not bot_settings.get("llm_settings", {}).get("enable", False):
             raise AppException("LLM is disabled, please enable it")
 
         knowledge_vault_name = collection_name

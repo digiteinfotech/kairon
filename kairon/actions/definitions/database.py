@@ -41,7 +41,7 @@ class ActionDatabase(ActionsBase):
         """
         try:
             bot_settings = ActionUtility.get_bot_settings(bot=self.bot)
-            if not bot_settings['llm_settings']["enable_faq"]:
+            if not bot_settings['llm_settings']["enable"]:
                 raise ActionFailure("Faq feature is disabled for the bot! Please contact support.")
             vector_action_dict = DatabaseAction.objects(bot=self.bot, name=self.name,
                                                         status=True).get().to_mongo().to_dict()

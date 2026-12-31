@@ -890,7 +890,7 @@ class TestTrainingDataValidator:
         LLMSecret(
             llm_type="openai",
             api_key="value",
-            models=["gpt-3.5-turbo", "gpt-4.1-mini", "gpt-4.1"],
+            models={"completion": ["gpt-3.5-turbo", "gpt-4.1-mini", "gpt-4.1"]},
             bot=bot,
             user="user"
         ).save()
@@ -974,7 +974,7 @@ class TestTrainingDataValidator:
             return BotSettings(
                 bot="your_bot_name",
                 user="integration@demo.ai",
-                llm_settings=LLMSettings(enable_faq=False),
+                llm_settings=LLMSettings(enable=False),
             )
 
         monkeypatch.setattr(MongoProcessor, "get_bot_settings", _mock_get_bot_settings)
@@ -992,7 +992,7 @@ class TestTrainingDataValidator:
             return BotSettings(
                 bot="your_bot_name",
                 user="integration@demo.ai",
-                llm_settings=LLMSettings(enable_faq=True),
+                llm_settings=LLMSettings(enable=True),
             )
 
         monkeypatch.setattr(MongoProcessor, "get_bot_settings", _mock_get_bot_settings)
@@ -1010,7 +1010,7 @@ class TestTrainingDataValidator:
             return BotSettings(
                 bot="your_bot_name",
                 user="integration@demo.ai",
-                llm_settings=LLMSettings(enable_faq=True),
+                llm_settings=LLMSettings(enable=True),
             )
 
         monkeypatch.setattr(MongoProcessor, "get_bot_settings", _mock_get_bot_settings)

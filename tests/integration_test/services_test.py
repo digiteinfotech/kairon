@@ -237,14 +237,14 @@ def setup():
         LLMSecret(
             llm_type=provider,
             api_key="value",
-            models=["gpt-3.5-turbo", "gpt-4.1-mini", "gpt-4.1"],
+            models={"completion": ["gpt-3.5-turbo", "gpt-4.1-mini", "gpt-4.1"]},
             user="user"
         ).save()
 
     LLMSecret(
         llm_type="anthropic",
         api_key="value",
-        models=["claude-3-7-sonnet-20250219"],
+        models={"completion": ["claude-3-7-sonnet-20250219"]},
         user="user"
     ).save()
 
@@ -1880,14 +1880,14 @@ async def test_vector_data_insertion_full_flow():
         llm_type="openrouter",
         api_key="sk-test-key",
         user="test_user",
-        models=["gpt-4o", "gpt-4"],
+        models={"completion": ["gpt-4o", "gpt-4"]},
         timestamp=datetime.utcnow()
     ).save()
     LLMSecret(
         llm_type="openai",
         api_key="sk-test-key-2",
         user="test_user",
-        models=["gpt-4o", "gpt-4"],
+        models={"completion": ["gpt-4o", "gpt-4"]},
         timestamp=datetime.utcnow()
     ).save()
 
@@ -3816,7 +3816,7 @@ def test_get_all_collections():
 def test_delete_multiple_payload_content_with_empty_list():
     bot_settings = BotSettings.objects(bot=pytest.bot).get()
     bot_settings.cognition_collections_limit = 20
-    bot_settings.llm_settings['enable_faq'] = True
+    bot_settings.llm_settings['enable'] = True
     bot_settings.save()
     metadata = {
         "metadata": None,
@@ -3866,7 +3866,7 @@ def test_delete_multiple_payload_content_with_empty_list():
 def test_delete_multiple_payload_content():
     bot_settings = BotSettings.objects(bot=pytest.bot).get()
     bot_settings.cognition_collections_limit = 20
-    bot_settings.llm_settings['enable_faq'] = True
+    bot_settings.llm_settings['enable'] = True
     bot_settings.save()
     metadata = {
         "metadata": None,
@@ -4062,7 +4062,7 @@ def test_get_llm_metadata():
         {
             "llm_type": "openai",
             "api_key": "common_openai_key",
-            "models": ["gpt-3.5-turbo", "gpt-4.1-mini", "gpt-4.1"],
+            "models": {"completion": ["gpt-3.5-turbo", "gpt-4.1-mini", "gpt-4.1"]},
             "user": "123",
             "bot": pytest.bot,
             "timestamp": datetime.utcnow()
@@ -4070,7 +4070,7 @@ def test_get_llm_metadata():
         {
             "llm_type": "anthropic",
             "api_key": "custom_claude_key",
-            "models": ["claude-3-7-sonnet-20250219"],
+            "models": {"completion": ["claude-3-7-sonnet-20250219"]},
             "bot": pytest.bot,
             "user": "123",
             "timestamp": datetime.utcnow()
@@ -4105,7 +4105,7 @@ def test_get_llm_metadata_bot_specific_model_exists():
         {
             "llm_type": "openai",
             "api_key": "common_openai_key",
-            "models": ["common_openai_model1", "common_openai_model2"],
+            "models": {"completion": ["common_openai_model1", "common_openai_model2"]},
             "user": "123",
             "bot": pytest.bot,
             "timestamp": datetime.utcnow()
@@ -4113,7 +4113,7 @@ def test_get_llm_metadata_bot_specific_model_exists():
         {
             "llm_type": "anthropic",
             "api_key": "custom_claude_key",
-            "models": ["common_claude_model1", "common_claude_model2", "custom_claude_model1"],
+            "models": {"completion": ["common_claude_model1", "common_claude_model2", "custom_claude_model1"]},
             "bot": pytest.bot,
             "user": "123",
             "timestamp": datetime.utcnow()
@@ -4831,7 +4831,7 @@ def test_logout():
 def test_payload_upload_api_with_float_field(monkeypatch):
     bot_settings = BotSettings.objects(bot=pytest.bot).get()
     bot_settings.cognition_collections_limit = 20
-    bot_settings.llm_settings['enable_faq'] = True
+    bot_settings.llm_settings['enable'] = True
     bot_settings.save()
     metadata = {
         "metadata": [{"column_name": "item", "data_type": "str", "enable_search": True, "create_embeddings": True},
@@ -4866,7 +4866,7 @@ def test_payload_upload_api_with_float_field(monkeypatch):
     assert data_dict['data']['price'] == 54.02
     CognitionData.objects(bot=pytest.bot, collection="with_float_field").delete()
     bot_settings = BotSettings.objects(bot=pytest.bot).get()
-    bot_settings.llm_settings['enable_faq'] = False
+    bot_settings.llm_settings['enable'] = False
     bot_settings.save()
     CognitionSchema.objects(bot=pytest.bot, collection_name="with_float_field").delete()
 
@@ -4874,7 +4874,7 @@ def test_payload_upload_api_with_float_field_value_integer(monkeypatch):
     bot_settings = BotSettings.objects(bot=pytest.bot).get()
     bot_settings.content_importer_limit_per_day = 10
     bot_settings.cognition_collections_limit = 20
-    bot_settings.llm_settings['enable_faq'] = True
+    bot_settings.llm_settings['enable'] = True
     bot_settings.save()
     metadata = {
         "metadata": [{"column_name": "item", "data_type": "str", "enable_search": True, "create_embeddings": True},
@@ -4910,7 +4910,7 @@ def test_payload_upload_api_with_float_field_value_integer(monkeypatch):
     assert data_dict['data']['price'] == 54.0
     CognitionData.objects(bot=pytest.bot, collection="with_float_field_value_integer").delete()
     bot_settings = BotSettings.objects(bot=pytest.bot).get()
-    bot_settings.llm_settings['enable_faq'] = False
+    bot_settings.llm_settings['enable'] = False
     bot_settings.save()
     CognitionSchema.objects(bot=pytest.bot, collection_name="with_float_field_value_integer").delete()
 
@@ -4918,7 +4918,7 @@ def test_update_payload_upload_api_with_float_field_value_integer(monkeypatch):
     bot_settings = BotSettings.objects(bot=pytest.bot).get()
     bot_settings.content_importer_limit_per_day = 10
     bot_settings.cognition_collections_limit = 20
-    bot_settings.llm_settings['enable_faq'] = True
+    bot_settings.llm_settings['enable'] = True
     bot_settings.save()
     metadata = {
         "metadata": [{"column_name": "item", "data_type": "str", "enable_search": True, "create_embeddings": True},
@@ -4978,7 +4978,7 @@ def test_update_payload_upload_api_with_float_field_value_integer(monkeypatch):
     assert data_dict['data']['price'] == 27.0
     CognitionData.objects(bot=pytest.bot, collection="update_with_float_field_value_integer").delete()
     bot_settings = BotSettings.objects(bot=pytest.bot).get()
-    bot_settings.llm_settings['enable_faq'] = False
+    bot_settings.llm_settings['enable'] = False
     bot_settings.save()
     CognitionSchema.objects(bot=pytest.bot, collection_name="update_with_float_field_value_integer").delete()
 
@@ -5979,7 +5979,7 @@ def test_knowledge_vault_sync_push_menu(mock_embedding, mock_collection_exists, 
     bot_settings = BotSettings.objects(bot=pytest.bot).get()
     bot_settings.content_importer_limit_per_day = 10
     bot_settings.cognition_collections_limit = 10
-    bot_settings.llm_settings['enable_faq'] = True
+    bot_settings.llm_settings['enable'] = True
     bot_settings.save()
 
     mock_collection_exists.return_value = False
@@ -6000,7 +6000,7 @@ def test_knowledge_vault_sync_push_menu(mock_embedding, mock_collection_exists, 
         {
             "llm_type": "openrouter",
             "api_key": "common_openai_key",
-            "models": ["common_openai_model1", "common_openai_model2"],
+            "models": {"completion": ["common_openai_model1", "common_openai_model2"]},
             "user": "123",
             "timestamp": datetime.utcnow()
         },
@@ -6109,7 +6109,7 @@ def test_knowledge_vault_sync_item_toggle(mock_embedding, mock_collection_exists
     bot_settings = BotSettings.objects(bot=pytest.bot).get()
     bot_settings.content_importer_limit_per_day = 10
     bot_settings.cognition_collections_limit = 10
-    bot_settings.llm_settings['enable_faq'] = True
+    bot_settings.llm_settings['enable'] = True
     bot_settings.save()
 
     mock_collection_exists.return_value = False
@@ -6130,7 +6130,7 @@ def test_knowledge_vault_sync_item_toggle(mock_embedding, mock_collection_exists
         {
             "llm_type": "openrouter",
             "api_key": "common_openai_key",
-            "models": ["common_openai_model1", "common_openai_model2"],
+            "models": {"completion": ["common_openai_model1", "common_openai_model2"]},
             "user": "123",
             "timestamp": datetime.utcnow()
         },
@@ -6244,7 +6244,7 @@ def test_knowledge_vault_sync_sync_type_does_not_exist():
     bot_settings = BotSettings.objects(bot=pytest.bot).get()
     bot_settings.content_importer_limit_per_day = 10
     bot_settings.cognition_collections_limit = 10
-    bot_settings.llm_settings['enable_faq'] = True
+    bot_settings.llm_settings['enable'] = True
     bot_settings.save()
 
 
@@ -6252,7 +6252,7 @@ def test_knowledge_vault_sync_sync_type_does_not_exist():
         {
             "llm_type": "openrouter",
             "api_key": "common_openai_key",
-            "models": ["common_openai_model1", "common_openai_model2"],
+            "models": {"completion": ["common_openai_model1", "common_openai_model2"]},
             "user": "123",
             "timestamp": datetime.utcnow()
         }
@@ -6286,14 +6286,14 @@ def test_knowledge_vault_sync_missing_collection():
     bot_settings = BotSettings.objects(bot=pytest.bot).get()
     bot_settings.content_importer_limit_per_day = 10
     bot_settings.cognition_collections_limit = 10
-    bot_settings.llm_settings['enable_faq'] = True
+    bot_settings.llm_settings['enable'] = True
     bot_settings.save()
 
     secrets = [
         {
             "llm_type": "openrouter",
             "api_key": "common_openai_key",
-            "models": ["common_openai_model1", "common_openai_model2"],
+            "models": {"completion": ["common_openai_model1", "common_openai_model2"]},
             "user": "123",
             "timestamp": datetime.utcnow()
         }
@@ -6327,7 +6327,7 @@ def test_knowledge_vault_sync_missing_primary_key():
     bot_settings = BotSettings.objects(bot=pytest.bot).get()
     bot_settings.content_importer_limit_per_day = 10
     bot_settings.cognition_collections_limit = 10
-    bot_settings.llm_settings['enable_faq'] = True
+    bot_settings.llm_settings['enable'] = True
     bot_settings.save()
 
     LLMSecret.objects.delete()
@@ -6335,7 +6335,7 @@ def test_knowledge_vault_sync_missing_primary_key():
         {
             "llm_type": "openrouter",
             "api_key": "common_openai_key",
-            "models": ["common_openai_model1", "common_openai_model2"],
+            "models": {"completion": ["common_openai_model1", "common_openai_model2"]},
             "user": "123",
             "timestamp": datetime.utcnow()
         }
@@ -6389,7 +6389,7 @@ def test_knowledge_vault_sync_column_length_mismatch():
     bot_settings = BotSettings.objects(bot=pytest.bot).get()
     bot_settings.content_importer_limit_per_day = 10
     bot_settings.cognition_collections_limit = 10
-    bot_settings.llm_settings['enable_faq'] = True
+    bot_settings.llm_settings['enable'] = True
     bot_settings.save()
 
     LLMSecret.objects.delete()
@@ -6397,7 +6397,7 @@ def test_knowledge_vault_sync_column_length_mismatch():
         {
             "llm_type": "openrouter",
             "api_key": "common_openai_key",
-            "models": ["common_openai_model1", "common_openai_model2"],
+            "models": {"completion": ["common_openai_model1", "common_openai_model2"]},
             "user": "123",
             "timestamp": datetime.utcnow()
         }
@@ -6450,7 +6450,7 @@ def test_knowledge_vault_sync_invalid_columns():
     bot_settings = BotSettings.objects(bot=pytest.bot).get()
     bot_settings.content_importer_limit_per_day = 10
     bot_settings.cognition_collections_limit = 10
-    bot_settings.llm_settings['enable_faq'] = True
+    bot_settings.llm_settings['enable'] = True
     bot_settings.save()
 
     LLMSecret.objects.delete()
@@ -6458,7 +6458,7 @@ def test_knowledge_vault_sync_invalid_columns():
         {
             "llm_type": "openrouter",
             "api_key": "common_openai_key",
-            "models": ["common_openai_model1", "common_openai_model2"],
+            "models": {"completion": ["common_openai_model1", "common_openai_model2"]},
             "user": "123",
             "timestamp": datetime.utcnow()
         }
@@ -6534,7 +6534,7 @@ def test_knowledge_vault_sync_document_non_existence():
     bot_settings = BotSettings.objects(bot=pytest.bot).get()
     bot_settings.content_importer_limit_per_day = 10
     bot_settings.cognition_collections_limit = 10
-    bot_settings.llm_settings['enable_faq'] = True
+    bot_settings.llm_settings['enable'] = True
     bot_settings.save()
 
     LLMSecret.objects.delete()
@@ -6542,7 +6542,7 @@ def test_knowledge_vault_sync_document_non_existence():
         {
             "llm_type": "openrouter",
             "api_key": "common_openai_key",
-            "models": ["common_openai_model1", "common_openai_model2"],
+            "models": {"completion": ["common_openai_model1", "common_openai_model2"]},
             "user": "123",
             "timestamp": datetime.utcnow()
         }
@@ -6641,7 +6641,7 @@ def test_upload_doc_content():
     bot_settings = BotSettings.objects(bot=pytest.bot).get()
     bot_settings.content_importer_limit_per_day = 10
     bot_settings.cognition_collections_limit = 10
-    bot_settings.llm_settings['enable_faq'] = True
+    bot_settings.llm_settings['enable'] = True
     bot_settings.save()
 
     response = client.post(
@@ -8316,7 +8316,7 @@ def test_catalog_sync_push_menu_success(mock_embedding, mock_collection_exists, 
         {
             "llm_type": "openrouter",
             "api_key": "common_openai_key",
-            "models": ["common_openai_model1", "common_openai_model2"],
+            "models": {"completion": ["common_openai_model1", "common_openai_model2"]},
             "user": "123",
             "timestamp": datetime.utcnow()
         },
@@ -8811,7 +8811,7 @@ def test_catalog_sync_push_menu_process_push_menu_disabled(mock_embedding, mock_
         {
             "llm_type": "openrouter",
             "api_key": "common_openai_key",
-            "models": ["common_openai_model1", "common_openai_model2"],
+            "models": {"completion": ["common_openai_model1", "common_openai_model2"]},
             "user": "123",
             "timestamp": datetime.utcnow()
         },
@@ -8946,7 +8946,7 @@ def test_catalog_sync_item_toggle_process_item_toggle_disabled(mock_embedding, m
         {
             "llm_type": "openrouter",
             "api_key": "common_openai_key",
-            "models": ["common_openai_model1", "common_openai_model2"],
+            "models": {"completion": ["common_openai_model1", "common_openai_model2"]},
             "user": "123",
             "timestamp": datetime.utcnow()
         },
@@ -9083,7 +9083,7 @@ def test_catalog_sync_push_menu_smart_catalog_disabled_meta_disabled(mock_embedd
         {
             "llm_type": "openrouter",
             "api_key": "common_openai_key",
-            "models": ["common_openai_model1", "common_openai_model2"],
+            "models": {"completion": ["common_openai_model1", "common_openai_model2"]},
             "user": "123",
             "timestamp": datetime.utcnow()
         },
@@ -9255,7 +9255,7 @@ def test_catalog_sync_item_toggle_smart_catalog_disabled_meta_disabled(mock_embe
         {
             "llm_type": "openrouter",
             "api_key": "common_openai_key",
-            "models": ["common_openai_model1", "common_openai_model2"],
+            "models": {"completion": ["common_openai_model1", "common_openai_model2"]},
             "user": "123",
             "timestamp": datetime.utcnow()
         },
@@ -9484,7 +9484,7 @@ def test_catalog_sync_push_menu_smart_catalog_enabled_meta_disabled(mock_embeddi
         {
             "llm_type": "openrouter",
             "api_key": "common_openai_key",
-            "models": ["common_openai_model1", "common_openai_model2"],
+            "models": {"completion": ["common_openai_model1", "common_openai_model2"]},
             "user": "123",
             "timestamp": datetime.utcnow()
         },
@@ -9660,7 +9660,7 @@ def test_catalog_sync_item_toggle_smart_catalog_enabled_meta_disabled(mock_embed
         {
             "llm_type": "openrouter",
             "api_key": "common_openai_key",
-            "models": ["common_openai_model1", "common_openai_model2"],
+            "models": {"completion": ["common_openai_model1", "common_openai_model2"]},
             "user": "123",
             "timestamp": datetime.utcnow()
         },
@@ -9824,7 +9824,7 @@ def test_catalog_sync_push_menu_smart_catalog_disabled_meta_enabled(mock_embeddi
         {
             "llm_type": "openrouter",
             "api_key": "common_openai_key",
-            "models": ["common_openai_model1", "common_openai_model2"],
+            "models": {"completion": ["common_openai_model1", "common_openai_model2"]},
             "user": "123",
             "timestamp": datetime.utcnow()
         },
@@ -9996,7 +9996,7 @@ def test_catalog_sync_push_menu_global_image_not_found(mock_embedding, mock_coll
         {
             "llm_type": "openrouter",
             "api_key": "common_openai_key",
-            "models": ["common_openai_model1", "common_openai_model2"],
+            "models": {"completion": ["common_openai_model1", "common_openai_model2"]},
             "user": "123",
             "timestamp": datetime.utcnow()
         },
@@ -10135,7 +10135,7 @@ def test_catalog_sync_push_menu_global_local_images_success(mock_embedding, mock
         {
             "llm_type": "openrouter",
             "api_key": "common_openai_key",
-            "models": ["common_openai_model1", "common_openai_model2"],
+            "models": {"completion": ["common_openai_model1", "common_openai_model2"]},
             "user": "123",
             "timestamp": datetime.utcnow()
         },
@@ -10339,7 +10339,7 @@ def test_catalog_rerun_sync_push_menu_success(mock_embedding, mock_collection_ex
         {
             "llm_type": "openrouter",
             "api_key": "common_openai_key",
-            "models": ["common_openai_model1", "common_openai_model2"],
+            "models": {"completion": ["common_openai_model1", "common_openai_model2"]},
             "user": "123",
             "timestamp": datetime.utcnow()
         },
@@ -10553,7 +10553,7 @@ def test_catalog_sync_missing_sync_ref_id(mock_embedding, mock_collection_exists
         {
             "llm_type": "openrouter",
             "api_key": "common_openai_key",
-            "models": ["common_openai_model1", "common_openai_model2"],
+            "models": {"completion": ["common_openai_model1", "common_openai_model2"]},
             "user": "123",
             "timestamp": datetime.utcnow()
         },
@@ -10704,7 +10704,7 @@ def test_catalog_sync_validation_errors_exist(mock_embedding, mock_collection_ex
         {
             "llm_type": "openrouter",
             "api_key": "common_openai_key",
-            "models": ["common_openai_model1", "common_openai_model2"],
+            "models": {"completion": ["common_openai_model1", "common_openai_model2"]},
             "user": "123",
             "timestamp": datetime.utcnow()
         },
@@ -10871,7 +10871,7 @@ def test_catalog_sync_preprocess_exception(mock_embedding, mock_preprocess, mock
         {
             "llm_type": "openrouter",
             "api_key": "common_openai_key",
-            "models": ["common_openai_model1", "common_openai_model2"],
+            "models": {"completion": ["common_openai_model1", "common_openai_model2"]},
             "user": "123",
             "timestamp": datetime.utcnow()
         },
@@ -11030,7 +11030,7 @@ def test_catalog_sync_push_menu_sync_already_in_progress(mock_embedding, mock_co
         {
             "llm_type": "openrouter",
             "api_key": "common_openai_key",
-            "models": ["common_openai_model1", "common_openai_model2"],
+            "models": {"completion": ["common_openai_model1", "common_openai_model2"]},
             "user": "123",
             "timestamp": datetime.utcnow()
         },
@@ -11188,7 +11188,7 @@ def test_catalog_sync_push_menu_daily_limit_exceeded(mock_embedding, mock_collec
         {
             "llm_type": "openrouter",
             "api_key": "common_openai_key",
-            "models": ["common_openai_model1", "common_openai_model2"],
+            "models": {"completion": ["common_openai_model1", "common_openai_model2"]},
             "user": "123",
             "timestamp": datetime.utcnow()
         },
@@ -11332,7 +11332,7 @@ def test_catalog_sync_push_menu_smart_catalog_disabled_meta_enabled_with_validat
         {
             "llm_type": "openrouter",
             "api_key": "common_openai_key",
-            "models": ["common_openai_model1", "common_openai_model2"],
+            "models": {"completion": ["common_openai_model1", "common_openai_model2"]},
             "user": "123",
             "timestamp": datetime.utcnow()
         },
@@ -11470,7 +11470,7 @@ def test_catalog_sync_push_menu_smart_catalog_disabled_meta_enabled_with_validat
 def test_upload_with_bot_content_only_validate_content_data():
     bot_settings = BotSettings.objects(bot=pytest.bot).get()
     bot_settings.data_importer_limit_per_day = 10
-    bot_settings.llm_settings['enable_faq'] = True
+    bot_settings.llm_settings['enable'] = True
     bot_settings.save()
 
     event_url = urljoin(
@@ -11539,7 +11539,7 @@ def test_upload_with_bot_content_only_validate_content_data():
     CognitionSchema.objects(bot=pytest.bot).delete()
 
     bot_settings = BotSettings.objects(bot=pytest.bot).get()
-    bot_settings.llm_settings['enable_faq'] = False
+    bot_settings.llm_settings['enable'] = False
     bot_settings.save()
 
 
@@ -11547,7 +11547,7 @@ def test_upload_with_bot_content_only_validate_content_data():
 def test_upload_with_bot_content_valifdate_payload_data():
     bot_settings = BotSettings.objects(bot=pytest.bot).get()
     bot_settings.data_importer_limit_per_day = 10
-    bot_settings.llm_settings['enable_faq'] = True
+    bot_settings.llm_settings['enable'] = True
     bot_settings.save()
 
     event_url = urljoin(
@@ -11663,7 +11663,7 @@ def test_upload_with_bot_content_valifdate_payload_data():
     CognitionSchema.objects(bot=pytest.bot).delete()
 
     bot_settings = BotSettings.objects(bot=pytest.bot).get()
-    bot_settings.llm_settings['enable_faq'] = False
+    bot_settings.llm_settings['enable'] = False
     bot_settings.save()
 
 
@@ -11671,7 +11671,7 @@ def test_upload_with_bot_content_valifdate_payload_data():
 def test_upload_with_bot_content_using_event_append_validate_content_data():
     bot_settings = BotSettings.objects(bot=pytest.bot).get()
     bot_settings.data_importer_limit_per_day = 10
-    bot_settings.llm_settings['enable_faq'] = True
+    bot_settings.llm_settings['enable'] = True
     bot_settings.save()
 
     event_url = urljoin(
@@ -11773,7 +11773,7 @@ def test_upload_with_bot_content_using_event_append_validate_content_data():
     CognitionSchema.objects(bot=pytest.bot).delete()
 
     bot_settings = BotSettings.objects(bot=pytest.bot).get()
-    bot_settings.llm_settings['enable_faq'] = False
+    bot_settings.llm_settings['enable'] = False
     bot_settings.save()
 
 
@@ -11781,7 +11781,7 @@ def test_upload_with_bot_content_using_event_append_validate_content_data():
 def test_upload_with_bot_content_event_append_validate_payload_data():
     bot_settings = BotSettings.objects(bot=pytest.bot).get()
     bot_settings.data_importer_limit_per_day = 10
-    bot_settings.llm_settings['enable_faq'] = True
+    bot_settings.llm_settings['enable'] = True
     bot_settings.save()
 
     event_url = urljoin(
@@ -11883,7 +11883,7 @@ def test_upload_with_bot_content_event_append_validate_payload_data():
     CognitionSchema.objects(bot=pytest.bot).delete()
 
     bot_settings = BotSettings.objects(bot=pytest.bot).get()
-    bot_settings.llm_settings['enable_faq'] = False
+    bot_settings.llm_settings['enable'] = False
     bot_settings.save()
 
 @pytest.fixture()
@@ -15027,7 +15027,7 @@ def test_resend_broadcast_message(mock_event_server):
 @patch("kairon.shared.utils.Utility.request_event_server", autospec=True)
 def test_resend_broadcast_message_with_retry_limit_exceeded(mock_event_server, monkeypatch):
     def _mock_get_bot_settings(*args, **kwargs):
-        return BotSettings(bot=pytest.bot, user="integration@demo.ai", llm_settings=LLMSettings(enable_faq=True),
+        return BotSettings(bot=pytest.bot, user="integration@demo.ai", llm_settings=LLMSettings(enable=True),
                            retry_broadcasting_limit=3)
 
     monkeypatch.setattr(MongoProcessor, 'get_bot_settings', _mock_get_bot_settings)
@@ -15531,7 +15531,7 @@ def test_get_client_config_url_with_ip_info(monkeypatch):
 
 def test_metadata_upload_api(monkeypatch):
     def _mock_get_bot_settings(*args, **kwargs):
-        return BotSettings(bot=pytest.bot, user="integration@demo.ai", llm_settings=LLMSettings(enable_faq=True))
+        return BotSettings(bot=pytest.bot, user="integration@demo.ai", llm_settings=LLMSettings(enable=True))
 
     monkeypatch.setattr(MongoProcessor, 'get_bot_settings', _mock_get_bot_settings)
 
@@ -15773,7 +15773,7 @@ def test_metadata_upload_api_and_delete_with_no_cognition_data(monkeypatch):
         return BotSettings(
             bot=pytest.bot,
             user="integration@demo.ai",
-            llm_settings=LLMSettings(enable_faq=True),
+            llm_settings=LLMSettings(enable=True),
         )
 
     monkeypatch.setattr(MongoProcessor, "get_bot_settings", _mock_get_bot_settings)
@@ -15831,7 +15831,7 @@ def test_get_payload_content_metadata_not_exists():
 
 def test_delete_schema_attached_to_prompt_action(monkeypatch):
     def _mock_get_bot_settings(*args, **kwargs):
-        return BotSettings(bot=pytest.bot, user="integration@demo.ai", llm_settings=LLMSettings(enable_faq=True))
+        return BotSettings(bot=pytest.bot, user="integration@demo.ai", llm_settings=LLMSettings(enable=True))
 
     monkeypatch.setattr(MongoProcessor, 'get_bot_settings', _mock_get_bot_settings)
     action = {'name': 'test_delete_schema_attached_to_prompt_action',
@@ -15917,7 +15917,7 @@ def test_content_upload_api_with_gpt_feature_disabled():
 
 def test_content_upload_api(monkeypatch):
     def _mock_get_bot_settings(*args, **kwargs):
-        return BotSettings(bot=pytest.bot, user="integration@demo.ai", llm_settings=LLMSettings(enable_faq=True))
+        return BotSettings(bot=pytest.bot, user="integration@demo.ai", llm_settings=LLMSettings(enable=True))
 
     monkeypatch.setattr(MongoProcessor, 'get_bot_settings', _mock_get_bot_settings)
     response_one = client.post(
@@ -15989,7 +15989,7 @@ def test_content_upload_api_invalid_atleast_ten_words(monkeypatch):
         return BotSettings(
             bot=pytest.bot,
             user="integration@demo.ai",
-            llm_settings=LLMSettings(enable_faq=True),
+            llm_settings=LLMSettings(enable=True),
         )
 
     monkeypatch.setattr(MongoProcessor, "get_bot_settings", _mock_get_bot_settings)
@@ -16010,7 +16010,7 @@ def test_content_upload_api_invalid_atleast_ten_words(monkeypatch):
 
 def test_content_upload_empty_data_text(monkeypatch):
     def _mock_get_bot_settings(*args, **kwargs):
-        return BotSettings(bot=pytest.bot, user="integration@demo.ai", llm_settings=LLMSettings(enable_faq=True))
+        return BotSettings(bot=pytest.bot, user="integration@demo.ai", llm_settings=LLMSettings(enable=True))
 
     monkeypatch.setattr(MongoProcessor, 'get_bot_settings', _mock_get_bot_settings)
     payload = {
@@ -16029,7 +16029,7 @@ def test_content_upload_empty_data_text(monkeypatch):
 
 def test_content_upload_api_without_collection(monkeypatch):
     def _mock_get_bot_settings(*args, **kwargs):
-        return BotSettings(bot=pytest.bot, user="integration@demo.ai", llm_settings=LLMSettings(enable_faq=True))
+        return BotSettings(bot=pytest.bot, user="integration@demo.ai", llm_settings=LLMSettings(enable=True))
 
     monkeypatch.setattr(MongoProcessor, 'get_bot_settings', _mock_get_bot_settings)
     payload = {
@@ -16274,7 +16274,7 @@ def test_payload_upload_api(monkeypatch):
         return BotSettings(
             bot=pytest.bot,
             user="integration@demo.ai",
-            llm_settings=LLMSettings(enable_faq=True),
+            llm_settings=LLMSettings(enable=True),
         )
 
     monkeypatch.setattr(MongoProcessor, "get_bot_settings", _mock_get_bot_settings)
@@ -16309,7 +16309,7 @@ def test_payload_upload_collection_does_not_exists(monkeypatch):
         return BotSettings(
             bot=pytest.bot,
             user="integration@demo.ai",
-            llm_settings=LLMSettings(enable_faq=True),
+            llm_settings=LLMSettings(enable=True),
         )
 
     monkeypatch.setattr(MongoProcessor, "get_bot_settings", _mock_get_bot_settings)
@@ -16330,7 +16330,7 @@ def test_payload_upload_collection_does_not_exists(monkeypatch):
 
 def test_payload_upload_metadata_missing(monkeypatch):
     def _mock_get_bot_settings(*args, **kwargs):
-        return BotSettings(bot=pytest.bot, user="integration@demo.ai", llm_settings=LLMSettings(enable_faq=True))
+        return BotSettings(bot=pytest.bot, user="integration@demo.ai", llm_settings=LLMSettings(enable=True))
 
     monkeypatch.setattr(MongoProcessor, 'get_bot_settings', _mock_get_bot_settings)
     payload = {
@@ -16350,7 +16350,7 @@ def test_payload_upload_metadata_missing(monkeypatch):
 
 def test_payload_upload_metadata_invalid_data_type(monkeypatch):
     def _mock_get_bot_settings(*args, **kwargs):
-        return BotSettings(bot=pytest.bot, user="integration@demo.ai", llm_settings=LLMSettings(enable_faq=True))
+        return BotSettings(bot=pytest.bot, user="integration@demo.ai", llm_settings=LLMSettings(enable=True))
 
     monkeypatch.setattr(MongoProcessor, 'get_bot_settings', _mock_get_bot_settings)
     metadata = {
@@ -16397,7 +16397,7 @@ def test_payload_updated_api_collection_does_not_exists():
 
 def test_payload_upload_json_data_content_type_text(monkeypatch):
     def _mock_get_bot_settings(*args, **kwargs):
-        return BotSettings(bot=pytest.bot, user="integration@demo.ai", llm_settings=LLMSettings(enable_faq=True))
+        return BotSettings(bot=pytest.bot, user="integration@demo.ai", llm_settings=LLMSettings(enable=True))
 
     monkeypatch.setattr(MongoProcessor, 'get_bot_settings', _mock_get_bot_settings)
     payload = {
@@ -16439,7 +16439,7 @@ def test_payload_content_update_api_already_exists(monkeypatch):
         return BotSettings(
             bot=pytest.bot,
             user="integration@demo.ai",
-            llm_settings=LLMSettings(enable_faq=True),
+            llm_settings=LLMSettings(enable=True),
         )
 
     monkeypatch.setattr(MongoProcessor, "get_bot_settings", _mock_get_bot_settings)
@@ -16549,7 +16549,7 @@ def test_add_prompt_action_with_utter(monkeypatch):
         return BotSettings(
             bot=pytest.bot,
             user="integration@demo.ai",
-            llm_settings=LLMSettings(enable_faq=True),
+            llm_settings=LLMSettings(enable=True),
         )
 
     monkeypatch.setattr(MongoProcessor, "get_bot_settings", _mock_get_bot_settings)
@@ -16619,7 +16619,7 @@ def test_add_prompt_action_with_utter(monkeypatch):
 
 def test_add_prompt_action_with_invalid_similarity_threshold(monkeypatch):
     def _mock_get_bot_settings(*args, **kwargs):
-        return BotSettings(bot=pytest.bot, user="integration@demo.ai", llm_settings=LLMSettings(enable_faq=True))
+        return BotSettings(bot=pytest.bot, user="integration@demo.ai", llm_settings=LLMSettings(enable=True))
 
     monkeypatch.setattr(MongoProcessor, 'get_bot_settings', _mock_get_bot_settings)
     CognitionSchema(
@@ -16689,7 +16689,7 @@ def test_add_prompt_action_with_invalid_similarity_threshold(monkeypatch):
 
 def test_add_prompt_action_with_invalid_top_results(monkeypatch):
     def _mock_get_bot_settings(*args, **kwargs):
-        return BotSettings(bot=pytest.bot, user="integration@demo.ai", llm_settings=LLMSettings(enable_faq=True))
+        return BotSettings(bot=pytest.bot, user="integration@demo.ai", llm_settings=LLMSettings(enable=True))
 
     monkeypatch.setattr(MongoProcessor, 'get_bot_settings', _mock_get_bot_settings)
     CognitionSchema(
@@ -17325,7 +17325,7 @@ def test_add_prompt_action_with_invalid_llm_type(monkeypatch):
         return BotSettings(
             bot=pytest.bot,
             user="integration@demo.ai",
-            llm_settings=LLMSettings(enable_faq=True),
+            llm_settings=LLMSettings(enable=True),
         )
 
     monkeypatch.setattr(MongoProcessor, "get_bot_settings", _mock_get_bot_settings)
@@ -17403,7 +17403,7 @@ def test_add_prompt_action_with_invalid_hyperameters(monkeypatch):
         return BotSettings(
             bot=pytest.bot,
             user="integration@demo.ai",
-            llm_settings=LLMSettings(enable_faq=True),
+            llm_settings=LLMSettings(enable=True),
         )
 
     monkeypatch.setattr(MongoProcessor, "get_bot_settings", _mock_get_bot_settings)
@@ -17479,7 +17479,7 @@ def test_add_prompt_action(monkeypatch):
         return BotSettings(
             bot=pytest.bot,
             user="integration@demo.ai",
-            llm_settings=LLMSettings(enable_faq=True),
+            llm_settings=LLMSettings(enable=True),
         )
 
     monkeypatch.setattr(MongoProcessor, "get_bot_settings", _mock_get_bot_settings)
@@ -17553,7 +17553,7 @@ def test_add_prompt_action_already_exist(monkeypatch):
         return BotSettings(
             bot=pytest.bot,
             user="integration@demo.ai",
-            llm_settings=LLMSettings(enable_faq=True),
+            llm_settings=LLMSettings(enable=True),
         )
 
     monkeypatch.setattr(MongoProcessor, "get_bot_settings", _mock_get_bot_settings)
@@ -18136,7 +18136,7 @@ def test_add_prompt_action_with_empty_collection_for_bot_content_prompt(monkeypa
         return BotSettings(
             bot=pytest.bot,
             user="integration@demo.ai",
-            llm_settings=LLMSettings(enable_faq=True),
+            llm_settings=LLMSettings(enable=True),
         )
 
     monkeypatch.setattr(MongoProcessor, "get_bot_settings", _mock_get_bot_settings)
@@ -18272,7 +18272,7 @@ def test_add_prompt_action_with_empty_collection_for_bot_content_prompt(monkeypa
 
 def test_add_prompt_action_with_bot_content_prompt_with_payload(monkeypatch):
     def _mock_get_bot_settings(*args, **kwargs):
-        return BotSettings(bot=pytest.bot, user="integration@demo.ai", llm_settings=LLMSettings(enable_faq=True),
+        return BotSettings(bot=pytest.bot, user="integration@demo.ai", llm_settings=LLMSettings(enable=True),
                            cognition_collections_limit=5)
 
     monkeypatch.setattr(MongoProcessor, 'get_bot_settings', _mock_get_bot_settings)
@@ -18401,7 +18401,7 @@ def test_add_prompt_action_with_bot_content_prompt_with_payload(monkeypatch):
 
 def test_add_prompt_action_with_bot_content_prompt_with_content(monkeypatch):
     def _mock_get_bot_settings(*args, **kwargs):
-        return BotSettings(bot=pytest.bot, user="integration@demo.ai", llm_settings=LLMSettings(enable_faq=True),
+        return BotSettings(bot=pytest.bot, user="integration@demo.ai", llm_settings=LLMSettings(enable=True),
                            cognition_collections_limit=5)
 
     monkeypatch.setattr(MongoProcessor, 'get_bot_settings', _mock_get_bot_settings)
@@ -18533,7 +18533,7 @@ def test_add_prompt_action_with_crud(monkeypatch):
         return BotSettings(
             bot=pytest.bot,
             user="integration@demo.ai",
-            llm_settings=LLMSettings(enable_faq=True),
+            llm_settings=LLMSettings(enable=True),
         )
     add_payload_1 = {
         "collection_name": "test_collection",
@@ -18603,7 +18603,7 @@ def test_add_prompt_action_with_crud_query_as_string(monkeypatch):
         return BotSettings(
             bot=pytest.bot,
             user="integration@demo.ai",
-            llm_settings=LLMSettings(enable_faq=True),
+            llm_settings=LLMSettings(enable=True),
         )
 
     monkeypatch.setattr(MongoProcessor, "get_bot_settings", _mock_get_bot_settings)
@@ -18660,7 +18660,7 @@ def test_add_prompt_action_with_crud_query_invalid_json(monkeypatch):
         return BotSettings(
             bot=pytest.bot,
             user="integration@demo.ai",
-            llm_settings=LLMSettings(enable_faq=True),
+            llm_settings=LLMSettings(enable=True),
         )
     monkeypatch.setattr(MongoProcessor, "get_bot_settings", _mock_get_bot_settings)
 
@@ -18714,7 +18714,7 @@ def test_add_prompt_action_with_crud_query_source_slot_valid(monkeypatch):
         return BotSettings(
             bot=pytest.bot,
             user="integration@demo.ai",
-            llm_settings=LLMSettings(enable_faq=True),
+            llm_settings=LLMSettings(enable=True),
         )
 
     monkeypatch.setattr(MongoProcessor, "get_bot_settings", _mock_get_bot_settings)
@@ -18772,7 +18772,7 @@ def test_add_prompt_action_with_crud_query_source_slot_invalid(monkeypatch):
         return BotSettings(
             bot=pytest.bot,
             user="integration@demo.ai",
-            llm_settings=LLMSettings(enable_faq=True),
+            llm_settings=LLMSettings(enable=True),
         )
 
     monkeypatch.setattr(MongoProcessor, "get_bot_settings", _mock_get_bot_settings)
@@ -26348,7 +26348,7 @@ def test_add_vectordb_action_empty_payload_type():
     assert not actual["success"]
 
 
-def test_add_vectordb_action_without_enable_faq():
+def test_add_vectordb_action_without_enable():
     request_body = {
         "name": "vectordb_action_test",
         "collection": 'test_add_vectordb_action_collection_does_not_exists',
@@ -26376,7 +26376,7 @@ def test_add_vectordb_action_without_enable_faq():
 
 def test_add_vectordb_action_collection_does_not_exists(monkeypatch):
     def _mock_get_bot_settings(*args, **kwargs):
-        return BotSettings(bot=pytest.bot, user="integration@demo.ai", llm_settings=LLMSettings(enable_faq=True))
+        return BotSettings(bot=pytest.bot, user="integration@demo.ai", llm_settings=LLMSettings(enable=True))
 
     monkeypatch.setattr(MongoProcessor, 'get_bot_settings', _mock_get_bot_settings)
     request_body = {
@@ -26407,7 +26407,7 @@ def test_add_vectordb_action_collection_does_not_exists(monkeypatch):
 
 def test_add_vectordb_action(monkeypatch):
     def _mock_get_bot_settings(*args, **kwargs):
-        return BotSettings(bot=pytest.bot, user="integration@demo.ai", llm_settings=LLMSettings(enable_faq=True))
+        return BotSettings(bot=pytest.bot, user="integration@demo.ai", llm_settings=LLMSettings(enable=True))
 
     monkeypatch.setattr(MongoProcessor, 'get_bot_settings', _mock_get_bot_settings)
 
@@ -26476,7 +26476,7 @@ def test_add_vectordb_action(monkeypatch):
 
 def test_add_vectordb_action_case_insensitivity(monkeypatch):
     def _mock_get_bot_settings(*args, **kwargs):
-        return BotSettings(bot=pytest.bot, user="integration@demo.ai", llm_settings=LLMSettings(enable_faq=True))
+        return BotSettings(bot=pytest.bot, user="integration@demo.ai", llm_settings=LLMSettings(enable=True))
 
     monkeypatch.setattr(MongoProcessor, 'get_bot_settings', _mock_get_bot_settings)
     request_body = {
@@ -26529,7 +26529,7 @@ def test_add_vectordb_action_case_insensitivity(monkeypatch):
 
 def test_add_vectordb_action_existing(monkeypatch):
     def _mock_get_bot_settings(*args, **kwargs):
-        return BotSettings(bot=pytest.bot, user="integration@demo.ai", llm_settings=LLMSettings(enable_faq=True))
+        return BotSettings(bot=pytest.bot, user="integration@demo.ai", llm_settings=LLMSettings(enable=True))
 
     monkeypatch.setattr(MongoProcessor, 'get_bot_settings', _mock_get_bot_settings)
     request_body = {
@@ -26569,7 +26569,7 @@ def test_add_vectordb_action_existing(monkeypatch):
 
 def test_add_vectordb_action_with_slots(monkeypatch):
     def _mock_get_bot_settings(*args, **kwargs):
-        return BotSettings(bot=pytest.bot, user="integration@demo.ai", llm_settings=LLMSettings(enable_faq=True))
+        return BotSettings(bot=pytest.bot, user="integration@demo.ai", llm_settings=LLMSettings(enable=True))
 
     monkeypatch.setattr(MongoProcessor, 'get_bot_settings', _mock_get_bot_settings)
     response = client.post(
@@ -26612,7 +26612,7 @@ def test_add_vectordb_action_with_slots(monkeypatch):
 
 def test_add_vectordb_action_payload_and_embedding_search(monkeypatch):
     def _mock_get_bot_settings(*args, **kwargs):
-        return BotSettings(bot=pytest.bot, user="integration@demo.ai", llm_settings=LLMSettings(enable_faq=True))
+        return BotSettings(bot=pytest.bot, user="integration@demo.ai", llm_settings=LLMSettings(enable=True))
 
     monkeypatch.setattr(MongoProcessor, 'get_bot_settings', _mock_get_bot_settings)
     payload = [{
@@ -26669,7 +26669,7 @@ def test_add_vectordb_action_payload_and_embedding_search(monkeypatch):
 
 def test_add_vectordb_action_payload_search_mutiple_error(monkeypatch):
     def _mock_get_bot_settings(*args, **kwargs):
-        return BotSettings(bot=pytest.bot, user="integration@demo.ai", llm_settings=LLMSettings(enable_faq=True))
+        return BotSettings(bot=pytest.bot, user="integration@demo.ai", llm_settings=LLMSettings(enable=True))
 
     monkeypatch.setattr(MongoProcessor, 'get_bot_settings', _mock_get_bot_settings)
     payload = [{
@@ -26726,7 +26726,7 @@ def test_add_vectordb_action_payload_search_mutiple_error(monkeypatch):
 
 def test_update_vectordb_action(monkeypatch):
     def _mock_get_bot_settings(*args, **kwargs):
-        return BotSettings(bot=pytest.bot, user="integration@demo.ai", llm_settings=LLMSettings(enable_faq=True))
+        return BotSettings(bot=pytest.bot, user="integration@demo.ai", llm_settings=LLMSettings(enable=True))
 
     monkeypatch.setattr(MongoProcessor, 'get_bot_settings', _mock_get_bot_settings)
     request_body = {
@@ -26789,7 +26789,7 @@ def test_update_vectordb_action(monkeypatch):
 
 def test_update_vectordb_action_non_existing(monkeypatch):
     def _mock_get_bot_settings(*args, **kwargs):
-        return BotSettings(bot=pytest.bot, user="integration@demo.ai", llm_settings=LLMSettings(enable_faq=True))
+        return BotSettings(bot=pytest.bot, user="integration@demo.ai", llm_settings=LLMSettings(enable=True))
 
     monkeypatch.setattr(MongoProcessor, 'get_bot_settings', _mock_get_bot_settings)
     request_body = {
@@ -26839,7 +26839,7 @@ def test_update_vectordb_action_non_existing(monkeypatch):
 
 def test_update_vector_action_wrong_parameter(monkeypatch):
     def _mock_get_bot_settings(*args, **kwargs):
-        return BotSettings(bot=pytest.bot, user="integration@demo.ai", llm_settings=LLMSettings(enable_faq=True))
+        return BotSettings(bot=pytest.bot, user="integration@demo.ai", llm_settings=LLMSettings(enable=True))
 
     monkeypatch.setattr(MongoProcessor, 'get_bot_settings', _mock_get_bot_settings)
     request_body = {
@@ -26924,7 +26924,7 @@ def test_list_vector_db_action():
 
 def test_delete_vectordb_action(monkeypatch):
     def _mock_get_bot_settings(*args, **kwargs):
-        return BotSettings(bot=pytest.bot, user="integration@demo.ai", llm_settings=LLMSettings(enable_faq=True))
+        return BotSettings(bot=pytest.bot, user="integration@demo.ai", llm_settings=LLMSettings(enable=True))
 
     monkeypatch.setattr(MongoProcessor, 'get_bot_settings', _mock_get_bot_settings)
     request_body = {
@@ -26964,7 +26964,7 @@ def test_delete_vectordb_action(monkeypatch):
 
 def test_delete_vectordb_action_non_existing(monkeypatch):
     def _mock_get_bot_settings(*args, **kwargs):
-        return BotSettings(bot=pytest.bot, user="integration@demo.ai", llm_settings=LLMSettings(enable_faq=True))
+        return BotSettings(bot=pytest.bot, user="integration@demo.ai", llm_settings=LLMSettings(enable=True))
 
     monkeypatch.setattr(MongoProcessor, 'get_bot_settings', _mock_get_bot_settings)
     request_body = {
@@ -28035,7 +28035,7 @@ def test_list_actions():
                               'google_search_action': [], 'keenable_search_action': [],
                               'jira_action': [], 'zendesk_action': [], 'pipedrive_leads_action': [],
                               'hubspot_forms_action': [],
-                              'two_stage_fallback': [], 'kairon_bot_response': [], 'razorpay_action': [],
+                              'two_stage_fallback': [], 'razorpay_action': [],
                               'prompt_action': [], 'callback_action': [], 'schedule_action': [],
                               'pyscript_action': [], 'web_search_action': [], 'live_agent_action': [],
                                          'parallel_action':[], 'voice_call_action':[], 'kairon_voice_disconnect': ['kairon_voice_disconnect'],
@@ -34974,7 +34974,6 @@ def test_add_bot_with_template_name(monkeypatch):
             "pipedrive_leads_action": [],
             "hubspot_forms_action": [],
             "two_stage_fallback": [],
-            "kairon_bot_response": [],
             "razorpay_action": [],
             "database_action": [],
             "actions": [],
@@ -36638,7 +36637,7 @@ def test_get_bot_settings():
                               'enable_voice': False,
                               'force_import': False,
                               'ignore_utterances': False,
-                              'llm_settings': {'enable_faq': False, 'provider': 'openrouter'},
+                              'llm_settings': {'enable': False, 'provider': 'openrouter'},
                               'analytics': {'fallback_intent': 'nlu_fallback'},
                               'multilingual_limit_per_day': 2,
                               'max_actions_per_parallel_action': 5,
@@ -36758,7 +36757,7 @@ def test_update_analytics_settings():
                               'enable_voice': False,
                               'force_import': False,
                               'ignore_utterances': False,
-                              'llm_settings': {'enable_faq': False, 'provider': 'openrouter'},
+                              'llm_settings': {'enable': False, 'provider': 'openrouter'},
                               'analytics': {'fallback_intent': 'utter_please_rephrase'},
                               'multilingual_limit_per_day': 2,
                               'max_actions_per_parallel_action': 5,
@@ -40877,7 +40876,7 @@ def test_add_prompt_action_with_stop_hyperparameters(monkeypatch):
         return BotSettings(
             bot=pytest.bot,
             user="integration@demo.ai",
-            llm_settings=LLMSettings(enable_faq=True),
+            llm_settings=LLMSettings(enable=True),
         )
 
     monkeypatch.setattr(MongoProcessor, "get_bot_settings", _mock_get_bot_settings)
@@ -41131,7 +41130,7 @@ def test_add_parallel_action(monkeypatch):
         return BotSettings(
             bot=pytest.bot,
             user="integration@demo.ai",
-            llm_settings=LLMSettings(enable_faq=True),
+            llm_settings=LLMSettings(enable=True),
         )
 
     monkeypatch.setattr(MongoProcessor, "get_bot_settings", _mock_get_bot_settings)

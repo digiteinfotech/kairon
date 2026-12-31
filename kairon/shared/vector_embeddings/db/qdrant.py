@@ -24,7 +24,7 @@ class Qdrant(DatabaseBase, ABC):
         if Utility.environment['vector']['key']:
             self.headers = {"api-key": Utility.environment['vector']['key']}
         self.llm_settings = llm_settings
-        provider = (llm_settings or {}).get("provider") or DEFAULT_LLM
+        provider = (llm_settings or {}).get("provider")
         self.llm = LLMProcessor(self.bot, provider)
         self.EMBEDDING_CTX_LENGTH = 8191
 

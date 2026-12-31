@@ -809,7 +809,7 @@ class TestMongoProcessor:
         llm_secret = LLMSecret(
             llm_type="openai",
             api_key='keyvalue',
-            models=["gpt-3.5-turbo", "gpt-4.1-mini", "gpt-4.1"],
+            models={"completion": ["gpt-3.5-turbo", "gpt-4.1-mini", "gpt-4.1"]},
             bot=bot,
             user=user
         )
@@ -827,11 +827,11 @@ class TestMongoProcessor:
         processor = MongoProcessor()
         bot = 'testing_bot'
         user = 'testing_user'
-        BotSettings(bot=bot, user=user, llm_settings=LLMSettings(enable_faq=True)).save()
+        BotSettings(bot=bot, user=user, llm_settings=LLMSettings(enable=True)).save()
         llm_secret = LLMSecret(
             llm_type="openai",
             api_key='value',
-            models=["gpt-3.5-turbo", "gpt-4.1-mini", "gpt-4.1"],
+            models={"completion": ["gpt-3.5-turbo", "gpt-4.1-mini", "gpt-4.1"]},
             bot=bot,
             user=user
         )
@@ -877,11 +877,11 @@ class TestMongoProcessor:
         processor = MongoProcessor()
         bot = 'testt_bot'
         user = 'testt_user'
-        BotSettings(bot=bot, user=user, llm_settings=LLMSettings(enable_faq=True)).save()
+        BotSettings(bot=bot, user=user, llm_settings=LLMSettings(enable=True)).save()
         llm_secret = LLMSecret(
             llm_type="openai",
             api_key='value',
-            models=["gpt-3.5-turbo", "gpt-4.1-mini", "gpt-4.1"],
+            models={"completion": ["gpt-3.5-turbo", "gpt-4.1-mini", "gpt-4.1"]},
             bot=bot,
             user=user
         )
@@ -927,11 +927,11 @@ class TestMongoProcessor:
         processor = MongoProcessor()
         bot = 'test_bot'
         user = 'test_user'
-        BotSettings(bot=bot, user=user, llm_settings=LLMSettings(enable_faq=True)).save()
+        BotSettings(bot=bot, user=user, llm_settings=LLMSettings(enable=True)).save()
         llm_secret = LLMSecret(
             llm_type="openai",
             api_key='value',
-            models=["gpt-3.5-turbo", "gpt-4.1-mini", "gpt-4.1"],
+            models={"completion": ["gpt-3.5-turbo", "gpt-4.1-mini", "gpt-4.1"]},
             bot=bot,
             user=user
         )
@@ -1032,11 +1032,11 @@ class TestMongoProcessor:
         processor = MongoProcessor()
         bot = 'bot'
         user = 'user'
-        BotSettings(bot=bot, user=user, llm_settings=LLMSettings(enable_faq=True)).save()
+        BotSettings(bot=bot, user=user, llm_settings=LLMSettings(enable=True)).save()
         llm_secret = LLMSecret(
             llm_type="openai",
             api_key='value',
-            models=["gpt-3.5-turbo", "gpt-4.1-mini", "gpt-4.1"],
+            models={"completion": ["gpt-3.5-turbo", "gpt-4.1-mini", "gpt-4.1"]},
             bot=bot,
             user=user
         )
@@ -1112,7 +1112,7 @@ class TestMongoProcessor:
         llm_secret = LLMSecret(
             llm_type="openai",
             api_key='value',
-            models=["gpt-3.5-turbo", "gpt-4.1-mini", "gpt-4.1"],
+            models={"completion": ["gpt-3.5-turbo", "gpt-4.1-mini", "gpt-4.1"]},
             bot=bot,
             user=user
         )
@@ -1522,7 +1522,7 @@ class TestMongoProcessor:
         llm_secret = LLMSecret(
             llm_type="openai",
             api_key='value',
-            models=["gpt-3.5-turbo", "gpt-4.1-mini", "gpt-4.1"],
+            models={"completion": ["gpt-3.5-turbo", "gpt-4.1-mini", "gpt-4.1"]},
             bot=bot,
             user=user
         )
@@ -1572,13 +1572,13 @@ class TestMongoProcessor:
         llm_secret = LLMSecret(
             llm_type="openai",
             api_key='value',
-            models=["gpt-3.5-turbo", "gpt-4.1-mini", "gpt-4.1"],
+            models={"completion": ["gpt-3.5-turbo", "gpt-4.1-mini", "gpt-4.1"]},
             bot=bot,
             user=user
         )
         llm_secret.save()
 
-        BotSettings(bot=bot, user=user, llm_settings=LLMSettings(enable_faq=True)).save()
+        BotSettings(bot=bot, user=user, llm_settings=LLMSettings(enable=True)).save()
         request = {'name': 'test_add_prompt_action_with_invalid_temperature_hyperparameter', 'num_bot_responses': 5,
                    'failure_message': DEFAULT_NLU_FALLBACK_RESPONSE,
                    'llm_type': 'openai',
@@ -1601,12 +1601,12 @@ class TestMongoProcessor:
         llm_secret = LLMSecret(
             llm_type="openai",
             api_key='value',
-            models=["gpt-3.5-turbo", "gpt-4.1-mini", "gpt-4.1"],
+            models={"completion": ["gpt-3.5-turbo", "gpt-4.1-mini", "gpt-4.1"]},
             bot=bot,
             user=user
         )
         llm_secret.save()
-        BotSettings(bot=bot, user=user, llm_settings=LLMSettings(enable_faq=True)).save()
+        BotSettings(bot=bot, user=user, llm_settings=LLMSettings(enable=True)).save()
         request = {'name': 'test_add_prompt_action_with_invalid_stop_hyperparameter', 'num_bot_responses': 5,
                    'failure_message': DEFAULT_NLU_FALLBACK_RESPONSE,
                    'llm_type': 'openai',
@@ -1631,12 +1631,12 @@ class TestMongoProcessor:
         llm_secret = LLMSecret(
             llm_type="openai",
             api_key='value',
-            models=["gpt-3.5-turbo", "gpt-4.1-mini", "gpt-4.1"],
+            models={"completion": ["gpt-3.5-turbo", "gpt-4.1-mini", "gpt-4.1"]},
             bot=bot,
             user=user
         )
         llm_secret.save()
-        BotSettings(bot=bot, user=user, llm_settings=LLMSettings(enable_faq=True)).save()
+        BotSettings(bot=bot, user=user, llm_settings=LLMSettings(enable=True)).save()
         request = {'name': 'test_add_prompt_action_with_invalid_presence_penalty_hyperparameter',
                    'num_bot_responses': 5,
                    'failure_message': DEFAULT_NLU_FALLBACK_RESPONSE,
@@ -1660,12 +1660,12 @@ class TestMongoProcessor:
         llm_secret = LLMSecret(
             llm_type="openai",
             api_key='value',
-            models=["gpt-3.5-turbo", "gpt-4.1-mini", "gpt-4.1"],
+            models={"completion": ["gpt-3.5-turbo", "gpt-4.1-mini", "gpt-4.1"]},
             bot=bot,
             user=user
         )
         llm_secret.save()
-        BotSettings(bot=bot, user=user, llm_settings=LLMSettings(enable_faq=True)).save()
+        BotSettings(bot=bot, user=user, llm_settings=LLMSettings(enable=True)).save()
         request = {'name': 'test_add_prompt_action_with_invalid_frequency_penalty_hyperparameter',
                    'num_bot_responses': 5,
                    'failure_message': DEFAULT_NLU_FALLBACK_RESPONSE,
@@ -1689,12 +1689,12 @@ class TestMongoProcessor:
         llm_secret = LLMSecret(
             llm_type="openai",
             api_key='value',
-            models=["gpt-3.5-turbo", "gpt-4.1-mini", "gpt-4.1"],
+            models={"completion": ["gpt-3.5-turbo", "gpt-4.1-mini", "gpt-4.1"]},
             bot=bot,
             user=user
         )
         llm_secret.save()
-        BotSettings(bot=bot, user=user, llm_settings=LLMSettings(enable_faq=True)).save()
+        BotSettings(bot=bot, user=user, llm_settings=LLMSettings(enable=True)).save()
         request = {'name': 'test_add_prompt_action_with_invalid_max_tokens_hyperparameter', 'num_bot_responses': 5,
                    'failure_message': DEFAULT_NLU_FALLBACK_RESPONSE,
                    'llm_type': 'openai',
@@ -1717,12 +1717,12 @@ class TestMongoProcessor:
         llm_secret = LLMSecret(
             llm_type="openai",
             api_key='value',
-            models=["gpt-3.5-turbo", "gpt-4.1-mini", "gpt-4.1"],
+            models={"completion": ["gpt-3.5-turbo", "gpt-4.1-mini", "gpt-4.1"]},
             bot=bot,
             user=user
         )
         llm_secret.save()
-        BotSettings(bot=bot, user=user, llm_settings=LLMSettings(enable_faq=True)).save()
+        BotSettings(bot=bot, user=user, llm_settings=LLMSettings(enable=True)).save()
         request = {'name': 'test_add_prompt_action_with_zero_max_tokens_hyperparameter', 'num_bot_responses': 5,
                    'failure_message': DEFAULT_NLU_FALLBACK_RESPONSE,
                    'llm_type': 'openai',
@@ -1745,12 +1745,12 @@ class TestMongoProcessor:
         llm_secret = LLMSecret(
             llm_type="openai",
             api_key='value',
-            models=["gpt-3.5-turbo", "gpt-4.1-mini", "gpt-4.1"],
+            models={"completion": ["gpt-3.5-turbo", "gpt-4.1-mini", "gpt-4.1"]},
             bot=bot,
             user=user
         )
         llm_secret.save()
-        BotSettings(bot=bot, user=user, llm_settings=LLMSettings(enable_faq=True)).save()
+        BotSettings(bot=bot, user=user, llm_settings=LLMSettings(enable=True)).save()
         request = {'name': 'test_add_prompt_action_with_invalid_top_p_hyperparameter', 'num_bot_responses': 5,
                    'failure_message': DEFAULT_NLU_FALLBACK_RESPONSE,
                    'llm_type': 'openai',
@@ -1773,12 +1773,12 @@ class TestMongoProcessor:
         llm_secret = LLMSecret(
             llm_type="openai",
             api_key='value',
-            models=["gpt-3.5-turbo", "gpt-4.1-mini", "gpt-4.1"],
+            models={"completion": ["gpt-3.5-turbo", "gpt-4.1-mini", "gpt-4.1"]},
             bot=bot,
             user=user
         )
         llm_secret.save()
-        BotSettings(bot=bot, user=user, llm_settings=LLMSettings(enable_faq=True)).save()
+        BotSettings(bot=bot, user=user, llm_settings=LLMSettings(enable=True)).save()
         request = {'name': 'test_add_prompt_action_with_invalid_n_hyperparameter', 'num_bot_responses': 5,
                    'failure_message': DEFAULT_NLU_FALLBACK_RESPONSE,
                    'llm_type': 'openai',
@@ -1801,12 +1801,12 @@ class TestMongoProcessor:
         llm_secret = LLMSecret(
             llm_type="openai",
             api_key='value',
-            models=["gpt-3.5-turbo", "gpt-4.1-mini", "gpt-4.1"],
+            models={"completion": ["gpt-3.5-turbo", "gpt-4.1-mini", "gpt-4.1"]},
             bot=bot,
             user=user
         )
         llm_secret.save()
-        BotSettings(bot=bot, user=user, llm_settings=LLMSettings(enable_faq=True)).save()
+        BotSettings(bot=bot, user=user, llm_settings=LLMSettings(enable=True)).save()
         request = {'name': 'test_add_prompt_action_with_zero_n_hyperparameter', 'num_bot_responses': 5,
                    'failure_message': DEFAULT_NLU_FALLBACK_RESPONSE,
                    'llm_type': 'openai',
@@ -1829,12 +1829,12 @@ class TestMongoProcessor:
         llm_secret = LLMSecret(
             llm_type="openai",
             api_key='value',
-            models=["gpt-3.5-turbo", "gpt-4.1-mini", "gpt-4.1"],
+            models={"completion": ["gpt-3.5-turbo", "gpt-4.1-mini", "gpt-4.1"]},
             bot=bot,
             user=user
         )
         llm_secret.save()
-        BotSettings(bot=bot, user=user, llm_settings=LLMSettings(enable_faq=True)).save()
+        BotSettings(bot=bot, user=user, llm_settings=LLMSettings(enable=True)).save()
         request = {'name': 'test_add_prompt_action_with_invalid_logit_bias_hyperparameter', 'num_bot_responses': 5,
                    'failure_message': DEFAULT_NLU_FALLBACK_RESPONSE,
                    'llm_type': 'openai',
@@ -1857,7 +1857,7 @@ class TestMongoProcessor:
         llm_secret = LLMSecret(
             llm_type="openai",
             api_key='value',
-            models=["gpt-3.5-turbo", "gpt-4.1-mini", "gpt-4.1"],
+            models={"completion": ["gpt-3.5-turbo", "gpt-4.1-mini", "gpt-4.1"]},
             bot=bot,
             user=user
         )
@@ -1903,7 +1903,7 @@ class TestMongoProcessor:
         llm_secret = LLMSecret(
             llm_type="openai",
             api_key='value',
-            models=["gpt-3.5-turbo", "gpt-4.1-mini", "gpt-4.1"],
+            models={"completion": ["gpt-3.5-turbo", "gpt-4.1-mini", "gpt-4.1"]},
             bot=bot,
             user=user
         )
@@ -2039,7 +2039,7 @@ class TestMongoProcessor:
         llm_secret = LLMSecret(
             llm_type="anthropic",
             api_key='value',
-            models=["claude-3-7-sonnet-20250219"],
+            models={"completion": ["claude-3-7-sonnet-20250219"]},
             bot=bot,
             user=user
         )
@@ -2139,7 +2139,7 @@ class TestMongoProcessor:
         llm_secret = LLMSecret(
             llm_type="openai",
             api_key='value',
-            models=["gpt-3.5-turbo", "gpt-4.1-mini", "gpt-4.1"],
+            models={"completion": ["gpt-3.5-turbo", "gpt-4.1-mini", "gpt-4.1"]},
             bot=bot,
             user=user
         )
@@ -2252,7 +2252,7 @@ class TestMongoProcessor:
         llm_secret = LLMSecret(
             llm_type="openai",
             api_key='value',
-            models=["gpt-3.5-turbo", "gpt-4.1-mini", "gpt-4.1"],
+            models={"completion": ["gpt-3.5-turbo", "gpt-4.1-mini", "gpt-4.1"]},
             bot=bot,
             user=user
         )
@@ -3449,7 +3449,7 @@ class TestMongoProcessor:
         assert updated_settings.user
         assert updated_settings.bot
         assert updated_settings.analytics.to_mongo().to_dict() == {'fallback_intent': 'utter_please_rephrase'}
-        assert updated_settings.llm_settings.to_mongo().to_dict() == {'enable_faq': False, 'provider': 'openrouter'}
+        assert updated_settings.llm_settings.to_mongo().to_dict() == {'enable': False, 'provider': 'openrouter'}
 
     def test_abort_current_event_with_no_model_training_event(self):
         mongo_processor = MongoProcessor()
@@ -4081,7 +4081,7 @@ class TestMongoProcessor:
         llm_secret = LLMSecret(
             llm_type="openrouter",
             api_key='value',
-            models=["gpt-3.5-turbo", "gpt-4.1-mini", "gpt-4.1"],
+            models={"completion": ["gpt-3.5-turbo", "gpt-4.1-mini", "gpt-4.1"]},
             bot=bot,
             user=user
         )
@@ -4206,7 +4206,7 @@ class TestMongoProcessor:
         llm_secret = LLMSecret(
             llm_type="openrouter",
             api_key='value',
-            models=["gpt-3.5-turbo", "gpt-4.1-mini", "gpt-4.1"],
+            models={"completion": ["gpt-3.5-turbo", "gpt-4.1-mini", "gpt-4.1"]},
             bot=bot,
             user=user
         )
@@ -4382,7 +4382,7 @@ class TestMongoProcessor:
         llm_secret = LLMSecret(
             llm_type="openrouter",
             api_key="openai_key",
-            models=["model1", "model2"],
+            models={"completion": ["model1", "model2"]},
             api_base_url="https://api.example.com",
             bot=bot,
             user=user
@@ -4429,7 +4429,7 @@ class TestMongoProcessor:
         LLMSecret.objects(bot=bot, llm_type=llm_type).delete()
         LLMSecret.objects(bot__exists=False, llm_type=llm_type).delete()
 
-        secret1 = LLMSecret(bot=bot, llm_type=llm_type, api_key="value", models=["model1", "model2"], user="user")
+        secret1 = LLMSecret(bot=bot, llm_type=llm_type, api_key="value", models={"completion": ["model1", "model2"]}, user="user")
         secret1.save()
 
         models = LLMProcessor.get_llm_metadata(bot, llm_type)
@@ -4437,7 +4437,7 @@ class TestMongoProcessor:
 
         secret1.delete()
 
-        secret2 = LLMSecret(bot=None, llm_type=llm_type, api_key="value", models=["fallback_model"], user="user")
+        secret2 = LLMSecret(bot=None, llm_type=llm_type, api_key="value", models={"completion": ["fallback_model"]}, user="user")
         secret2.save()
 
         models = LLMProcessor.get_llm_metadata(bot, llm_type)
@@ -4804,7 +4804,7 @@ class TestMongoProcessor:
         llm_secret = LLMSecret(
             llm_type="openai",
             api_key='value',
-            models=["gpt-3.5-turbo", "gpt-4.1-mini", "gpt-4.1"],
+            models={"completion": ["gpt-3.5-turbo", "gpt-4.1-mini", "gpt-4.1"]},
             user='test-user',
         )
         llm_secret.save()
@@ -4812,7 +4812,7 @@ class TestMongoProcessor:
         llm_secret = LLMSecret(
             llm_type="anthropic",
             api_key='value',
-            models=[ "claude-3-7-sonnet-20250219"],
+            models={"completion": [ "claude-3-7-sonnet-20250219"]},
             user='test-user'
         )
         llm_secret.save()
@@ -5306,7 +5306,7 @@ class TestMongoProcessor:
         llm_secret = LLMSecret(
             llm_type="openai",
             api_key='value',
-            models=["gpt-3.5-turbo", "gpt-4.1-mini", "gpt-4.1"],
+            models={"completion": ["gpt-3.5-turbo", "gpt-4.1-mini", "gpt-4.1"]},
             user=user,
             bot=bot
         )
@@ -7519,7 +7519,7 @@ class TestMongoProcessor:
         llm_secret = LLMSecret(
             llm_type="openrouter",
             api_key=value,
-            models=["model1", "model2"],
+            models={"completion": ["model1", "model2"]},
             api_base_url="https://api.example.com",
             bot=bot,
             user=user
@@ -7527,7 +7527,7 @@ class TestMongoProcessor:
         llm_secret.save()
         MongoProcessor().add_action(GPT_LLM_FAQ, bot, user, False, ActionType.prompt_action.value)
         settings = BotSettings.objects(bot=bot).get()
-        settings.llm_settings = LLMSettings(enable_faq=True)
+        settings.llm_settings = LLMSettings(enable=True)
         settings.save()
         embedding = list(np.random.random(1532))
         embedding = [[0.1] * 1532, [0.1] * 1532]
@@ -7541,7 +7541,7 @@ class TestMongoProcessor:
         mock_train.return_value = f"/models/{bot}"
         start_training(bot, user)
         settings = BotSettings.objects(bot=bot).get()
-        settings.llm_settings = LLMSettings(enable_faq=False)
+        settings.llm_settings = LLMSettings(enable=False)
         settings.save()
         log = Metering.objects(bot=bot, metric_type=MetricType.faq_training.value).get()
         assert log["faq"] == 2
@@ -7940,13 +7940,13 @@ class TestMongoProcessor:
         llm_secret = LLMSecret(
             llm_type="openai",
             api_key='value',
-            models=["gpt-3.5-turbo", "gpt-4.1-mini", "gpt-4.1"],
+            models={"completion": ["gpt-3.5-turbo", "gpt-4.1-mini", "gpt-4.1"]},
             bot='tests_download_prompt',
             user='user@integration.com'
         )
         llm_secret.save()
         BotSettings(bot="tests_download_prompt", user="user@integration.com",
-                    llm_settings=LLMSettings(enable_faq=True)).save()
+                    llm_settings=LLMSettings(enable=True)).save()
         request = {'name': 'prompt_action_with_default_values',
                    'llm_prompts': [{'name': 'System Prompt', 'data': 'You are a personal assistant.', 'type': 'system',
                                     'source': 'static', 'is_enabled': True},
@@ -10811,7 +10811,7 @@ class TestMongoProcessor:
         llm_secret = LLMSecret(
             llm_type="openai",
             api_key='value',
-            models=["gpt-3.5-turbo", "gpt-4.1-mini", "gpt-4.1"],
+            models={"completion": ["gpt-3.5-turbo", "gpt-4.1-mini", "gpt-4.1"]},
             bot=bot,
             user='test'
         )
@@ -10822,7 +10822,7 @@ class TestMongoProcessor:
                     with patch('pipedrive.client.Client'):
                         processor = MongoProcessor()
                         BotSettings(bot=bot, user='test',
-                                    llm_settings=LLMSettings(enable_faq=True)).save()
+                                    llm_settings=LLMSettings(enable=True)).save()
                         actions = UploadFile(filename="actions.yml",
                                              file=BytesIO(open('tests/testing_data/actions/actions.yml', 'rb').read()))
                         files_received, is_event_data, non_event_validation_summary = await processor.validate_and_prepare_data(
@@ -11472,7 +11472,7 @@ class TestMongoProcessor:
         assert settings.timestamp
         assert settings.user
         assert settings.bot
-        assert settings.llm_settings.to_mongo().to_dict() == {'enable_faq': False, 'provider': 'openrouter'}
+        assert settings.llm_settings.to_mongo().to_dict() == {'enable': False, 'provider': 'openrouter'}
 
     def test_get_bot_settings(self):
         processor = MongoProcessor()
@@ -11487,7 +11487,7 @@ class TestMongoProcessor:
         assert fresh_settings.timestamp
         assert fresh_settings.user
         assert fresh_settings.bot
-        assert settings.llm_settings.to_mongo().to_dict() == {'enable_faq': False, 'provider': 'openrouter'}
+        assert settings.llm_settings.to_mongo().to_dict() == {'enable': False, 'provider': 'openrouter'}
 
     def test_save_bot_settings_error(self):
         with pytest.raises(ValidationError, match="refresh_token_expiry must be greater than chat_token_expiry!"):
@@ -13621,7 +13621,7 @@ class TestMongoProcessor:
         llm_secret = LLMSecret(
             llm_type="openai",
             api_key='value',
-            models=["gpt-3.5-turbo", "gpt-4.1-mini", "gpt-4.1"],
+            models={"completion": ["gpt-3.5-turbo", "gpt-4.1-mini", "gpt-4.1"]},
             bot=bot,
             user=user
         )
@@ -13639,11 +13639,11 @@ class TestMongoProcessor:
         user = 'tester_user'
         response = "json"
         request_method = 'GET'
-        BotSettings(bot=bot, user=user, llm_settings=LLMSettings(enable_faq=True)).save()
+        BotSettings(bot=bot, user=user, llm_settings=LLMSettings(enable=True)).save()
         llm_secret = LLMSecret(
             llm_type="openai",
             api_key='value',
-            models=["gpt-3.5-turbo", "gpt-4.1-mini", "gpt-4.1"],
+            models={"completion": ["gpt-3.5-turbo", "gpt-4.1-mini", "gpt-4.1"]},
             user=user
         )
         llm_secret.save()
@@ -15168,7 +15168,7 @@ class TestMongoProcessor:
             "bot": bot,
             "user": user
         }
-        BotSettings(bot=bot, user=user, llm_settings=LLMSettings(enable_faq=True)).save()
+        BotSettings(bot=bot, user=user, llm_settings=LLMSettings(enable=True)).save()
         pytest.delete_schema_id_db_action = processor.save_cognition_schema(schema, user, bot)
         CognitionData(
             data={"country": "India"},
@@ -15305,7 +15305,7 @@ class TestMongoProcessor:
         response = 'nupur.khare'
         query_type = 'embedding_search'
         payload = {'type': 'from_slot', 'value': 'cuisine', 'query_type': query_type,}
-        BotSettings(bot=bot, user=user, llm_settings=LLMSettings(enable_faq=True)).save()
+        BotSettings(bot=bot, user=user, llm_settings=LLMSettings(enable=True)).save()
         vectordb_action_config = DatabaseActionRequest(
             name=action,
             collection='test_add_vector_embedding_action_config_op_embedding_search_from_slot_does_not_exists',
@@ -15380,7 +15380,7 @@ class TestMongoProcessor:
             "with_vector": True
         }
         payload = {'type': 'from_value', 'value': payload_body, 'query_type': query_type,}
-        BotSettings(bot=bot, user=user, llm_settings=LLMSettings(enable_faq=True)).save()
+        BotSettings(bot=bot, user=user, llm_settings=LLMSettings(enable=True)).save()
         CognitionSchema(
             metadata=[{"column_name": "age", "data_type": "int", "enable_search": True, "create_embeddings": True}],
             collection_name="test_add_vector_embedding_action_config_empty_payload_values",
@@ -15426,7 +15426,7 @@ class TestMongoProcessor:
             "with_vector": True
         }
         payload = {'type': 'from_value', 'value': payload_body, 'query_type': query_type,}
-        BotSettings(bot=bot, user=user, llm_settings=LLMSettings(enable_faq=True)).save()
+        BotSettings(bot=bot, user=user, llm_settings=LLMSettings(enable=True)).save()
         CognitionSchema(
             metadata=[{"column_name": "age", "data_type": "int", "enable_search": True, "create_embeddings": True}],
             collection_name="test_add_vector_embedding_action_config_empty_operation_values",
@@ -15565,7 +15565,7 @@ class TestMongoProcessor:
             }
         }
         payload = {'type': 'from_value', 'value': payload_body, 'query_type': query_type,}
-        BotSettings(bot=bot, user=user, llm_settings=LLMSettings(enable_faq=True)).save()
+        BotSettings(bot=bot, user=user, llm_settings=LLMSettings(enable=True)).save()
         CognitionSchema(
             metadata=[{"column_name": "city", "data_type": "str", "enable_search": True, "create_embeddings": True},
                       {"column_name": "color", "data_type": "str", "enable_search": True, "create_embeddings": True}],
@@ -16361,7 +16361,7 @@ class TestMongoProcessor:
             'utterances': [], 'http_action': [], 'slot_set_action': [], 'form_validation_action': [],
             'email_action': [], 'google_search_action': [], 'keenable_search_action': [], 'jira_action': [], 'zendesk_action': [],
             'pipedrive_leads_action': [], 'hubspot_forms_action': [], 'two_stage_fallback': [],
-            'kairon_bot_response': [], 'razorpay_action': [], 'prompt_action': [], 'actions': [],
+            'razorpay_action': [], 'prompt_action': [], 'actions': [],
             'database_action': [], 'pyscript_action': [], 'web_search_action': [], 'live_agent_action': [],
             'callback_action': [], 'schedule_action': [], 'voice_call_action': [], 'parallel_action': [],
             'kairon_voice_disconnect': ['kairon_voice_disconnect'], 'store_page_action': [], 'agent_action': []
@@ -16386,7 +16386,7 @@ class TestMongoProcessor:
             'actions': ['action_check'], 'utterances': [], 'http_action': [], 'slot_set_action': [],
             'form_validation_action': [], 'email_action': [], 'google_search_action': [], 'keenable_search_action': [], 'jira_action': [],
             'zendesk_action': [], 'pipedrive_leads_action': [], 'hubspot_forms_action': [], 'two_stage_fallback': [],
-            'kairon_bot_response': [], 'razorpay_action': [], 'prompt_action': [], 'database_action': [],
+            'razorpay_action': [], 'prompt_action': [], 'database_action': [],
             'pyscript_action': [], 'voice_call_action': [], 'web_search_action': [], 'live_agent_action': [], 'callback_action': [], 'schedule_action': [],
             'parallel_action': [], 'kairon_voice_disconnect': ['kairon_voice_disconnect'], 'store_page_action': [], 'agent_action': []
         }
@@ -16411,7 +16411,6 @@ class TestMongoProcessor:
                                       'http_action': ['my_http_action'], 'google_search_action': [], 'keenable_search_action': [], 'jira_action': [],
                                       'two_stage_fallback': [],
                                       'slot_set_action': [], 'email_action': [], 'form_validation_action': [],
-                                      'kairon_bot_response': [],
                                       'razorpay_action': [], 'prompt_action': ['gpt_llm_faq'],
                                       'database_action': [], 'pyscript_action': [], 'web_search_action': [], 'live_agent_action': [],
                                       'callback_action': [], 'schedule_action': [], 'voice_call_action': [], 'parallel_action': [],
@@ -18304,7 +18303,7 @@ class TestMongoProcessor:
         assert not DeepDiff(actions, {
             'actions': ['reset_slot'], 'google_search_action': [], 'keenable_search_action': [], 'jira_action': [], 'pipedrive_leads_action': [],
             'http_action': ['action_performanceUser1000@digite.com'], 'zendesk_action': [], 'slot_set_action': [],
-            'hubspot_forms_action': [], 'two_stage_fallback': [], 'kairon_bot_response': [], 'razorpay_action': [],
+            'hubspot_forms_action': [], 'two_stage_fallback': [], 'razorpay_action': [],
             'email_action': [], 'form_validation_action': [], 'prompt_action': [], 'database_action': [],
             'pyscript_action': [], 'web_search_action': [], 'live_agent_action': [], 'callback_action': [], 'schedule_action': [],
             'voice_call_action': [], 'kairon_voice_disconnect': ['kairon_voice_disconnect'], 'store_page_action': [], 'agent_action': [],
@@ -18413,7 +18412,7 @@ class TestMongoProcessor:
         actions = processor.list_actions("tests")
         assert not DeepDiff(actions, {
             'actions': [], 'zendesk_action': [], 'hubspot_forms_action': [], 'two_stage_fallback': [],
-            'http_action': ['my_http_action'], 'google_search_action': [], 'keenable_search_action': [], 'pipedrive_leads_action': [], 'kairon_bot_response': [],
+            'http_action': ['my_http_action'], 'google_search_action': [], 'keenable_search_action': [], 'pipedrive_leads_action': [],
             'razorpay_action': [], 'prompt_action': ['gpt_llm_faq'],
             'slot_set_action': [], 'email_action': [], 'form_validation_action': [], 'jira_action': [],
             'database_action': [], 'pyscript_action': [], 'web_search_action': [], 'live_agent_action': [],
@@ -19727,11 +19726,11 @@ class TestMongoProcessor:
                    'llm_prompts': [{'name': 'System Prompt', 'data': 'You are a personal assistant.', 'type': 'system',
                                     'source': 'static', 'is_enabled': True},
                                    {'name': 'History Prompt', 'type': 'user', 'source': 'history', 'is_enabled': True}]}
-        BotSettings(bot=bot, user=user, llm_settings=LLMSettings(enable_faq=True)).save()
+        BotSettings(bot=bot, user=user, llm_settings=LLMSettings(enable=True)).save()
         llm_secret = LLMSecret(
             llm_type="openai",
             api_key='value',
-            models=["gpt-3.5-turbo", "gpt-4.1-mini", "gpt-4.1"],
+            models={"completion": ["gpt-3.5-turbo", "gpt-4.1-mini", "gpt-4.1"]},
             bot=bot,
             user=user
         )
@@ -20330,7 +20329,7 @@ class TestMongoProcessor:
         bot = 'test'
         user = 'testUser'
         settings = BotSettings.objects(bot=bot).get()
-        settings.llm_settings = LLMSettings(enable_faq=True)
+        settings.llm_settings = LLMSettings(enable=True)
         settings.cognition_collections_limit = 5
         settings.save()
         schema = {
@@ -20418,7 +20417,7 @@ class TestMongoProcessor:
 
         data = list(processor.list_cognition_schema(bot))
         settings = BotSettings.objects(bot=bot).get()
-        settings.llm_settings = LLMSettings(enable_faq=False)
+        settings.llm_settings = LLMSettings(enable=False)
         settings.save()
 
     def test_list_cognition_schema_with_embedding_metadata(self):
@@ -20590,13 +20589,13 @@ class TestMongoProcessor:
         bot = 'test'
         user = 'testUser'
         settings = BotSettings.objects(bot=bot).get()
-        settings.llm_settings = LLMSettings(enable_faq=True)
+        settings.llm_settings = LLMSettings(enable=True)
         settings.save()
 
         llm_secret = LLMSecret(
             llm_type="openai",
             api_key='value',
-            models=["gpt-3.5-turbo", "gpt-4.1-mini", "gpt-4.1"],
+            models={"completion": ["gpt-3.5-turbo", "gpt-4.1-mini", "gpt-4.1"]},
             bot=bot,
             user=user
         )
@@ -20642,7 +20641,7 @@ class TestMongoProcessor:
         bot = 'test'
         user = 'testUser'
         settings = BotSettings.objects(bot=bot).get()
-        settings.llm_settings = LLMSettings(enable_faq=False)
+        settings.llm_settings = LLMSettings(enable=False)
         settings.save()
         collection = "Bot"
         content = 'A bot, short for robot, is a program or software application designed to automate certain tasks or ' \
@@ -20658,7 +20657,7 @@ class TestMongoProcessor:
             processor.save_cognition_data(payload, user, bot)
 
         settings = BotSettings.objects(bot=bot).get()
-        settings.llm_settings = LLMSettings(enable_faq=True)
+        settings.llm_settings = LLMSettings(enable=True)
         settings.save()
 
     def test_save_content_atleast_ten_words(self):
@@ -20900,13 +20899,13 @@ class TestMongoProcessor:
             "user": user
         }
         settings = BotSettings.objects(bot=bot).get()
-        settings.llm_settings = LLMSettings(enable_faq=False)
+        settings.llm_settings = LLMSettings(enable=False)
         settings.save()
         with pytest.raises(AppException, match="Faq feature is disabled for the bot! Please contact support."):
             processor.save_cognition_data(payload, user, bot)
 
         settings = BotSettings.objects(bot=bot).get()
-        settings.llm_settings = LLMSettings(enable_faq=True)
+        settings.llm_settings = LLMSettings(enable=True)
         settings.save()
 
     def test_save_payload_content_collection_does_not_exists(self):

@@ -160,7 +160,7 @@ class CatalogSyncLogProcessor:
         bot_settings = BotSettings.objects(bot=bot).first()
         if bot_settings:
             bot_settings.cognition_columns_per_collection_limit = 10
-            bot_settings.llm_settings['enable_faq'] = True
+            bot_settings.llm_settings['enable'] = True
             bot_settings.save()
 
         metadata= [

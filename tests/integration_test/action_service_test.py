@@ -4666,11 +4666,11 @@ def test_vectordb_action_execution_payload_search_from_slot():
             training_needed=True
         )
     ).save()
-    BotSettings(llm_settings=LLMSettings(enable_faq=True), bot=bot, user="user").save()
+    BotSettings(llm_settings=LLMSettings(enable=True), bot=bot, user="user").save()
     llm_secret = LLMSecret(
         llm_type="openrouter",
         api_key="key_value",
-        models=["model1", "model2"],
+        models={"completion": ["model1", "model2"]},
         api_base_url="https://api.example.com",
         bot=bot,
         user="user"
@@ -4765,11 +4765,11 @@ def test_vectordb_action_execution_payload_search_from_user_message():
             training_needed=True
         )
     ).save()
-    BotSettings(llm_settings=LLMSettings(enable_faq=True), bot="5f50md0a56b698ca10d35d2e", user="user").save()
+    BotSettings(llm_settings=LLMSettings(enable=True), bot="5f50md0a56b698ca10d35d2e", user="user").save()
     llm_secret = LLMSecret(
         llm_type="openrouter",
         api_key="key_value",
-        models=["model1", "model2"],
+        models={"completion": ["model1", "model2"]},
         api_base_url="https://api.example.com",
         bot="5f50md0a56b698ca10d35d2e",
         user="user"
@@ -4865,11 +4865,11 @@ def test_vectordb_action_execution_payload_search_from_user_message_in_slot():
             training_needed=True
         )
     ).save()
-    BotSettings(llm_settings=LLMSettings(enable_faq=True), bot="5f50md0a56b698ca10d35d2f", user="user").save()
+    BotSettings(llm_settings=LLMSettings(enable=True), bot="5f50md0a56b698ca10d35d2f", user="user").save()
     llm_secret = LLMSecret(
         llm_type="openrouter",
         api_key="key_value",
-        models=["model1", "model2"],
+        models={"completion": ["model1", "model2"]},
         api_base_url="https://api.example.com",
         bot="5f50md0a56b698ca10d35d2f",
         user="user"
@@ -4984,11 +4984,11 @@ def test_vectordb_action_execution_embedding_search_from_value(
             training_needed=True
         )
     ).save()
-    BotSettings(llm_settings=LLMSettings(enable_faq=True), bot="5f50fd0a56b698ca10d75d2e", user="user").save()
+    BotSettings(llm_settings=LLMSettings(enable=True), bot="5f50fd0a56b698ca10d75d2e", user="user").save()
     llm_secret = LLMSecret(
         llm_type="openrouter",
         api_key="key_value",
-        models=["model1", "model2"],
+        models={"completion": ["model1", "model2"]},
         api_base_url="https://api.example.com",
         bot="5f50fd0a56b698ca10d75d2e",
         user="user"
@@ -5115,11 +5115,11 @@ def test_vectordb_action_execution_payload_search_from_value():
             training_needed=True
         )
     ).save()
-    BotSettings(llm_settings=LLMSettings(enable_faq=True), bot="5f50md0a56b698ca10d35d2z", user="user").save()
+    BotSettings(llm_settings=LLMSettings(enable=True), bot="5f50md0a56b698ca10d35d2z", user="user").save()
     llm_secret = LLMSecret(
         llm_type="openrouter",
         api_key="key_value",
-        models=["model1", "model2"],
+        models={"completion": ["model1", "model2"]},
         api_base_url="https://api.example.com",
         bot="5f50md0a56b698ca10d35d2z",
         user="user"
@@ -5301,11 +5301,11 @@ def test_vectordb_action_execution_embedding_search_from_slot(mock_embedding, mo
             training_needed=True
         )
     ).save()
-    BotSettings(llm_settings=LLMSettings(enable_faq=True), bot="5f50fx0a56b698ca10d35d2e", user="user").save()
+    BotSettings(llm_settings=LLMSettings(enable=True), bot="5f50fx0a56b698ca10d35d2e", user="user").save()
     llm_secret = LLMSecret(
         llm_type="openrouter",
         api_key="key_value",
-        models=["model1", "model2"],
+        models={"completion": ["model1", "model2"]},
         api_base_url="https://api.example.com",
         bot="5f50fx0a56b698ca10d35d2e",
         user="user"
@@ -5444,11 +5444,11 @@ def test_vectordb_action_execution_embedding_search_no_response_dispatch(mock_em
             training_needed=True
         )
     ).save()
-    BotSettings(llm_settings=LLMSettings(enable_faq=True), bot="5f50fd0a56v098ca10d75d2e", user="user").save()
+    BotSettings(llm_settings=LLMSettings(enable=True), bot="5f50fd0a56v098ca10d75d2e", user="user").save()
     llm_secret = LLMSecret(
         llm_type="openrouter",
         api_key="key_value",
-        models=["model1", "model2"],
+        models={"completion": ["model1", "model2"]},
         api_base_url="https://api.example.com",
         bot="5f50fd0a56v098ca10d75d2e",
         user="user"
@@ -5615,7 +5615,7 @@ def test_vectordb_action_failed_execution(mock_action_config, mock_action):
         bot="5f50fd0a56b697ca10d35d2e",
         user="user"
     )
-    bot_settings = BotSettings(llm_settings=LLMSettings(enable_faq=True), bot="5f50fd0a56b697ca10d35d2e",
+    bot_settings = BotSettings(llm_settings=LLMSettings(enable=True), bot="5f50fd0a56b697ca10d35d2e",
                                user="user").save()
     BotSecrets(secret_type=BotSecretType.gpt_key.value, value="key_value",
                bot="5f50fd0a56b697ca10d35d2e", user="user").save()
@@ -12075,687 +12075,6 @@ def test_two_stage_fallback_intent_deleted():
          'response': "utter_default", 'image': None, 'attachment': None}]}
 
 
-def test_bot_response_action():
-    action_name = 'utter_greet'
-    bot = "5f50fd0a56b698ca10d35d2e"
-    request_object = {
-        "next_action": action_name,
-        "tracker": {
-            "sender_id": "default",
-            "conversation_id": "default",
-            "slots": {'bot': bot, 'firstname_slot': 'udit pandey', 'organization': 'digite',
-                      'email_slot': 'pandey.udit867@gmail.com', 'phone': '9876543210'},
-            "latest_message": {'text': 'hi', 'intent_ranking': [
-                {"name": "greet", "confidence": 0.853578245639801},
-                {"name": "goodbye", "confidence": 0.1504897326231},
-                {"name": "greet", "confidence": 0.138640150427818},
-                {"name": "affirm", "confidence": 0.0857767835259438},
-                {"name": "smalltalk_human", "confidence": 0.0721133947372437},
-                {"name": "deny", "confidence": 0.069614589214325},
-                {"name": "bot_challenge", "confidence": 0.0664894133806229},
-                {"name": "faq_vaccine", "confidence": 0.062177762389183},
-                {"name": "faq_testing", "confidence": 0.0530692934989929},
-                {"name": "out_of_scope", "confidence": 0.0480506233870983}]},
-            "latest_event_time": 1537645578.314389,
-            "followup_action": "action_listen",
-            "paused": False,
-            "events": [
-                {"event": "action", "timestamp": 1594907100.12764, "name": "action_session_start", "policy": None,
-                 "confidence": None}, {"event": "session_started", "timestamp": 1594907100.12765},
-                {"event": "action", "timestamp": 1594907100.12767, "name": "action_listen", "policy": None,
-                 "confidence": None}, {"event": "user", "timestamp": 1594907100.42744, "text": "can't",
-                                       "parse_data": {
-                                           "intent": {"name": "test intent", "confidence": 0.253578245639801},
-                                           "entities": [], "intent_ranking": [
-                                               {"name": "test intent", "confidence": 0.253578245639801},
-                                               {"name": "goodbye", "confidence": 0.1504897326231},
-                                               {"name": "greet", "confidence": 0.138640150427818},
-                                               {"name": "affirm", "confidence": 0.0857767835259438},
-                                               {"name": "smalltalk_human", "confidence": 0.0721133947372437},
-                                               {"name": "deny", "confidence": 0.069614589214325},
-                                               {"name": "bot_challenge", "confidence": 0.0664894133806229},
-                                               {"name": "faq_vaccine", "confidence": 0.062177762389183},
-                                               {"name": "faq_testing", "confidence": 0.0530692934989929},
-                                               {"name": "out_of_scope", "confidence": 0.0480506233870983}],
-                                           "response_selector": {
-                                               "default": {"response": {"name": None, "confidence": 0},
-                                                           "ranking": [], "full_retrieval_intent": None}},
-                                           "text": "can't"}, "input_channel": None,
-                                       "message_id": "bbd413bf5c834bf3b98e0da2373553b2", "metadata": {}},
-                {"event": "action", "timestamp": 1594907100.4308, "name": "utter_test intent",
-                 "policy": "policy_0_MemoizationPolicy", "confidence": 1},
-                {"event": "bot", "timestamp": 1594907100.4308, "text": "will not = won\"t",
-                 "data": {"elements": None, "quick_replies": None, "buttons": None, "attachment": None,
-                          "image": None, "custom": None}, "metadata": {}},
-                {"event": "action", "timestamp": 1594907100.43384, "name": "action_listen",
-                 "policy": "policy_0_MemoizationPolicy", "confidence": 1},
-                {"event": "user", "timestamp": 1594907117.04194, "text": "can\"t",
-                 "parse_data": {"intent": {"name": "test intent", "confidence": 0.253578245639801}, "entities": [],
-                                "intent_ranking": [{"name": "test intent", "confidence": 0.253578245639801},
-                                                   {"name": "goodbye", "confidence": 0.1504897326231},
-                                                   {"name": "greet", "confidence": 0.138640150427818},
-                                                   {"name": "affirm", "confidence": 0.0857767835259438},
-                                                   {"name": "smalltalk_human", "confidence": 0.0721133947372437},
-                                                   {"name": "deny", "confidence": 0.069614589214325},
-                                                   {"name": "bot_challenge", "confidence": 0.0664894133806229},
-                                                   {"name": "faq_vaccine", "confidence": 0.062177762389183},
-                                                   {"name": "faq_testing", "confidence": 0.0530692934989929},
-                                                   {"name": "out_of_scope", "confidence": 0.0480506233870983}],
-                                "response_selector": {
-                                    "default": {"response": {"name": None, "confidence": 0}, "ranking": [],
-                                                "full_retrieval_intent": None}}, "text": "can\"t"},
-                 "input_channel": None, "message_id": "e96e2a85de0748798748385503c65fb3", "metadata": {}},
-                {"event": "action", "timestamp": 1594907117.04547, "name": "utter_test intent",
-                 "policy": "policy_1_TEDPolicy", "confidence": 0.978452920913696},
-                {"event": "bot", "timestamp": 1594907117.04548, "text": "can not = can't",
-                 "data": {"elements": None, "quick_replies": None, "buttons": None, "attachment": None,
-                          "image": None, "custom": None}, "metadata": {}}],
-            "latest_input_channel": "rest",
-            "active_loop": {},
-            "latest_action": {},
-        },
-        "domain": {"config": {"store_entities_as_slots": True},
-                   "session_config": {"session_expiration_time": 60, "carry_over_slots_to_new_session": True},
-                   "intents": [{"greet": {"use_entities": []}}, {"list_movie": {"use_entities": []}},
-                               {"movie_poster": {"use_entities": []}}, {"movie_trailer": {"use_entities": []}},
-                               {"movie_location": {"use_entities": []}}, {"booking_link": {"use_entities": []}},
-                               {"send_details": {"use_entities": []}}, {"restart": {"use_entities": True}},
-                               {"back": {"use_entities": True}}, {"out_of_scope": {"use_entities": True}},
-                               {"session_start": {"use_entities": True}}, {"nlu_fallback": {"use_entities": True}},
-                               {"callapi": {"use_entities": []}}], "entities": ["bot", "kairon_action_response"],
-                   "slots": {"bot": {"type": "rasa.shared.core.slots.AnySlot",
-                                     "initial_value": "637f1b92df3b90588a30073e",
-                                     "influence_conversation": True},
-                             "kairon_action_response": {"type": "rasa.shared.core.slots.AnySlot",
-                                                        "initial_value": None,
-                                                        "influence_conversation": False}}, "responses": {
-                "utter_please_rephrase": [
-                    {"text": "I\'m sorry, I didn\'t quite understand that. Could you rephrase?"}],
-                "utter_movietrailer": [{"custom": {"data": [
-                    {"type": "video", "url": "https://www.youtube.com/watch?v=rUyrekdj5xs",
-                     "children": [{"text": ""}]}, {"type": "paragraph", "children": [{"text": ""}]}],
-                    "type": "video"}}],
-                "utter_movielocation": [{"custom": {"central bellandue": "godfather", "Jp nagar central": "CHUP"}}],
-                "utter_listmovie": [{"text": "PS1, CHUP, Brhamastra, Godfather"}],
-                "utter_greet": [{"text": "hi tell me"}],
-                "utter_default": [{"text": "Sorry I didn\'t get that. Can you rephrase?"}]},
-                   "actions": ["ticket details", "kairon_two_stage_fallback", "call_api"], "forms": {},
-                   "e2e_actions": []}, "version": "2.8.15"
-    }
-
-    response = client.post("/webhook", json=request_object)
-    response_json = response.json()
-    assert response_json['events'] == [
-        {'event': 'slot', 'timestamp': None, 'name': 'kairon_action_response',
-         'value': {'response': 'utter_greet'}}]
-    assert response_json['responses'] == [
-        {'text': None, 'buttons': [], 'elements': [], 'custom': {}, 'template': 'utter_greet',
-         'response': 'utter_greet', 'image': None, 'attachment': None}
-    ]
-
-
-def test_bot_response_action_empty_response_in_domain():
-    action_name = 'utter_greet'
-    bot = "5f50fd0a56b698ca10d35d2e"
-    request_object = {
-        "next_action": action_name,
-        "tracker": {
-            "sender_id": "default",
-            "conversation_id": "default",
-            "slots": {'bot': bot, 'firstname_slot': 'udit pandey', 'organization': 'digite',
-                      'email_slot': 'pandey.udit867@gmail.com', 'phone': '9876543210'},
-            "latest_message": {'text': 'hi', 'intent_ranking': [
-                {"name": "greet", "confidence": 0.853578245639801},
-                {"name": "goodbye", "confidence": 0.1504897326231},
-                {"name": "greet", "confidence": 0.138640150427818},
-                {"name": "affirm", "confidence": 0.0857767835259438},
-                {"name": "smalltalk_human", "confidence": 0.0721133947372437},
-                {"name": "deny", "confidence": 0.069614589214325},
-                {"name": "bot_challenge", "confidence": 0.0664894133806229},
-                {"name": "faq_vaccine", "confidence": 0.062177762389183},
-                {"name": "faq_testing", "confidence": 0.0530692934989929},
-                {"name": "out_of_scope", "confidence": 0.0480506233870983}]},
-            "latest_event_time": 1537645578.314389,
-            "followup_action": "action_listen",
-            "paused": False,
-            "events": [
-                {"event": "action", "timestamp": 1594907100.12764, "name": "action_session_start", "policy": None,
-                 "confidence": None}, {"event": "session_started", "timestamp": 1594907100.12765},
-                {"event": "action", "timestamp": 1594907100.12767, "name": "action_listen", "policy": None,
-                 "confidence": None}, {"event": "user", "timestamp": 1594907100.42744, "text": "can't",
-                                       "parse_data": {
-                                           "intent": {"name": "test intent", "confidence": 0.253578245639801},
-                                           "entities": [], "intent_ranking": [
-                                               {"name": "test intent", "confidence": 0.253578245639801},
-                                               {"name": "goodbye", "confidence": 0.1504897326231},
-                                               {"name": "greet", "confidence": 0.138640150427818},
-                                               {"name": "affirm", "confidence": 0.0857767835259438},
-                                               {"name": "smalltalk_human", "confidence": 0.0721133947372437},
-                                               {"name": "deny", "confidence": 0.069614589214325},
-                                               {"name": "bot_challenge", "confidence": 0.0664894133806229},
-                                               {"name": "faq_vaccine", "confidence": 0.062177762389183},
-                                               {"name": "faq_testing", "confidence": 0.0530692934989929},
-                                               {"name": "out_of_scope", "confidence": 0.0480506233870983}],
-                                           "response_selector": {
-                                               "default": {"response": {"name": None, "confidence": 0},
-                                                           "ranking": [], "full_retrieval_intent": None}},
-                                           "text": "can't"}, "input_channel": None,
-                                       "message_id": "bbd413bf5c834bf3b98e0da2373553b2", "metadata": {}},
-                {"event": "action", "timestamp": 1594907100.4308, "name": "utter_test intent",
-                 "policy": "policy_0_MemoizationPolicy", "confidence": 1},
-                {"event": "bot", "timestamp": 1594907100.4308, "text": "will not = won\"t",
-                 "data": {"elements": None, "quick_replies": None, "buttons": None, "attachment": None,
-                          "image": None, "custom": None}, "metadata": {}},
-                {"event": "action", "timestamp": 1594907100.43384, "name": "action_listen",
-                 "policy": "policy_0_MemoizationPolicy", "confidence": 1},
-                {"event": "user", "timestamp": 1594907117.04194, "text": "can\"t",
-                 "parse_data": {"intent": {"name": "test intent", "confidence": 0.253578245639801}, "entities": [],
-                                "intent_ranking": [{"name": "test intent", "confidence": 0.253578245639801},
-                                                   {"name": "goodbye", "confidence": 0.1504897326231},
-                                                   {"name": "greet", "confidence": 0.138640150427818},
-                                                   {"name": "affirm", "confidence": 0.0857767835259438},
-                                                   {"name": "smalltalk_human", "confidence": 0.0721133947372437},
-                                                   {"name": "deny", "confidence": 0.069614589214325},
-                                                   {"name": "bot_challenge", "confidence": 0.0664894133806229},
-                                                   {"name": "faq_vaccine", "confidence": 0.062177762389183},
-                                                   {"name": "faq_testing", "confidence": 0.0530692934989929},
-                                                   {"name": "out_of_scope", "confidence": 0.0480506233870983}],
-                                "response_selector": {
-                                    "default": {"response": {"name": None, "confidence": 0}, "ranking": [],
-                                                "full_retrieval_intent": None}}, "text": "can\"t"},
-                 "input_channel": None, "message_id": "e96e2a85de0748798748385503c65fb3", "metadata": {}},
-                {"event": "action", "timestamp": 1594907117.04547, "name": "utter_test intent",
-                 "policy": "policy_1_TEDPolicy", "confidence": 0.978452920913696},
-                {"event": "bot", "timestamp": 1594907117.04548, "text": "can not = can't",
-                 "data": {"elements": None, "quick_replies": None, "buttons": None, "attachment": None,
-                          "image": None, "custom": None}, "metadata": {}}],
-            "latest_input_channel": "rest",
-            "active_loop": {},
-            "latest_action": {},
-        },
-        "domain": {"config": {"store_entities_as_slots": True},
-                   "session_config": {"session_expiration_time": 60, "carry_over_slots_to_new_session": True},
-                   "intents": [{"greet": {"use_entities": []}}, {"list_movie": {"use_entities": []}},
-                               {"movie_poster": {"use_entities": []}}, {"movie_trailer": {"use_entities": []}},
-                               {"movie_location": {"use_entities": []}}, {"booking_link": {"use_entities": []}},
-                               {"send_details": {"use_entities": []}}, {"restart": {"use_entities": True}},
-                               {"back": {"use_entities": True}}, {"out_of_scope": {"use_entities": True}},
-                               {"session_start": {"use_entities": True}}, {"nlu_fallback": {"use_entities": True}},
-                               {"callapi": {"use_entities": []}}], "entities": ["bot", "kairon_action_response"],
-                   "slots": {"bot": {"type": "rasa.shared.core.slots.AnySlot",
-                                     "initial_value": "637f1b92df3b90588a30073e",
-                                     "influence_conversation": True},
-                             "kairon_action_response": {"type": "rasa.shared.core.slots.AnySlot",
-                                                        "initial_value": None,
-                                                        "influence_conversation": False}}, "responses": {
-                "utter_please_rephrase": [
-                    {"text": "I\'m sorry, I didn\'t quite understand that. Could you rephrase?"}],
-                "utter_movietrailer": [{"custom": {"data": [
-                    {"type": "video", "url": "https://www.youtube.com/watch?v=rUyrekdj5xs",
-                     "children": [{"text": ""}]}, {"type": "paragraph", "children": [{"text": ""}]}],
-                    "type": "video"}}],
-                "utter_movielocation": [{"custom": {"central bellandue": "godfather", "Jp nagar central": "CHUP"}}],
-                "utter_listmovie": [{"text": "PS1, CHUP, Brhamastra, Godfather"}],
-                "utter_greet": [],
-                "utter_default": [{"text": "Sorry I didn\'t get that. Can you rephrase?"}]},
-                   "actions": ["ticket details", "kairon_two_stage_fallback", "call_api"], "forms": {},
-                   "e2e_actions": []}, "version": "2.8.15"
-    }
-
-    response = client.post("/webhook", json=request_object)
-    response_json = response.json()
-    assert response_json['events'] == [
-        {'event': 'slot', 'timestamp': None, 'name': 'kairon_action_response',
-         'value': {'response': 'utter_greet'}}]
-    assert response_json['responses'] == [
-        {'text': None, 'buttons': [], 'elements': [], 'custom': {}, 'template': 'utter_greet',
-         'response': 'utter_greet', 'image': None, 'attachment': None}
-    ]
-
-
-@responses.activate
-def test_bot_response_action_rephrase_enabled():
-    action_name = 'utter_greet'
-    bot = "5f50fd0a56b698ca10d35d2h"
-    user = "test_user"
-    BotSettings(rephrase_response=True, bot=bot, user=user).save()
-    llm_secret = LLMSecret(
-        llm_type="openai",
-        api_key="uditpandey",
-        models=["gpt-3.5-turbo"],
-        bot=bot,
-        user=user
-    )
-    llm_secret.save()
-    gpt_prompt = open("./template/rephrase-prompt.txt").read()
-    gpt_prompt = f"{gpt_prompt}hi\noutput:"
-    gpt_response = {'id': 'cmpl-6Hh86Qkqq0PJih2YSl9JaNkPEuy4Y', 'object': 'text_completion', 'created': 1669675386,
-                    'model': 'text-davinci-002', 'choices': [{
-            'text': "Greetings and welcome to kairon!!",
-            'index': 0, 'logprobs': None, 'finish_reason': 'stop'}],
-                    'usage': {'prompt_tokens': 152, 'completion_tokens': 38, 'total_tokens': 81}}
-    responses.add(
-        "POST",
-        Utility.environment["plugins"]["gpt"]["url"],
-        status=200, json=gpt_response,
-        match=[responses.matchers.json_params_matcher(
-            {'model': 'text-davinci-003', 'prompt': gpt_prompt, 'temperature': 0.7,
-             'max_tokens': 152})],
-    )
-
-    request_object = {
-        "next_action": action_name,
-        "tracker": {
-            "sender_id": "default",
-            "conversation_id": "default",
-            "slots": {'bot': bot, 'firstname_slot': 'udit pandey', 'organization': 'digite',
-                      'email_slot': 'pandey.udit867@gmail.com', 'phone': '9876543210'},
-            "latest_message": {'text': 'hi', 'intent_ranking': [
-                {"name": "greet", "confidence": 0.853578245639801},
-                {"name": "goodbye", "confidence": 0.1504897326231},
-                {"name": "greet", "confidence": 0.138640150427818},
-                {"name": "affirm", "confidence": 0.0857767835259438},
-                {"name": "smalltalk_human", "confidence": 0.0721133947372437},
-                {"name": "deny", "confidence": 0.069614589214325},
-                {"name": "bot_challenge", "confidence": 0.0664894133806229},
-                {"name": "faq_vaccine", "confidence": 0.062177762389183},
-                {"name": "faq_testing", "confidence": 0.0530692934989929},
-                {"name": "out_of_scope", "confidence": 0.0480506233870983}]},
-            "latest_event_time": 1537645578.314389,
-            "followup_action": "action_listen",
-            "paused": False,
-            "events": [
-                {"event": "action", "timestamp": 1594907100.12764, "name": "action_session_start", "policy": None,
-                 "confidence": None}, {"event": "session_started", "timestamp": 1594907100.12765},
-                {"event": "action", "timestamp": 1594907100.12767, "name": "action_listen", "policy": None,
-                 "confidence": None}, {"event": "user", "timestamp": 1594907100.42744, "text": "can't",
-                                       "parse_data": {
-                                           "intent": {"name": "test intent", "confidence": 0.253578245639801},
-                                           "entities": [], "intent_ranking": [
-                                               {"name": "test intent", "confidence": 0.253578245639801},
-                                               {"name": "goodbye", "confidence": 0.1504897326231},
-                                               {"name": "greet", "confidence": 0.138640150427818},
-                                               {"name": "affirm", "confidence": 0.0857767835259438},
-                                               {"name": "smalltalk_human", "confidence": 0.0721133947372437},
-                                               {"name": "deny", "confidence": 0.069614589214325},
-                                               {"name": "bot_challenge", "confidence": 0.0664894133806229},
-                                               {"name": "faq_vaccine", "confidence": 0.062177762389183},
-                                               {"name": "faq_testing", "confidence": 0.0530692934989929},
-                                               {"name": "out_of_scope", "confidence": 0.0480506233870983}],
-                                           "response_selector": {
-                                               "default": {"response": {"name": None, "confidence": 0},
-                                                           "ranking": [], "full_retrieval_intent": None}},
-                                           "text": "can't"}, "input_channel": None,
-                                       "message_id": "bbd413bf5c834bf3b98e0da2373553b2", "metadata": {}},
-                {"event": "action", "timestamp": 1594907100.4308, "name": "utter_test intent",
-                 "policy": "policy_0_MemoizationPolicy", "confidence": 1},
-                {"event": "bot", "timestamp": 1594907100.4308, "text": "will not = won\"t",
-                 "data": {"elements": None, "quick_replies": None, "buttons": None, "attachment": None,
-                          "image": None, "custom": None}, "metadata": {}},
-                {"event": "action", "timestamp": 1594907100.43384, "name": "action_listen",
-                 "policy": "policy_0_MemoizationPolicy", "confidence": 1},
-                {"event": "user", "timestamp": 1594907117.04194, "text": "can\"t",
-                 "parse_data": {"intent": {"name": "test intent", "confidence": 0.253578245639801}, "entities": [],
-                                "intent_ranking": [{"name": "test intent", "confidence": 0.253578245639801},
-                                                   {"name": "goodbye", "confidence": 0.1504897326231},
-                                                   {"name": "greet", "confidence": 0.138640150427818},
-                                                   {"name": "affirm", "confidence": 0.0857767835259438},
-                                                   {"name": "smalltalk_human", "confidence": 0.0721133947372437},
-                                                   {"name": "deny", "confidence": 0.069614589214325},
-                                                   {"name": "bot_challenge", "confidence": 0.0664894133806229},
-                                                   {"name": "faq_vaccine", "confidence": 0.062177762389183},
-                                                   {"name": "faq_testing", "confidence": 0.0530692934989929},
-                                                   {"name": "out_of_scope", "confidence": 0.0480506233870983}],
-                                "response_selector": {
-                                    "default": {"response": {"name": None, "confidence": 0}, "ranking": [],
-                                                "full_retrieval_intent": None}}, "text": "can\"t"},
-                 "input_channel": None, "message_id": "e96e2a85de0748798748385503c65fb3", "metadata": {}},
-                {"event": "action", "timestamp": 1594907117.04547, "name": "utter_test intent",
-                 "policy": "policy_1_TEDPolicy", "confidence": 0.978452920913696},
-                {"event": "bot", "timestamp": 1594907117.04548, "text": "can not = can't",
-                 "data": {"elements": None, "quick_replies": None, "buttons": None, "attachment": None,
-                          "image": None, "custom": None}, "metadata": {}}],
-            "latest_input_channel": "rest",
-            "active_loop": {},
-            "latest_action": {},
-        },
-        "domain": {"config": {"store_entities_as_slots": True},
-                   "session_config": {"session_expiration_time": 60, "carry_over_slots_to_new_session": True},
-                   "intents": [{"greet": {"use_entities": []}}, {"list_movie": {"use_entities": []}},
-                               {"movie_poster": {"use_entities": []}}, {"movie_trailer": {"use_entities": []}},
-                               {"movie_location": {"use_entities": []}}, {"booking_link": {"use_entities": []}},
-                               {"send_details": {"use_entities": []}}, {"restart": {"use_entities": True}},
-                               {"back": {"use_entities": True}}, {"out_of_scope": {"use_entities": True}},
-                               {"session_start": {"use_entities": True}}, {"nlu_fallback": {"use_entities": True}},
-                               {"callapi": {"use_entities": []}}], "entities": ["bot", "kairon_action_response"],
-                   "slots": {"bot": {"type": "rasa.shared.core.slots.AnySlot",
-                                     "initial_value": "637f1b92df3b90588a30073e",
-                                     "influence_conversation": True},
-                             "kairon_action_response": {"type": "rasa.shared.core.slots.AnySlot",
-                                                        "initial_value": None,
-                                                        "influence_conversation": False}}, "responses": {
-                "utter_please_rephrase": [
-                    {"text": "I\'m sorry, I didn\'t quite understand that. Could you rephrase?"}],
-                "utter_movietrailer": [{"custom": {"data": [
-                    {"type": "video", "url": "https://www.youtube.com/watch?v=rUyrekdj5xs",
-                     "children": [{"text": ""}]}, {"type": "paragraph", "children": [{"text": ""}]}],
-                    "type": "video"}}],
-                "utter_movielocation": [{"custom": {"central bellandue": "godfather", "Jp nagar central": "CHUP"}}],
-                "utter_listmovie": [{"text": "PS1, CHUP, Brhamastra, Godfather"}],
-                "utter_greet": [{"text": "hi"}],
-                "utter_default": [{"text": "Sorry I didn\'t get that. Can you rephrase?"}]},
-                   "actions": ["ticket details", "kairon_two_stage_fallback", "call_api"], "forms": {},
-                   "e2e_actions": []}, "version": "2.8.15"
-    }
-
-    response = client.post("/webhook", json=request_object)
-    response_json = response.json()
-    assert response_json['events'] == [
-        {'event': 'slot', 'timestamp': None, 'name': 'kairon_action_response',
-         'value': {'text': "Greetings and welcome to kairon!!"}}]
-    assert response_json['responses'] == [
-        {'text': "Greetings and welcome to kairon!!", 'buttons': [], 'elements': [], 'custom': {},
-         'template': None,
-         'response': None, 'image': None, 'attachment': None}
-    ]
-
-    request_object["domain"]["responses"]["utter_greet"] = [{"custom": {"type": "button", "text": "Greet"}}]
-    response = client.post("/webhook", json=request_object)
-    response_json = response.json()
-    assert response_json['events'] == [
-        {'event': 'slot', 'timestamp': None, 'name': 'kairon_action_response',
-         'value': {'response': 'utter_greet'}}]
-    assert response_json['responses'] == [
-        {'text': None, 'buttons': [], 'elements': [], 'custom': {}, 'template': 'utter_greet',
-         'response': 'utter_greet', 'image': None, 'attachment': None}
-    ]
-
-
-@responses.activate
-def test_bot_response_action_rephrase_failure():
-
-    action_name = 'utter_greet'
-    bot = "5f50fd0a56b698ca10d35d2i"
-    user = "test_user"
-    BotSettings(rephrase_response=True, bot=bot, user=user).save()
-    llm_secret = LLMSecret(
-        llm_type="openai",
-        api_key="uditpandey",
-        models=["gpt-3.5-turbo"],
-        bot=bot,
-        user=user
-    )
-    llm_secret.save()
-    gpt_prompt = open("./template/rephrase-prompt.txt").read()
-    gpt_prompt = f"{gpt_prompt}hi\noutput:"
-    gpt_response = {
-        "error": {"message": "'100' is not of type 'integer' - 'max_tokens'", "type": "invalid_request_error",
-                  "param": None, "code": None}}
-    responses.add(
-        "POST",
-        Utility.environment["plugins"]["gpt"]["url"],
-        status=400,
-        json=gpt_response,
-        match=[responses.matchers.json_params_matcher(
-            {'model': 'text-davinci-003', 'prompt': gpt_prompt, 'temperature': 0.7, 'max_tokens': 152})],
-    )
-
-    request_object = {
-        "next_action": action_name,
-        "tracker": {
-            "sender_id": "default",
-            "conversation_id": "default",
-            "slots": {'bot': bot, 'firstname_slot': 'udit pandey', 'organization': 'digite',
-                      'email_slot': 'pandey.udit867@gmail.com', 'phone': '9876543210'},
-            "latest_message": {'text': 'hi', 'intent_ranking': [
-                {"name": "greet", "confidence": 0.853578245639801},
-                {"name": "goodbye", "confidence": 0.1504897326231},
-                {"name": "greet", "confidence": 0.138640150427818},
-                {"name": "affirm", "confidence": 0.0857767835259438},
-                {"name": "smalltalk_human", "confidence": 0.0721133947372437},
-                {"name": "deny", "confidence": 0.069614589214325},
-                {"name": "bot_challenge", "confidence": 0.0664894133806229},
-                {"name": "faq_vaccine", "confidence": 0.062177762389183},
-                {"name": "faq_testing", "confidence": 0.0530692934989929},
-                {"name": "out_of_scope", "confidence": 0.0480506233870983}]},
-            "latest_event_time": 1537645578.314389,
-            "followup_action": "action_listen",
-            "paused": False,
-            "events": [
-                {"event": "action", "timestamp": 1594907100.12764, "name": "action_session_start", "policy": None,
-                 "confidence": None}, {"event": "session_started", "timestamp": 1594907100.12765},
-                {"event": "action", "timestamp": 1594907100.12767, "name": "action_listen", "policy": None,
-                 "confidence": None}, {"event": "user", "timestamp": 1594907100.42744, "text": "can't",
-                                       "parse_data": {
-                                           "intent": {"name": "test intent", "confidence": 0.253578245639801},
-                                           "entities": [], "intent_ranking": [
-                                               {"name": "test intent", "confidence": 0.253578245639801},
-                                               {"name": "goodbye", "confidence": 0.1504897326231},
-                                               {"name": "greet", "confidence": 0.138640150427818},
-                                               {"name": "affirm", "confidence": 0.0857767835259438},
-                                               {"name": "smalltalk_human", "confidence": 0.0721133947372437},
-                                               {"name": "deny", "confidence": 0.069614589214325},
-                                               {"name": "bot_challenge", "confidence": 0.0664894133806229},
-                                               {"name": "faq_vaccine", "confidence": 0.062177762389183},
-                                               {"name": "faq_testing", "confidence": 0.0530692934989929},
-                                               {"name": "out_of_scope", "confidence": 0.0480506233870983}],
-                                           "response_selector": {
-                                               "default": {"response": {"name": None, "confidence": 0},
-                                                           "ranking": [], "full_retrieval_intent": None}},
-                                           "text": "can't"}, "input_channel": None,
-                                       "message_id": "bbd413bf5c834bf3b98e0da2373553b2", "metadata": {}},
-                {"event": "action", "timestamp": 1594907100.4308, "name": "utter_test intent",
-                 "policy": "policy_0_MemoizationPolicy", "confidence": 1},
-                {"event": "bot", "timestamp": 1594907100.4308, "text": "will not = won\"t",
-                 "data": {"elements": None, "quick_replies": None, "buttons": None, "attachment": None,
-                          "image": None, "custom": None}, "metadata": {}},
-                {"event": "action", "timestamp": 1594907100.43384, "name": "action_listen",
-                 "policy": "policy_0_MemoizationPolicy", "confidence": 1},
-                {"event": "user", "timestamp": 1594907117.04194, "text": "can\"t",
-                 "parse_data": {"intent": {"name": "test intent", "confidence": 0.253578245639801}, "entities": [],
-                                "intent_ranking": [{"name": "test intent", "confidence": 0.253578245639801},
-                                                   {"name": "goodbye", "confidence": 0.1504897326231},
-                                                   {"name": "greet", "confidence": 0.138640150427818},
-                                                   {"name": "affirm", "confidence": 0.0857767835259438},
-                                                   {"name": "smalltalk_human", "confidence": 0.0721133947372437},
-                                                   {"name": "deny", "confidence": 0.069614589214325},
-                                                   {"name": "bot_challenge", "confidence": 0.0664894133806229},
-                                                   {"name": "faq_vaccine", "confidence": 0.062177762389183},
-                                                   {"name": "faq_testing", "confidence": 0.0530692934989929},
-                                                   {"name": "out_of_scope", "confidence": 0.0480506233870983}],
-                                "response_selector": {
-                                    "default": {"response": {"name": None, "confidence": 0}, "ranking": [],
-                                                "full_retrieval_intent": None}}, "text": "can\"t"},
-                 "input_channel": None, "message_id": "e96e2a85de0748798748385503c65fb3", "metadata": {}},
-                {"event": "action", "timestamp": 1594907117.04547, "name": "utter_test intent",
-                 "policy": "policy_1_TEDPolicy", "confidence": 0.978452920913696},
-                {"event": "bot", "timestamp": 1594907117.04548, "text": "can not = can't",
-                 "data": {"elements": None, "quick_replies": None, "buttons": None, "attachment": None,
-                          "image": None, "custom": None}, "metadata": {}}],
-            "latest_input_channel": "rest",
-            "active_loop": {},
-            "latest_action": {},
-        },
-        "domain": {"config": {"store_entities_as_slots": True},
-                   "session_config": {"session_expiration_time": 60, "carry_over_slots_to_new_session": True},
-                   "intents": [{"greet": {"use_entities": []}}, {"list_movie": {"use_entities": []}},
-                               {"movie_poster": {"use_entities": []}}, {"movie_trailer": {"use_entities": []}},
-                               {"movie_location": {"use_entities": []}}, {"booking_link": {"use_entities": []}},
-                               {"send_details": {"use_entities": []}}, {"restart": {"use_entities": True}},
-                               {"back": {"use_entities": True}}, {"out_of_scope": {"use_entities": True}},
-                               {"session_start": {"use_entities": True}}, {"nlu_fallback": {"use_entities": True}},
-                               {"callapi": {"use_entities": []}}], "entities": ["bot", "kairon_action_response"],
-                   "slots": {"bot": {"type": "rasa.shared.core.slots.AnySlot",
-                                     "initial_value": "637f1b92df3b90588a30073e",
-                                     "influence_conversation": True},
-                             "kairon_action_response": {"type": "rasa.shared.core.slots.AnySlot",
-                                                        "initial_value": None,
-                                                        "influence_conversation": False}}, "responses": {
-                "utter_please_rephrase": [
-                    {"text": "I\'m sorry, I didn\'t quite understand that. Could you rephrase?"}],
-                "utter_movietrailer": [{"custom": {"data": [
-                    {"type": "video", "url": "https://www.youtube.com/watch?v=rUyrekdj5xs",
-                     "children": [{"text": ""}]}, {"type": "paragraph", "children": [{"text": ""}]}],
-                    "type": "video"}}],
-                "utter_movielocation": [{"custom": {"central bellandue": "godfather", "Jp nagar central": "CHUP"}}],
-                "utter_listmovie": [{"text": "PS1, CHUP, Brhamastra, Godfather"}],
-                "utter_greet": [{"text": "hi"}],
-                "utter_default": [{"text": "Sorry I didn\'t get that. Can you rephrase?"}]},
-                   "actions": ["ticket details", "kairon_two_stage_fallback", "call_api"], "forms": {},
-                   "e2e_actions": []}, "version": "2.8.15"
-    }
-
-    response = client.post("/webhook", json=request_object)
-    response_json = response.json()
-    assert response_json['events'] == [
-        {'event': 'slot', 'timestamp': None, 'name': 'kairon_action_response',
-         'value': {'response': 'utter_greet'}}]
-    assert response_json['responses'] == [
-        {'text': None, 'buttons': [], 'elements': [], 'custom': {}, 'template': 'utter_greet',
-         'response': 'utter_greet', 'image': None, 'attachment': None}
-    ]
-    assert len(responses.calls._calls) == 1
-
-    response = client.post("/webhook", json=request_object)
-    response_json = response.json()
-    assert response_json['events'] == [
-        {'event': 'slot', 'timestamp': None, 'name': 'kairon_action_response',
-         'value': {'response': 'utter_greet'}}]
-    assert response_json['responses'] == [
-        {'text': None, 'buttons': [], 'elements': [], 'custom': {}, 'template': 'utter_greet',
-         'response': 'utter_greet', 'image': None, 'attachment': None}
-    ]
-    assert len(responses.calls._calls) == 2
-
-
-def test_bot_response_action_failure():
-    action_name = 'utter_greet'
-    bot = "5f50fd0a56b698ca10d35d2j"
-    user = "test_user"
-
-    def __mock_error(*args, **kwargs):
-        raise Exception("Failed to retrieve value")
-
-    BotSettings(rephrase_response=True, bot=bot, user=user).save()
-    request_object = {
-        "next_action": action_name,
-        "tracker": {
-            "sender_id": "default",
-            "conversation_id": "default",
-            "slots": {'bot': bot, 'firstname_slot': 'udit pandey', 'organization': 'digite',
-                      'email_slot': 'pandey.udit867@gmail.com', 'phone': '9876543210'},
-            "latest_message": {'text': 'hi', 'intent_ranking': [
-                {"name": "greet", "confidence": 0.853578245639801},
-                {"name": "goodbye", "confidence": 0.1504897326231},
-                {"name": "greet", "confidence": 0.138640150427818},
-                {"name": "affirm", "confidence": 0.0857767835259438},
-                {"name": "smalltalk_human", "confidence": 0.0721133947372437},
-                {"name": "deny", "confidence": 0.069614589214325},
-                {"name": "bot_challenge", "confidence": 0.0664894133806229},
-                {"name": "faq_vaccine", "confidence": 0.062177762389183},
-                {"name": "faq_testing", "confidence": 0.0530692934989929},
-                {"name": "out_of_scope", "confidence": 0.0480506233870983}]},
-            "latest_event_time": 1537645578.314389,
-            "followup_action": "action_listen",
-            "paused": False,
-            "events": [
-                {"event": "action", "timestamp": 1594907100.12764, "name": "action_session_start", "policy": None,
-                 "confidence": None}, {"event": "session_started", "timestamp": 1594907100.12765},
-                {"event": "action", "timestamp": 1594907100.12767, "name": "action_listen", "policy": None,
-                 "confidence": None}, {"event": "user", "timestamp": 1594907100.42744, "text": "can't",
-                                       "parse_data": {
-                                           "intent": {"name": "test intent", "confidence": 0.253578245639801},
-                                           "entities": [], "intent_ranking": [
-                                               {"name": "test intent", "confidence": 0.253578245639801},
-                                               {"name": "goodbye", "confidence": 0.1504897326231},
-                                               {"name": "greet", "confidence": 0.138640150427818},
-                                               {"name": "affirm", "confidence": 0.0857767835259438},
-                                               {"name": "smalltalk_human", "confidence": 0.0721133947372437},
-                                               {"name": "deny", "confidence": 0.069614589214325},
-                                               {"name": "bot_challenge", "confidence": 0.0664894133806229},
-                                               {"name": "faq_vaccine", "confidence": 0.062177762389183},
-                                               {"name": "faq_testing", "confidence": 0.0530692934989929},
-                                               {"name": "out_of_scope", "confidence": 0.0480506233870983}],
-                                           "response_selector": {
-                                               "default": {"response": {"name": None, "confidence": 0},
-                                                           "ranking": [], "full_retrieval_intent": None}},
-                                           "text": "can't"}, "input_channel": None,
-                                       "message_id": "bbd413bf5c834bf3b98e0da2373553b2", "metadata": {}},
-                {"event": "action", "timestamp": 1594907100.4308, "name": "utter_test intent",
-                 "policy": "policy_0_MemoizationPolicy", "confidence": 1},
-                {"event": "bot", "timestamp": 1594907100.4308, "text": "will not = won\"t",
-                 "data": {"elements": None, "quick_replies": None, "buttons": None, "attachment": None,
-                          "image": None, "custom": None}, "metadata": {}},
-                {"event": "action", "timestamp": 1594907100.43384, "name": "action_listen",
-                 "policy": "policy_0_MemoizationPolicy", "confidence": 1},
-                {"event": "user", "timestamp": 1594907117.04194, "text": "can\"t",
-                 "parse_data": {"intent": {"name": "test intent", "confidence": 0.253578245639801}, "entities": [],
-                                "intent_ranking": [{"name": "test intent", "confidence": 0.253578245639801},
-                                                   {"name": "goodbye", "confidence": 0.1504897326231},
-                                                   {"name": "greet", "confidence": 0.138640150427818},
-                                                   {"name": "affirm", "confidence": 0.0857767835259438},
-                                                   {"name": "smalltalk_human", "confidence": 0.0721133947372437},
-                                                   {"name": "deny", "confidence": 0.069614589214325},
-                                                   {"name": "bot_challenge", "confidence": 0.0664894133806229},
-                                                   {"name": "faq_vaccine", "confidence": 0.062177762389183},
-                                                   {"name": "faq_testing", "confidence": 0.0530692934989929},
-                                                   {"name": "out_of_scope", "confidence": 0.0480506233870983}],
-                                "response_selector": {
-                                    "default": {"response": {"name": None, "confidence": 0}, "ranking": [],
-                                                "full_retrieval_intent": None}}, "text": "can\"t"},
-                 "input_channel": None, "message_id": "e96e2a85de0748798748385503c65fb3", "metadata": {}},
-                {"event": "action", "timestamp": 1594907117.04547, "name": "utter_test intent",
-                 "policy": "policy_1_TEDPolicy", "confidence": 0.978452920913696},
-                {"event": "bot", "timestamp": 1594907117.04548, "text": "can not = can't",
-                 "data": {"elements": None, "quick_replies": None, "buttons": None, "attachment": None,
-                          "image": None, "custom": None}, "metadata": {}}],
-            "latest_input_channel": "rest",
-            "active_loop": {},
-            "latest_action": {},
-        },
-        "domain": {"config": {"store_entities_as_slots": True},
-                   "session_config": {"session_expiration_time": 60, "carry_over_slots_to_new_session": True},
-                   "intents": [{"greet": {"use_entities": []}}, {"list_movie": {"use_entities": []}},
-                               {"movie_poster": {"use_entities": []}}, {"movie_trailer": {"use_entities": []}},
-                               {"movie_location": {"use_entities": []}}, {"booking_link": {"use_entities": []}},
-                               {"send_details": {"use_entities": []}}, {"restart": {"use_entities": True}},
-                               {"back": {"use_entities": True}}, {"out_of_scope": {"use_entities": True}},
-                               {"session_start": {"use_entities": True}}, {"nlu_fallback": {"use_entities": True}},
-                               {"callapi": {"use_entities": []}}], "entities": ["bot", "kairon_action_response"],
-                   "slots": {"bot": {"type": "rasa.shared.core.slots.AnySlot",
-                                     "initial_value": "637f1b92df3b90588a30073e",
-                                     "influence_conversation": True},
-                             "kairon_action_response": {"type": "rasa.shared.core.slots.AnySlot",
-                                                        "initial_value": None,
-                                                        "influence_conversation": False}}, "responses": {
-                "utter_please_rephrase": [
-                    {"text": "I\'m sorry, I didn\'t quite understand that. Could you rephrase?"}],
-                "utter_movietrailer": [{"custom": {"data": [
-                    {"type": "video", "url": "https://www.youtube.com/watch?v=rUyrekdj5xs",
-                     "children": [{"text": ""}]}, {"type": "paragraph", "children": [{"text": ""}]}],
-                    "type": "video"}}],
-                "utter_movielocation": [{"custom": {"central bellandue": "godfather", "Jp nagar central": "CHUP"}}],
-                "utter_listmovie": [{"text": "PS1, CHUP, Brhamastra, Godfather"}],
-                "utter_greet": [{"text": "hi"}],
-                "utter_default": [{"text": "Sorry I didn\'t get that. Can you rephrase?"}]},
-                   "actions": ["ticket details", "kairon_two_stage_fallback", "call_api"], "forms": {},
-                   "e2e_actions": []}, "version": "2.8.15"
-    }
-
-    with mock.patch.object(ActionUtility, "trigger_rephrase") as mock_utils:
-        mock_utils.side_effect = __mock_error
-        response = client.post("/webhook", json=request_object)
-
-    response_json = response.json()
-    assert response_json['events'] == [
-        {'event': 'slot', 'timestamp': None, 'name': 'kairon_action_response',
-         'value': {'response': 'utter_greet'}}]
-    assert response_json['responses'] == [
-        {'text': None, 'buttons': [], 'elements': [], 'custom': {}, 'template': 'utter_greet',
-         'response': 'utter_greet', 'image': None, 'attachment': None}
-    ]
-
-
 def test_action_handler_none():
     action_name = ""
     bot = ""
@@ -13019,14 +12338,14 @@ def test_prompt_action_response_action_with_prompt_question_from_slot(aiorespons
     llm_secret = LLMSecret(
         llm_type=llm_type,
         api_key=value,
-        models=["gpt-3.5-turbo", "gpt-4.1-mini"],
+        models={"completion": ["gpt-3.5-turbo", "gpt-4.1-mini"]},
         bot=bot,
         user=user
     )
     llm_secret.save()
 
     Actions(name=action_name, type=ActionType.prompt_action.value, bot=bot, user=user).save()
-    BotSettings(llm_settings=LLMSettings(enable_faq=True), bot=bot, user=user).save()
+    BotSettings(llm_settings=LLMSettings(enable=True), bot=bot, user=user).save()
     CognitionSchema(
         bot=bot,
         user=user,
@@ -13143,8 +12462,8 @@ def test_prompt_action_response_action_with_prompt_question_from_slot_perplexity
     llm_secret = LLMSecret(
         llm_type=llm_type,
         api_key=value,
-        models=["perplexity/llama-3.1-sonar-small-128k-online", "perplexity/llama-3.1-sonar-large-128k-online",
-                "perplexity/llama-3.1-sonar-huge-128k-online"],
+        models={"completion": ["perplexity/llama-3.1-sonar-small-128k-online", "perplexity/llama-3.1-sonar-large-128k-online",
+                "perplexity/llama-3.1-sonar-huge-128k-online"]},
         bot=bot,
         user=user
     )
@@ -13152,14 +12471,14 @@ def test_prompt_action_response_action_with_prompt_question_from_slot_perplexity
     llm_secret = LLMSecret(
         llm_type="openrouter",
         api_key="api_key",
-        models=["gpt-3.5-turbo", "gpt-4.1-mini"],
+        models={"completion": ["gpt-3.5-turbo", "gpt-4.1-mini"]},
         bot=bot,
         user=user
     )
     llm_secret.save()
 
     Actions(name=action_name, type=ActionType.prompt_action.value, bot=bot, user=user).save()
-    BotSettings(llm_settings=LLMSettings(enable_faq=True), bot=bot, user=user).save()
+    BotSettings(llm_settings=LLMSettings(enable=True), bot=bot, user=user).save()
     CognitionSchema(
         bot=bot,
         user=user,
@@ -13291,7 +12610,7 @@ def test_prompt_action_response_action_with_prompt_question_from_slot_different_
     llm_secret = LLMSecret(
         llm_type="openrouter",
         api_key=value,
-        models=["gpt-3.5-turbo", "gpt-4.1-mini"],
+        models={"completion": ["gpt-3.5-turbo", "gpt-4.1-mini"]},
         bot=bot,
         user=user
     )
@@ -13300,14 +12619,14 @@ def test_prompt_action_response_action_with_prompt_question_from_slot_different_
     llm_secret = LLMSecret(
         llm_type="anthropic",
         api_key=value,
-        models=["claude-3-sonnet-20240229", "claude-3-haiku-20240307", "claude-3-7-sonnet-20250219"],
+        models={"completion": ["claude-3-sonnet-20240229", "claude-3-haiku-20240307", "claude-3-7-sonnet-20250219"]},
         bot=bot,
         user=user
     )
     llm_secret.save()
 
     Actions(name=action_name, type=ActionType.prompt_action.value, bot=bot, user=user).save()
-    BotSettings(llm_settings=LLMSettings(enable_faq=True), bot=bot, user=user).save()
+    BotSettings(llm_settings=LLMSettings(enable=True), bot=bot, user=user).save()
     CognitionSchema(
         bot=bot,
         user=user,
@@ -13421,14 +12740,14 @@ def test_prompt_action_response_action_with_bot_responses(aioresponses):
     llm_secret = LLMSecret(
         llm_type="openrouter",
         api_key=value,
-        models=["gpt-3.5-turbo", "gpt-4.1-mini"],
+        models={"completion": ["gpt-3.5-turbo", "gpt-4.1-mini"]},
         bot=bot,
         user=user
     )
     llm_secret.save()
 
     Actions(name=action_name, type=ActionType.prompt_action.value, bot=bot, user=user).save()
-    BotSettings(llm_settings=LLMSettings(enable_faq=True), bot=bot, user=user).save()
+    BotSettings(llm_settings=LLMSettings(enable=True), bot=bot, user=user).save()
     CognitionSchema(
         bot=bot,
         user=user,
@@ -13542,14 +12861,14 @@ def test_prompt_action_response_action_with_bot_responses_with_instructions(aior
     llm_secret = LLMSecret(
         llm_type="openrouter",
         api_key=value,
-        models=["gpt-3.5-turbo", "gpt-4.1-mini"],
+        models={"completion": ["gpt-3.5-turbo", "gpt-4.1-mini"]},
         bot=bot,
         user=user
     )
     llm_secret.save()
 
     Actions(name=action_name, type=ActionType.prompt_action.value, bot=bot, user=user).save()
-    BotSettings(llm_settings=LLMSettings(enable_faq=True), bot=bot, user=user).save()
+    BotSettings(llm_settings=LLMSettings(enable=True), bot=bot, user=user).save()
     CognitionSchema(
         bot=bot,
         user=user,
@@ -13664,13 +12983,13 @@ def test_prompt_action_response_action_with_query_prompt(aioresponses):
     llm_secret = LLMSecret(
         llm_type="openrouter",
         api_key=value,
-        models=["gpt-3.5-turbo", "gpt-4.1-mini"],
+        models={"completion": ["gpt-3.5-turbo", "gpt-4.1-mini"]},
         bot=bot,
         user=user
     )
     llm_secret.save()
     Actions(name=action_name, type=ActionType.prompt_action.value, bot=bot, user=user).save()
-    BotSettings(llm_settings=LLMSettings(enable_faq=True), bot=bot, user=user).save()
+    BotSettings(llm_settings=LLMSettings(enable=True), bot=bot, user=user).save()
     CognitionSchema(
         bot=bot,
         user=user,
@@ -13786,7 +13105,7 @@ def test_prompt_response_action(aioresponses):
     llm_secret = LLMSecret(
         llm_type="openrouter",
         api_key=value,
-        models=["gpt-3.5-turbo", "gpt-4.1-mini"],
+        models={"completion": ["gpt-3.5-turbo", "gpt-4.1-mini"]},
         bot=bot,
         user=user
     )
@@ -13807,7 +13126,7 @@ def test_prompt_response_action(aioresponses):
                  bot=bot,
                  user=user,
                  llm_prompts=llm_prompts).save()
-    BotSettings(llm_settings=LLMSettings(enable_faq=True), bot=bot, user=user).save()
+    BotSettings(llm_settings=LLMSettings(enable=True), bot=bot, user=user).save()
 
     request_object = json.load(open("tests/testing_data/actions/action-request.json"))
     request_object["tracker"]["slots"]["bot"] = bot
@@ -13898,7 +13217,7 @@ def test_prompt_response_action_with_instructions(aioresponses):
     llm_secret = LLMSecret(
         llm_type="openrouter",
         api_key=value,
-        models=["gpt-3.5-turbo", "gpt-4.1-mini"],
+        models={"completion": ["gpt-3.5-turbo", "gpt-4.1-mini"]},
         bot=bot,
         user=user
     )
@@ -13916,7 +13235,7 @@ def test_prompt_response_action_with_instructions(aioresponses):
         )
     ).save()
     PromptAction(name=action_name, bot=bot, user=user, llm_prompts=llm_prompts, instructions=instructions).save()
-    BotSettings(llm_settings=LLMSettings(enable_faq=True), bot=bot, user=user).save()
+    BotSettings(llm_settings=LLMSettings(enable=True), bot=bot, user=user).save()
 
     request_object = json.load(open("tests/testing_data/actions/action-request.json"))
     request_object["tracker"]["slots"]["bot"] = bot
@@ -14009,12 +13328,12 @@ def test_prompt_response_action_streaming_enabled(aioresponses):
     )
 
     Actions(name=action_name, type=ActionType.prompt_action.value, bot=bot, user=user).save()
-    BotSettings(llm_settings=LLMSettings(enable_faq=True), bot=bot, user=user).save()
+    BotSettings(llm_settings=LLMSettings(enable=True), bot=bot, user=user).save()
 
     llm_secret = LLMSecret(
         llm_type="openrouter",
         api_key=value,
-        models=["gpt-3.5-turbo", "gpt-4.1-mini"],
+        models={"completion": ["gpt-3.5-turbo", "gpt-4.1-mini"]},
         bot=bot,
         user=user
     )
@@ -14064,7 +13383,7 @@ def test_prompt_response_action_failure(mock_search):
     mock_search.return_value = {
         'result': [{'id': uuid7().__str__(), 'score': 0.80, 'payload': {'content': bot_content}}]}
     Actions(name=action_name, type=ActionType.prompt_action.value, bot=bot, user=user).save()
-    BotSettings(llm_settings=LLMSettings(enable_faq=True), bot=bot, user=user).save()
+    BotSettings(llm_settings=LLMSettings(enable=True), bot=bot, user=user).save()
 
     request_object = json.load(open("tests/testing_data/actions/action-request.json"))
     request_object["tracker"]["slots"]["bot"] = bot
@@ -14097,7 +13416,7 @@ def test_prompt_response_action_disabled():
     request_object["tracker"]["sender_id"] = user
     request_object["tracker"]["latest_message"]['text'] = user_msg
     Actions(name=action_name, type=ActionType.prompt_action.value, bot=bot, user=user).save()
-    BotSettings(llm_settings=LLMSettings(enable_faq=False), bot=bot, user=user).save()
+    BotSettings(llm_settings=LLMSettings(enable=False), bot=bot, user=user).save()
 
     response = client.post("/webhook", json=request_object)
     response_json = response.json()
@@ -14212,7 +13531,7 @@ def test_prompt_action_response_action_with_static_user_prompt(aioresponses):
     )
 
     Actions(name=action_name, type=ActionType.prompt_action.value, bot=bot, user=user).save()
-    BotSettings(llm_settings=LLMSettings(enable_faq=True), bot=bot, user=user).save()
+    BotSettings(llm_settings=LLMSettings(enable=True), bot=bot, user=user).save()
     CognitionSchema(
         bot=bot,
         user=user,
@@ -14226,7 +13545,7 @@ def test_prompt_action_response_action_with_static_user_prompt(aioresponses):
     llm_secret = LLMSecret(
         llm_type="openrouter",
         api_key=value,
-        models=["gpt-3.5-turbo", "gpt-4.1-mini"],
+        models={"completion": ["gpt-3.5-turbo", "gpt-4.1-mini"]},
         bot=bot,
         user=user
     )
@@ -14371,11 +13690,11 @@ def test_prompt_action_response_action_with_action_prompt(aioresponses):
     )
 
     Actions(name=action_name, type=ActionType.prompt_action.value, bot=bot, user=user).save()
-    BotSettings(llm_settings=LLMSettings(enable_faq=True), bot=bot, user=user).save()
+    BotSettings(llm_settings=LLMSettings(enable=True), bot=bot, user=user).save()
     llm_secret = LLMSecret(
         llm_type="openrouter",
         api_key=value,
-        models=["gpt-3.5-turbo", "gpt-4.1-mini"],
+        models={"completion": ["gpt-3.5-turbo", "gpt-4.1-mini"]},
         bot=bot,
         user=user
     )
@@ -14452,7 +13771,7 @@ def test_kairon_faq_response_with_google_search_prompt(mock_google_search, aiore
                        search_engine_id='asdfg::123456', bot=bot, user=user, dispatch_response=False,
                        num_results=3,
                        set_slot="google_response").save()
-    BotSettings(llm_settings=LLMSettings(enable_faq=True), bot=bot, user=user).save()
+    BotSettings(llm_settings=LLMSettings(enable=True), bot=bot, user=user).save()
     CognitionSchema(
         bot=bot,
         user=user,
@@ -14466,7 +13785,7 @@ def test_kairon_faq_response_with_google_search_prompt(mock_google_search, aiore
     llm_secret = LLMSecret(
         llm_type="openrouter",
         api_key=value,
-        models=["gpt-3.5-turbo", "gpt-4.1-mini"],
+        models={"completion": ["gpt-3.5-turbo", "gpt-4.1-mini"]},
         bot=bot,
         user=user
     )
@@ -14572,7 +13891,7 @@ def test_prompt_response_action_with_action_not_found():
     user_msg = "What kind of language is python?"
 
     Actions(name=action_name, type=ActionType.prompt_action.value, bot=bot, user=user).save()
-    BotSettings(llm_settings=LLMSettings(enable_faq=True), bot=bot, user=user).save()
+    BotSettings(llm_settings=LLMSettings(enable=True), bot=bot, user=user).save()
     BotSecrets(secret_type=BotSecretType.gpt_key.value, value=value, bot=bot, user=user).save()
 
     request_object = json.load(open("tests/testing_data/actions/action-request.json"))
@@ -14665,11 +13984,11 @@ def test_prompt_action_dispatch_response_disabled(aioresponses):
     )
 
     Actions(name=action_name, type=ActionType.prompt_action.value, bot=bot, user=user).save()
-    BotSettings(llm_settings=LLMSettings(enable_faq=True), bot=bot, user=user).save()
+    BotSettings(llm_settings=LLMSettings(enable=True), bot=bot, user=user).save()
     llm_secret = LLMSecret(
         llm_type="openrouter",
         api_key=value,
-        models=["gpt-3.5-turbo", "gpt-4.1-mini"],
+        models={"completion": ["gpt-3.5-turbo", "gpt-4.1-mini"]},
         bot=bot,
         user=user
     )
@@ -14810,11 +14129,11 @@ def test_prompt_action_set_slots(mock_slot_set, aioresponses):
     mock_slot_set.side_effect = [("filter", log1, 0.19473), (
         "{\"must\": [{\"key\": \"Date Added\", \"match\": {\"value\": 1673721000.0}}]}", log2, 0.10873)]
     Actions(name=action_name, type=ActionType.prompt_action.value, bot=bot, user=user).save()
-    BotSettings(llm_settings=LLMSettings(enable_faq=True), bot=bot, user=user).save()
+    BotSettings(llm_settings=LLMSettings(enable=True), bot=bot, user=user).save()
     llm_secret = LLMSecret(
         llm_type="openrouter",
         api_key=value,
-        models=["gpt-3.5-turbo", "gpt-4.1-mini"],
+        models={"completion": ["gpt-3.5-turbo", "gpt-4.1-mini"]},
         bot=bot,
         user=user
     )
@@ -14961,7 +14280,7 @@ def test_prompt_action_response_action_slot_prompt(aioresponses):
     )
 
     Actions(name=action_name, type=ActionType.prompt_action.value, bot=bot, user=user).save()
-    BotSettings(llm_settings=LLMSettings(enable_faq=True), bot=bot, user=user).save()
+    BotSettings(llm_settings=LLMSettings(enable=True), bot=bot, user=user).save()
     CognitionSchema(
         bot=bot,
         user=user,
@@ -14975,7 +14294,7 @@ def test_prompt_action_response_action_slot_prompt(aioresponses):
     llm_secret = LLMSecret(
         llm_type="openrouter",
         api_key=value,
-        models=["gpt-3.5-turbo", "gpt-4.1-mini"],
+        models={"completion": ["gpt-3.5-turbo", "gpt-4.1-mini"]},
         bot=bot,
         user=user
     )
@@ -15064,11 +14383,11 @@ def test_prompt_action_response_action_crud_prompt(aioresponses):
 
     Actions(name=action_name, type=ActionType.prompt_action.value, bot=bot, user=user).save()
 
-    BotSettings(bot=bot, user=user, llm_settings=LLMSettings(enable_faq=True)).save()
+    BotSettings(bot=bot, user=user, llm_settings=LLMSettings(enable=True)).save()
     LLMSecret(
         llm_type=llm_type,
         api_key=api_key,
-        models=["gpt-3.5-turbo", "gpt-4.1-mini"],
+        models={"completion": ["gpt-3.5-turbo", "gpt-4.1-mini"]},
         bot=bot,
         user=user
     ).save()
@@ -15198,8 +14517,8 @@ def test_prompt_action_response_action_crud_prompt_query_source_slot_positive(ai
     LLMSecret.objects(bot=bot).delete()
 
     Actions(name=action_name, type=ActionType.prompt_action.value, bot=bot, user=user).save()
-    BotSettings(bot=bot, user=user, llm_settings=LLMSettings(enable_faq=True)).save()
-    LLMSecret(llm_type=llm_type, api_key=api_key, models=["gpt-4.1-mini"], bot=bot, user=user).save()
+    BotSettings(bot=bot, user=user, llm_settings=LLMSettings(enable=True)).save()
+    LLMSecret(llm_type=llm_type, api_key=api_key, models={"completion": ["gpt-4.1-mini"]}, bot=bot, user=user).save()
 
     llm_prompts = [
         {
@@ -15331,8 +14650,8 @@ def test_prompt_action_response_action_crud_prompt_query_source_slot_value_strin
     LLMSecret.objects(bot=bot).delete()
 
     Actions(name=action_name, type=ActionType.prompt_action.value, bot=bot, user=user).save()
-    BotSettings(bot=bot, user=user, llm_settings=LLMSettings(enable_faq=True)).save()
-    LLMSecret(llm_type=llm_type, api_key=api_key, models=["gpt-4.1-mini"], bot=bot, user=user).save()
+    BotSettings(bot=bot, user=user, llm_settings=LLMSettings(enable=True)).save()
+    LLMSecret(llm_type=llm_type, api_key=api_key, models={"completion": ["gpt-4.1-mini"]}, bot=bot, user=user).save()
 
     llm_prompts = [
         {
@@ -15460,8 +14779,8 @@ def test_prompt_action_response_action_crud_prompt_query_source_slot_app_excepti
     LLMSecret.objects(bot=bot).delete()
 
     Actions(name=action_name, type=ActionType.prompt_action.value, bot=bot, user=user).save()
-    BotSettings(bot=bot, user=user, llm_settings=LLMSettings(enable_faq=True)).save()
-    LLMSecret(llm_type=llm_type, api_key=api_key, models=["gpt-4.1-mini"], bot=bot, user=user).save()
+    BotSettings(bot=bot, user=user, llm_settings=LLMSettings(enable=True)).save()
+    LLMSecret(llm_type=llm_type, api_key=api_key, models={"completion": ["gpt-4.1-mini"]}, bot=bot, user=user).save()
 
     llm_prompts = [
         {
@@ -15575,11 +14894,11 @@ def test_prompt_action_user_message_in_slot(aioresponses):
     )
 
     Actions(name=action_name, type=ActionType.prompt_action.value, bot=bot, user=user).save()
-    BotSettings(llm_settings=LLMSettings(enable_faq=True), bot=bot, user=user).save()
+    BotSettings(llm_settings=LLMSettings(enable=True), bot=bot, user=user).save()
     llm_secret = LLMSecret(
         llm_type="openrouter",
         api_key=value,
-        models=["gpt-3.5-turbo", "gpt-4.1-mini"],
+        models={"completion": ["gpt-3.5-turbo", "gpt-4.1-mini"]},
         bot=bot,
         user=user
     )
@@ -15688,7 +15007,7 @@ def test_prompt_action_response_action_when_similarity_is_empty(aioresponses):
     )
 
     Actions(name=action_name, type=ActionType.prompt_action.value, bot=bot, user=user).save()
-    BotSettings(llm_settings=LLMSettings(enable_faq=True), bot=bot, user=user).save()
+    BotSettings(llm_settings=LLMSettings(enable=True), bot=bot, user=user).save()
     CognitionSchema(
         bot=bot,
         user=user,
@@ -15702,7 +15021,7 @@ def test_prompt_action_response_action_when_similarity_is_empty(aioresponses):
     llm_secret = LLMSecret(
         llm_type="openrouter",
         api_key=value,
-        models=["gpt-3.5-turbo", "gpt-4.1-mini"],
+        models={"completion": ["gpt-3.5-turbo", "gpt-4.1-mini"]},
         bot=bot,
         user=user
     )
@@ -15798,14 +15117,14 @@ def test_prompt_action_response_action_when_similarity_disabled(aioresponses):
     llm_secret = LLMSecret(
         llm_type=llm_type,
         api_key=value,
-        models=["gpt-3.5-turbo", "gpt-4.1-mini"],
+        models={"completion": ["gpt-3.5-turbo", "gpt-4.1-mini"]},
         bot=bot,
         user=user
     )
     llm_secret.save()
 
     Actions(name=action_name, type=ActionType.prompt_action.value, bot=bot, user=user).save()
-    BotSettings(llm_settings=LLMSettings(enable_faq=True), bot=bot, user=user).save()
+    BotSettings(llm_settings=LLMSettings(enable=True), bot=bot, user=user).save()
     PromptAction(name=action_name, bot=bot, user=user, num_bot_responses=2, llm_prompts=llm_prompts).save()
 
     request_object = json.load(open("tests/testing_data/actions/action-request.json"))
@@ -15878,7 +15197,7 @@ def test_vectordb_action_execution_embedding_payload_search(mock_embedding,mock_
         bot=bot,
         user="user"
     ).save()
-    BotSettings(llm_settings=LLMSettings(enable_faq=True), bot=bot, user="user").save()
+    BotSettings(llm_settings=LLMSettings(enable=True), bot=bot, user="user").save()
     CognitionSchema(
         bot=bot,
         user="user",
@@ -15892,7 +15211,7 @@ def test_vectordb_action_execution_embedding_payload_search(mock_embedding,mock_
     llm_secret = LLMSecret(
         llm_type="openrouter",
         api_key="key_value",
-        models=["model1", "model2"],
+        models={"completion": ["model1", "model2"]},
         api_base_url="https://api.example.com",
         bot=bot,
         user="user"

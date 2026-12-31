@@ -1,7 +1,6 @@
 from typing import Text
 
 from kairon.actions.definitions.callback_action import ActionCallback
-from kairon.actions.definitions.bot_response import ActionKaironBotResponse
 from kairon.actions.definitions.custom_parallel_actions import ActionParallel
 from kairon.actions.definitions.email import ActionEmail
 from kairon.actions.definitions.form_validation import ActionFormValidation
@@ -44,7 +43,6 @@ class ActionFactory:
         ActionType.pipedrive_leads_action.value: ActionPipedriveLeads,
         ActionType.hubspot_forms_action.value: ActionHubspotForms,
         ActionType.two_stage_fallback.value: ActionTwoStageFallback,
-        ActionType.kairon_bot_response.value: ActionKaironBotResponse,
         ActionType.razorpay_action.value: ActionRazorpay,
         ActionType.prompt_action.value: ActionPrompt,
         ActionType.pyscript_action.value: ActionPyscript,

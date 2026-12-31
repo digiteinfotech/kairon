@@ -249,7 +249,7 @@ class TestCatalogSyncLogProcessor:
             bot=bot,
             user=user,
             cognition_columns_per_collection_limit=5,
-            llm_settings={'enable_faq': True}
+            llm_settings={'enable': True}
         ).save()
 
         metadata_id = CatalogSyncLogProcessor.create_catalog_collection(bot, user)

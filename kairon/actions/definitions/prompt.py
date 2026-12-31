@@ -36,7 +36,7 @@ class ActionPrompt(ActionsBase):
 
     def retrieve_config(self):
         bot_settings = ActionUtility.get_bot_settings(bot=self.bot)
-        if not bot_settings['llm_settings']["enable_faq"]:
+        if not bot_settings['llm_settings']["enable"]:
             raise ActionFailure("Faq feature is disabled for the bot! Please contact support.")
         k_faq_action_config = ActionUtility.get_faq_action_config(self.bot, self.name)
         logger.debug("bot_settings: " + str(bot_settings))

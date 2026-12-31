@@ -73,7 +73,7 @@ class TestSysAdminProcessor:
         llm_type = 'testllm'
         bot = 'test_bot'
         user = 'test_user'
-        models = ['model1', 'model2']
+        models = {'completion': ['model1', 'model2']}
         api_key = 'test_api_key'
         api_version = 'v1'
         api_base_url = 'http://example.com'
@@ -90,7 +90,7 @@ class TestSysAdminProcessor:
         llm_type = 'testllm'
         bot = 'test_bot2'
         user = 'test_user'
-        models = ['model1', 'model2']
+        models = {'completion': ['model1', 'model2']}
         api_key = 'test_api_key'
         api_version = ''
         api_base_url = 'http://example.com'
@@ -105,7 +105,7 @@ class TestSysAdminProcessor:
 
     def test_llm_secret_missing_api_key_none(self):
         llm_type = 'testllm'
-        models = ['model1', 'model2']
+        models = {'completion': ['model1', 'model2']}
         api_base_url = 'http://example.com'
         api_version = 'v1'
         bot = 'test_bot2'
@@ -126,7 +126,7 @@ class TestSysAdminProcessor:
 
     def test_llm_secret_missing_api_key_empty(self):
         llm_type = 'testllm'
-        models = ['model1', 'model2']
+        models = {'completion': ['model1', 'model2']}
         api_base_url = 'http://example.com'
         api_version = 'v1'
         bot = 'test_bot2'
@@ -145,4 +145,65 @@ class TestSysAdminProcessor:
 
         # Test validation
         with pytest.raises(ValidationError, match="api_key is required."):
+            llm_secret.validate()
+
+    def test_llm_secret_models_categories_and_check_model_exists(self):
+        from kairon.shared.actions.exception import ActionFailure
+        from kairon.shared.admin.data_objects import LLMModels, LLMMetadata
+        from kairon.shared.llm.processor import LLMProcessor
+
+        bot = 'test_bot_models_categories'
+        user = 'test_user'
+        LLMSecret.objects(bot=bot).delete()
+        LLMMetadata.objects(provider='openrouter').delete()
+
+        LLMMetadata(
+            provider='openrouter',
+            schema='https://json-schema.org/draft/2020-12/schema',
+            type='object',
+            description='OpenRouter Models',
+            properties={'model': {'type': 'string', 'enum': []}},
+            user=user,
+        ).save()
+
+        LLMSecret(
+            llm_type='openrouter',
+            api_key='or_key',
+            models=LLMModels(
+                completion=['gpt-4.1-mini', 'gpt-4.1'],
+                reranking=['qwen/qwen3-reranker-8b'],
+                embedding=['qwen/qwen3-embedding-8b'],
+            ),
+            bot=bot,
+            user=user,
+        ).save()
+
+        # Check model existence across all 3 categories
+        Sysadmin.check_llm_model_exists('gpt-4.1-mini', 'openrouter', bot)
+        Sysadmin.check_llm_model_exists('qwen/qwen3-reranker-8b', 'openrouter', bot, model_type='reranking')
+        Sysadmin.check_llm_model_exists('qwen/qwen3-embedding-8b', 'openrouter', bot, model_type='embedding')
+
+        with pytest.raises(ActionFailure, match="not available"):
+            Sysadmin.check_llm_model_exists('qwen/qwen3-reranker-8b', 'openrouter', bot, model_type='completion')
+
+        # Prompt action metadata & model list should expose completion models
+        assert LLMProcessor.get_llm_metadata(bot, 'openrouter') == ['gpt-4.1-mini', 'gpt-4.1']
+        assert LLMProcessor.get_llm_metadata(bot, 'openrouter', model_type='reranking') == ['qwen/qwen3-reranker-8b']
+        assert LLMProcessor.get_llm_metadata(bot, 'openrouter', model_type='embedding') == ['qwen/qwen3-embedding-8b']
+
+        fetched = LLMProcessor.fetch_llms_metadata(bot)
+        assert fetched['openrouter']['properties']['model']['enum'] == ['gpt-4.1-mini', 'gpt-4.1']
+
+        LLMSecret.objects(bot=bot).delete()
+        LLMMetadata.objects(provider='openrouter').delete()
+
+    def test_llm_secret_empty_models_validation_error(self):
+        llm_secret = LLMSecret(
+            llm_type='openrouter',
+            api_key='or_key',
+            models={'completion': [], 'reranking': [], 'embedding': []},
+            bot='test_bot_empty_models',
+            user='test_user',
+        )
+        with pytest.raises(ValidationError, match="At least one model must be specified"):
             llm_secret.validate()

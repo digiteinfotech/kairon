@@ -568,7 +568,7 @@ def test_validate_prompt_action():
     llm_secret = LLMSecret(
         llm_type="openai",
         api_key='value',
-        models=["gpt-3.5-turbo", "gpt-4.1-mini", "gpt-4.1"],
+        models={"completion": ["gpt-3.5-turbo", "gpt-4.1-mini", "gpt-4.1"]},
         bot=bot,
         user='user'
     )
@@ -947,7 +947,7 @@ def test_prompt_action_validation_missing_model():
     llm_secret = LLMSecret(
         llm_type="openai",
         api_key='value',
-        models=["gpt-3.5-turbo", "gpt-4.1-mini", "gpt-4.1"],
+        models={"completion": ["gpt-3.5-turbo", "gpt-4.1-mini", "gpt-4.1"]},
         bot=bot,
         user='user'
     )
@@ -987,7 +987,7 @@ def test_add_llm_type_based_on_model():
     llm_secret = LLMSecret(
         llm_type="openai",
         api_key='value',
-        models=["gpt-3.5-turbo", "gpt-4.1-mini", "gpt-4.1"],
+        models={"completion": ["gpt-3.5-turbo", "gpt-4.1-mini", "gpt-4.1"]},
         bot=bot,
         user='user'
     )
@@ -996,7 +996,7 @@ def test_add_llm_type_based_on_model():
     llm_secret = LLMSecret(
         llm_type="openrouter",
         api_key='value',
-        models=["gpt-3.5-turbo", "gpt-4.1-mini", "gpt-4.1"],
+        models={"completion": ["gpt-3.5-turbo", "gpt-4.1-mini", "gpt-4.1"]},
         bot=bot,
         user='user'
     )
