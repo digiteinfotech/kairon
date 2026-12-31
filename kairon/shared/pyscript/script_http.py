@@ -85,6 +85,26 @@ _METADATA_IPS = frozenset({
 })
 
 
+def _int_ip(text, base):
+    try:
+        return ipaddress.ip_address(int(text, base))
+    except ValueError:
+        return None
+
+
+def _octet(part):
+    try:
+        if part.lower().startswith("0x"):
+            number = int(part, 16)
+        elif len(part) > 1 and part.startswith("0") and part.isdigit():
+            number = int(part, 8)
+        else:
+            number = int(part, 10)
+    except ValueError:
+        return None
+    return number if number <= 255 else None
+
+
 def _parse_ip(host):
     text = host.strip("[]")
     try:
@@ -92,38 +112,18 @@ def _parse_ip(host):
     except ValueError:
         pass
     if text.isdigit():
-        try:
-            return ipaddress.ip_address(int(text))
-        except ValueError:
-            pass
-        if text.startswith("0"):
-            try:
-                return ipaddress.ip_address(int(text, 8))
-            except ValueError:
-                return None
-        return None
+        decimal = _int_ip(text, 10)
+        if decimal is None and text.startswith("0"):
+            return _int_ip(text, 8)
+        return decimal
     if text.lower().startswith("0x"):
-        try:
-            return ipaddress.ip_address(int(text, 16))
-        except ValueError:
-            return None
+        return _int_ip(text, 16)
     parts = text.split(".")
     if len(parts) != 4:
         return None
-    numbers = []
-    for part in parts:
-        try:
-            if part.lower().startswith("0x"):
-                number = int(part, 16)
-            elif len(part) > 1 and part.startswith("0") and part.isdigit():
-                number = int(part, 8)
-            else:
-                number = int(part, 10)
-        except ValueError:
-            return None
-        if number > 255:
-            return None
-        numbers.append(number)
+    numbers = [_octet(part) for part in parts]
+    if None in numbers:
+        return None
     try:
         return ipaddress.ip_address(".".join(str(number) for number in numbers))
     except ValueError:
