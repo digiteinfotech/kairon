@@ -1927,6 +1927,9 @@ class DummyCollection:
     def insert_one(self, doc):
         self.inserted = doc
 
+    def find_one(self, *args, **kwargs):
+        return None
+
     def update_one(self, *args, **kwargs):
         return None
 

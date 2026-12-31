@@ -90,7 +90,8 @@ def test_delete_schedule_job_requires_owner(monkeypatch):
         "environment",
         {
             "database": {"url": "mongodb://dummy"},
-            "events": {"server_url": "http://events", "queue": {"name": "events"}},
+            "events": {"server_url": "http://events", "queue": {"name": "events"},
+                       "scheduler": {"collection": "jobs"}},
             "security": {"secret_key": "test-secret"},
         },
     )

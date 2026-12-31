@@ -6,6 +6,8 @@ methods use that transport. Host platform calls pass ALLOW_INTERNAL for
 configured private addresses. trust_env is off: the library transport
 leaves it on, and HTTP_PROXY must not point a script at metadata.
 """
+import os
+
 import httpx2
 import safehttpx
 
@@ -18,6 +20,7 @@ from kairon.shared.pyscript.script_http import (
 
 # Identity check. A script-supplied True or a copied flag does not match.
 ALLOW_INTERNAL = object()
+DEFAULT_TIMEOUT = float(os.environ.get("SCRIPT_HTTP_TIMEOUT", 60))
 
 
 class _Pinned(safehttpx.SecureTransport):
@@ -46,7 +49,9 @@ class _GuardTransport(httpx2.BaseTransport):
             return self._direct.handle_request(request)
         pinned = _Pinned(ip, self._verify, self._cert)
         try:
-            return pinned.handle_request(request)
+            response = pinned.handle_request(request)
+            response.read()  # the body streams over this transport, so read it before closing
+            return response
         finally:
             pinned.close()
 
@@ -70,7 +75,7 @@ def request(method, url, **kwargs):
     else:
         kwargs.pop("allow_redirects", None)
     follow = kwargs.pop("follow_redirects")
-    timeout = kwargs.pop("timeout", None)
+    timeout = kwargs.pop("timeout", None) or DEFAULT_TIMEOUT
     verify = kwargs.pop("verify", True)
     cert = kwargs.pop("cert", None)
     with httpx2.Client(

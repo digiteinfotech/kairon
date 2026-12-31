@@ -6,6 +6,7 @@ from datetime import datetime, date
 from ..actors.base import BaseActor
 from kairon.shared.concurrency.actors.utils import PyscriptUtility
 from kairon.shared.pyscript import monty_backend
+from kairon.shared.pyscript.script_auth import script_request_bot
 from kairon.shared.pyscript.script_bind import bind_script_args, pin_order_owner, pin_sender, reject_oversize_source
 
 # Helpers every script gets. Tenant helpers are added per run in execute().
@@ -33,7 +34,7 @@ class PyScriptRunner(BaseActor):
         objects = predefined_objects or {}
         script_timeout = kwargs.get("timeout") or DEFAULT_SCRIPT_TIMEOUT
         slot = objects.get("slot") if isinstance(objects.get("slot"), dict) else {}
-        bot = slot.get("bot") or objects.get("bot")
+        bot = script_request_bot(objects) or None
 
         script_globals = dict(global_safe)
         # HTTP JSON cannot pass HOST_HELPERS. /evaluate and unsigned execute-python stay helper-free.

@@ -127,6 +127,20 @@ def _concat(items, how="vertical", **kwargs):
     return wrap(pl.concat(list(items), how=how, **kwargs))
 
 
+def _int_range(start, end=None, step=1, **kwargs):
+    low, high = (0, start) if end is None else (start, end)
+    # Expressions are refused: their size is unknown until polars has already allocated it.
+    if not all(isinstance(v, int) for v in (low, high, step)) or not step or len(range(low, high, step)) > MAX_ROWS:
+        raise ValueError(f"int_range needs integer bounds covering at most {MAX_ROWS} rows")
+    return wrap(pl.int_range(low, high, step, **kwargs))
+
+
+def _repeat(value, n, **kwargs):
+    if not isinstance(n, int) or n > MAX_ROWS:
+        raise ValueError(f"repeat needs an integer count of at most {MAX_ROWS}")
+    return wrap(pl.repeat(value, n, **kwargs))
+
+
 def _function(name):
     fn = getattr(pl, name)
     return lambda *args, **kwargs: wrap(fn(*args, **kwargs))
@@ -144,5 +158,6 @@ def module():
     """The `polars` ExternalModule contents: one fresh dict per run."""
     items = {"DataFrame": _data_frame, "Series": _series, "concat": _concat}
     items.update({n: _function(n) for n in _FUNCTIONS})
+    items.update({"int_range": _int_range, "repeat": _repeat})
     items.update({n: monty.ClassType(getattr(pl, n)) for n in _DTYPES if hasattr(pl, n)})
     return items

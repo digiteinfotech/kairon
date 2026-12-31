@@ -42,7 +42,10 @@ def event_auth_headers() -> dict:
 
 
 def script_request_bot(predefined_objects):
-    """Bot a script run is bound to. Same lookup the script runners use."""
+    """Bot a script run is bound to, used by the runners and the request signature.
+
+    The top-level bot is set by the host and wins. A slot is data a script can write into a scheduled job.
+    """
     objects = predefined_objects if isinstance(predefined_objects, dict) else {}
     slot = objects.get("slot") if isinstance(objects.get("slot"), dict) else {}
-    return slot.get("bot") or objects.get("bot") or ""
+    return objects.get("bot") or slot.get("bot") or ""

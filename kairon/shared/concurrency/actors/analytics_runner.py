@@ -7,6 +7,7 @@ from loguru import logger
 from kairon.exceptions import AppException
 from kairon.shared.constants import TriggerCondition
 from kairon.shared.pyscript import monty_backend
+from kairon.shared.pyscript.script_auth import script_request_bot
 from kairon.shared.pyscript.script_bind import bind_script_args, limit_calls, max_script_emails, reject_oversize_source
 
 ANALYTICS_TIMEOUT = 600
@@ -29,7 +30,7 @@ class AnalyticsRunner():
             raise AppException(f"Validation failed: {e}")
 
         slot = predefined_objects.get("slot") if isinstance(predefined_objects.get("slot"), dict) else {}
-        bot = slot.get("bot") or predefined_objects.get("bot")
+        bot = script_request_bot(predefined_objects) or None
         user = slot.get("user")
 
         safe_objects = {
@@ -43,6 +44,7 @@ class AnalyticsRunner():
             "update_data_analytics": bind_script_args(CallbackScriptUtility.update_data_analytics, bot=bot),
             "delete_data_analytics": bind_script_args(CallbackScriptUtility.delete_data_analytics, bot=bot),
             "extract_data": bind_script_args(CallbackScriptUtility.extract_data, bot=bot, user=user),
+            "process_instruction": bind_script_args(CallbackScriptUtility.process_instruction, bot=bot, user=user),
             "get_embedding": bind_script_args(CallbackScriptUtility.get_embedding, bot=bot, user=user),
             "_openai_chat": bind_script_args(CallbackScriptUtility.openai_chat, bot=bot),
             "upsert_embedding": bind_script_args(CallbackScriptUtility.upsert_embedding, bot=bot),

@@ -7,6 +7,7 @@ from typing import Text, List, Union, Dict
 from urllib import parse
 
 import httpx
+import httpx2
 
 from kairon.shared.pyscript import safe_httpx
 from loguru import logger
@@ -49,7 +50,7 @@ def _request_guarded_action(method, url, saved_url, headers, body):
     """
     method = (method or "GET").upper()
     followed = 0
-    jar = httpx.Cookies()
+    jar = httpx2.Cookies()
     while True:
         extra = {"cookies": jar} if jar else {}
         response = safe_httpx.request(

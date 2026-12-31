@@ -1,5 +1,6 @@
 import pickle
 import urllib.parse
+from string import Formatter
 from calendar import timegm
 from datetime import datetime, date
 from email.mime.multipart import MIMEMultipart
@@ -99,6 +100,7 @@ class CallbackScriptUtility:
         if not isinstance(data, (dict, type(None))):
             raise AppException("'data' must be a dict")
 
+        supplied_id = bool(_id)
         if not _id:
             _id = uuid7().hex
         reject_unsafe_event_id(_id)
@@ -167,6 +169,9 @@ class CallbackScriptUtility:
             raise AppException("Too many pending scheduled jobs for this bot")
         event_server = Utility.environment['events']['server_url']
 
+        # A script picks _id: it must not name an existing job, or the rollback below would orphan it.
+        if supplied_id and job_store_name.find_one({"_id": _id}, {"_id": 1}):
+            raise AppException("Job id is already in use")
         # Owner first: an owner row without a job is harmless, a job without an owner can't be cancelled.
         record_job_owner(events_db, _id, bot)
         try:
@@ -589,6 +594,7 @@ class CallbackScriptUtility:
             f"{llm_server_url}/{bot_path}/parse/{llm_type}",
             json=payload,
             _kairon_internal=safe_httpx.ALLOW_INTERNAL,
+            timeout=600,  # OCR parsing is slow
         )
 
         if response.status_code != 200:
@@ -625,6 +631,32 @@ class CallbackScriptUtility:
                                       _kairon_internal=safe_httpx.ALLOW_INTERNAL)
         response.raise_for_status()
         return strip_platform_secrets(response.json())
+
+    @staticmethod
+    def process_instruction(data_list, prompt, operation_type, model_id, llm_type: str = "openrouter",
+                            bot: str = None, user: str = None):
+        """Kept for existing analytics scripts. The LLM secret stays on the host."""
+        reject_unsafe_llm_type(llm_type)
+        reject_unsafe_model_id(model_id)
+        if operation_type == "embedding":
+            embeddings = CallbackScriptUtility.get_embedding(data_list, user, llm_type, bot, model=model_id,
+                                                             invocation="analytics")
+            return {"embeddings": embeddings}
+
+        # str.format on a script-supplied template can reach attributes or pad to gigabytes.
+        if any(field not in (None, "document") or spec or conversion
+               for _, field, spec, conversion in Formatter().parse(prompt)):
+            raise AppException("Prompt may only use the {document} placeholder")
+        bot_path = urllib.parse.quote(bot, safe="") if isinstance(bot, str) else bot
+        response = safe_httpx.post(
+            f"{Utility.environment['llm']['url']}/{bot_path}/completion/{llm_type}",
+            json={"user": user, "hyperparameters": {"temperature": 0, "model": model_id},
+                  "messages": [{"role": "user", "content": prompt.format(document=data_list[0])}]},
+            _kairon_internal=safe_httpx.ALLOW_INTERNAL,
+            timeout=600,
+        )
+        response.raise_for_status()
+        return strip_platform_secrets(response.json()["formatted_response"])
 
     @staticmethod
     def create_vector_collection(collection_name, model_id: str, user: str,

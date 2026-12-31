@@ -9,7 +9,7 @@ from kairon import Utility
 from kairon.exceptions import AppException
 from kairon.shared.actions.utils import ActionUtility
 from kairon.shared.cognition.data_objects import CollectionData
-from kairon.events.job_owner import job_owned_by, drop_job_owner
+from kairon.events.job_owner import job_owned_by, drop_job_owner, adopt_legacy_job
 from kairon.shared.pyscript.script_auth import event_auth_headers
 from kairon.shared.pyscript.script_bind import QUERY_MAX_MS, reject_dollar_keys, reject_script_filter, reject_unsafe_event_id
 from kairon.api.app.routers.bot.data import CognitionDataProcessor
@@ -190,7 +190,8 @@ class PyscriptSharedUtility:
         database = MongoClient(Utility.environment['database']['url']).get_database(
             Utility.environment["events"]["queue"]["name"]
         )
-        if not job_owned_by(database, event_id, bot):
+        if not job_owned_by(database, event_id, bot) and not adopt_legacy_job(
+                database, Utility.environment["events"]["scheduler"]["collection"], event_id, bot):
             raise AppException("Scheduled event not found")
 
         event_server = Utility.environment['events']['server_url']

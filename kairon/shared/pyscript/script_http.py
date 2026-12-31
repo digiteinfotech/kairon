@@ -259,8 +259,16 @@ def reject_cloud_url(url, allow_internal=False):
     return str(_unwrap(candidates[0]))
 
 
+def _same_channel(saved, prepared):
+    """Same scheme and port, or an upgrade to https. Credentials must not move to plaintext or another service."""
+    defaults = {"http": 80, "https": 443}
+    before = (saved.scheme.lower(), saved.port or defaults.get(saved.scheme.lower()))
+    after = (prepared.scheme.lower(), prepared.port or defaults.get(prepared.scheme.lower()))
+    return before == after or (before == ("http", 80) and after == ("https", 443))
+
+
 def guard_prepared_action_url(saved_url, prepared_url):
-    """Reject an internal, metadata, or cloud host, and a slot fill that changes host or userinfo.
+    """Reject an internal, metadata, or cloud host, and a change of scheme, host, port or userinfo.
 
     Path and query substitution stay allowed.
     """
@@ -271,7 +279,8 @@ def guard_prepared_action_url(saved_url, prepared_url):
     prepared = urlsplit(prepared_url.strip())
     saved_host = (saved.hostname or "").lower()
     prepared_host = (prepared.hostname or "").lower()
-    if saved_host != prepared_host or (saved.username, saved.password) != (prepared.username, prepared.password):
+    if saved_host != prepared_host or (saved.username, saved.password) != (prepared.username, prepared.password) \
+            or not _same_channel(saved, prepared):
         raise AppException("HTTP action host cannot be changed in callback scripts")
 
 
