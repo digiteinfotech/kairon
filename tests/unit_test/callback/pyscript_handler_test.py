@@ -4870,13 +4870,13 @@ def test_monty_keeps_safe_python():
 
 
 def test_monty_has_no_file_or_env_access():
-    # Monty's os/pathlib are inert stubs: importable, but every file or env access is refused.
+    # `import os` is refused up front; Monty's pathlib is importable but every file access is refused.
     for source, reason in (
         ("open('/etc/passwd')", "Permission denied"),
-        ("import os\nos.listdir('/')", "Permission denied"),
+        ("import os\nos.listdir('/')", "not allowed"),
         ("import pathlib\npathlib.Path('/etc/passwd').read_text()", "Permission denied"),
-        ("import os\nos.getenv('HOME')", "not supported"),
-        ("import os\nos.environ.get('HOME')", "not supported"),
+        ("import os\nos.getenv('HOME')", "not allowed"),
+        ("import os\nos.environ.get('HOME')", "not allowed"),
     ):
         parsed = json.loads(_run_monty(None, None, source, []))
         assert parsed["success"] is False, source

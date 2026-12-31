@@ -23,6 +23,7 @@ import string as _string
 import threading
 import time
 import tokenize
+import unicodedata
 import uuid
 from types import ModuleType
 
@@ -425,9 +426,34 @@ def _error(e, source, timeout, state):
     return AppException(message)
 
 
+def _reject_os(source):
+    """Refuse `import os`. Monty's `os` is built in and cannot be overridden, so the source is checked.
+
+    `exec` and `eval` are refused too: they can import from a string this check never sees.
+    """
+    try:
+        nodes = list(ast.walk(ast.parse(source)))
+    except SyntaxError:
+        # The host cannot parse it but Monty might: refuse by word, else let Monty report the syntax error.
+        if re.search(r"\b(os|exec|eval)\b", unicodedata.normalize("NFKC", source)):
+            raise AppException("Script execution error: 'os', 'exec' and 'eval' are not allowed")
+        return
+    for node in nodes:
+        modules = []
+        if isinstance(node, ast.Import):
+            modules = [alias.name for alias in node.names]
+        elif isinstance(node, ast.ImportFrom):
+            modules = [node.module or ""]
+        elif isinstance(node, ast.Name) and node.id in ("exec", "eval"):
+            raise AppException(f"Script execution error: '{node.id}' is not allowed")
+        if any(module.split(".")[0] == "os" for module in modules):
+            raise AppException("Script execution error: ImportError: import of 'os' is not allowed")
+
+
 def run(source, objects, timeout, prelude="", analytics=False):
     """Run `source`. `objects` is a dict of name -> value or callable; callables become host helpers.
     Returns the script's module-level variables (functions and modules dropped)."""
+    _reject_os(source)
     deadline = time.monotonic() + timeout
     state = {}
     helpers = {n: _host_function(v, deadline, state) for n, v in objects.items()

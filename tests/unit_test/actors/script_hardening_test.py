@@ -283,7 +283,7 @@ def test_script_cannot_read_host_secrets(monkeypatch):
     monkeypatch.setenv("SECRET_KEY", "s3cret")
     for source in ("import os\nv = os.getenv('SECRET_KEY')", "import os\nv = os.environ['SECRET_KEY']",
                    "v = open('/proc/self/environ').read()"):
-        with pytest.raises(AppException, match="not supported|Permission denied"):
+        with pytest.raises(AppException, match="not allowed|Permission denied"):
             monty_backend.run(source, {}, 20)
 
 
