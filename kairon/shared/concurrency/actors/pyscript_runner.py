@@ -33,7 +33,6 @@ class PyScriptRunner(BaseActor):
         """
         objects = predefined_objects or {}
         script_timeout = kwargs.get("timeout") or DEFAULT_SCRIPT_TIMEOUT
-        slot = objects.get("slot") if isinstance(objects.get("slot"), dict) else {}
         bot = script_request_bot(objects) or None
 
         script_globals = dict(global_safe)

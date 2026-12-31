@@ -6,7 +6,6 @@ from http import HTTPStatus
 from typing import Text, List, Union, Dict
 from urllib import parse
 
-import httpx
 import httpx2
 
 from kairon.shared.pyscript import safe_httpx
