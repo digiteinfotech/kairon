@@ -1,6 +1,6 @@
 from fastapi import APIRouter, Security
 
-
+from kairon.exceptions import AppException
 from kairon.api.models import Response
 from kairon.events.definitions.analytic_pipeline_handler import AnalyticsPipelineEvent
 from kairon.shared.analytics.analytics_pipeline_processor import AnalyticsPipelineProcessor
@@ -8,6 +8,7 @@ from kairon.shared.analytics.analytics_pipeline_processor import AnalyticsPipeli
 from kairon.shared.auth import Authentication
 from kairon.shared.constants import TESTER_ACCESS, EventRequestType
 from kairon.shared.data.data_models import AnalyticsPipelineEventRequest
+from kairon.shared.data.processor import MongoProcessor
 from kairon.shared.models import User
 
 
@@ -19,6 +20,10 @@ async def create_pipeline_event(
     request: AnalyticsPipelineEventRequest,
     current_user: User = Security(Authentication.get_current_user_and_bot, scopes=TESTER_ACCESS)
 ):
+    bot_settings = MongoProcessor.get_bot_settings(current_user.get_bot(), current_user.get_user())
+    if not bot_settings.script_settings.analytics_script:
+        raise AppException("Script setting is disabled")
+
     event_type = EventRequestType.trigger_async.value
 
     event = AnalyticsPipelineEvent(current_user.get_bot(), current_user.get_user())
@@ -67,6 +72,10 @@ async def update_pipeline_event(
     request: AnalyticsPipelineEventRequest,
     current_user: User = Security(Authentication.get_current_user_and_bot)
 ):
+    bot_settings = MongoProcessor.get_bot_settings(current_user.get_bot(), current_user.get_user())
+    if not bot_settings.script_settings.analytics_script:
+        raise AppException("Script setting is disabled")
+
     event = AnalyticsPipelineEvent(
         current_user.get_bot(),
         current_user.get_user()

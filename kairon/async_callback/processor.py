@@ -153,6 +153,10 @@ class CallbackProcessor:
         redirect_url = None
         trace_id = None
         try:
+            bot_settings = ActionUtility.get_bot_settings(bot)
+            if not bot_settings.get("script_settings", {}).get("callback_script", False):
+                raise AppException("Script setting is disabled")
+
             if execution_mode == CallbackExecutionMode.ASYNC.value:
                 logger.info(f"Executing async callback. Identifier: {entry.get('identifier')}")
 

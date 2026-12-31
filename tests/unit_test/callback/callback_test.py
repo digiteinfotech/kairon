@@ -536,6 +536,7 @@ async def test_async_callback(mock_update_state, mock_failure_entry, mock_succes
                                                pyscript_code=cb['name'], sender_id=sid, log=obj['result']['bot_response'], request_data=rd, metadata=ent['metadata'], callback_url=ent['callback_url'], callback_source=c_src)
     mock_failure_entry.assert_not_called()
 
+@patch('kairon.async_callback.processor.ActionUtility.get_bot_settings', new=MagicMock(return_value={"script_settings": {"callback_script": True}}))
 @pytest.mark.asyncio
 @patch('kairon.async_callback.processor.CallbackProcessor.async_callback', new_callable=AsyncMock)
 @patch('kairon.async_callback.processor.CallbackProcessor.run_pyscript_async')
@@ -578,6 +579,42 @@ async def test_process_async_callback_request_async_triggers_callback(
 
         mock_run_pyscript_async.assert_called_once()
 
+
+@pytest.mark.asyncio
+@patch('kairon.async_callback.processor.ActionUtility.trigger_action_failure_mail')
+@patch('kairon.async_callback.processor.CallbackLog.create_failure_entry', return_value={"_id": "trace-1"})
+@patch('kairon.async_callback.processor.CallbackProcessor.run_pyscript_async')
+@patch('kairon.async_callback.processor.CallbackProcessor.run_pyscript')
+@patch('kairon.async_callback.processor.ActionUtility.get_bot_settings',
+       new=MagicMock(return_value={"script_settings": {"callback_script": False}}))
+async def test_process_async_callback_request_script_setting_disabled(
+    mock_run_pyscript, mock_run_pyscript_async, mock_failure_entry, mock_mail
+):
+    entry = {
+        "bot": "TestBot", "action_name": "TestAction", "identifier": "test_identifier",
+        "channel": "TestChannel", "sender_id": "TestSender",
+        "metadata": "TestMetadata", "callback_url": "http://test.com",
+    }
+    callback = {"name": "cb", "execution_mode": "async", "pyscript_code": "Test code"}
+
+    with patch('kairon.async_callback.processor.CallbackData.validate_entry',
+               return_value=(entry, callback)):
+        from kairon.async_callback.processor import CallbackProcessor
+        data, message, error_code, response_type, redirect_url, trace_id = \
+            await CallbackProcessor.process_async_callback_request(
+                "test_token", "test_identifier", {"body": {"key": "value"}}, "test_source"
+            )
+
+    assert error_code == 400
+    assert message == "Callback script execution failed. Check callback logs for details."
+    assert trace_id == "trace-1"
+    mock_run_pyscript.assert_not_called()
+    mock_run_pyscript_async.assert_not_called()
+    mock_failure_entry.assert_called_once()
+    assert mock_failure_entry.call_args.kwargs["error_log"] == "Script setting is disabled"
+
+
+@patch('kairon.async_callback.processor.ActionUtility.get_bot_settings', new=MagicMock(return_value={"script_settings": {"callback_script": True}}))
 @pytest.mark.asyncio
 @patch('kairon.async_callback.processor.CallbackProcessor.run_pyscript')
 @patch('kairon.async_callback.processor.CallbackProcessor.parse_pyscript_data')
@@ -927,6 +964,7 @@ async def test_shutdown_calls_executor_shutdown_and_disconnect():
         mock_executor.shutdown.assert_called_once_with(wait=False)
         mock_disconnect.assert_called_once()
 
+@patch('kairon.async_callback.processor.ActionUtility.get_bot_settings', new=MagicMock(return_value={"script_settings": {"callback_script": True}}))
 @pytest.mark.asyncio
 @patch('kairon.async_callback.processor.ActionUtility.trigger_action_failure_mail')
 @patch('kairon.async_callback.processor.CallbackLog.create_failure_entry')

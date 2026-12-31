@@ -166,6 +166,18 @@ class TestActions:
         LLMMetadata.objects.delete()
 
     @pytest.fixture
+    def enable_main_script(self):
+        original = ActionUtility.get_bot_settings
+
+        def _with_flag(bot):
+            settings = original(bot)
+            settings["script_settings"] = {"main_script": True}
+            return settings
+
+        with mock.patch.object(ActionUtility, "get_bot_settings", staticmethod(_with_flag)):
+            yield
+
+    @pytest.fixture
     def mock_get_http_action_exception(self, monkeypatch):
         def _raise_excep(*arge, **kwargs):
             raise ActionFailure("No action found for given bot and name")
@@ -1310,6 +1322,7 @@ class TestActions:
 
     @responses.activate
     @pytest.mark.asyncio
+    @pytest.mark.usefixtures("enable_main_script")
     @mock.patch('kairon.shared.actions.utils.ActionUtility.get_action', autospec=True)
     async def test_run_parallel_action(self, mock_get_action, aioresponses):
         import textwrap
@@ -1776,6 +1789,7 @@ class TestActions:
         assert actual['status']
 
     @pytest.mark.asyncio
+    @pytest.mark.usefixtures("enable_main_script")
     @mock.patch('kairon.shared.actions.utils.ActionUtility.get_action', autospec=True)
     async def test_run_pyscript_action_without_action(self, mock_get_action):
         slots = {"bot": "5f50fd0a56b698ca10d35d2z",
@@ -1808,8 +1822,36 @@ class TestActions:
         assert log['exception'] == "No pyscript action found for given action and bot"
 
 
+    @pytest.mark.asyncio
+    @mock.patch('kairon.shared.actions.utils.ActionUtility.get_action', autospec=True)
+    async def test_run_pyscript_action_script_setting_disabled(self, mock_get_action):
+        slots = {"bot": "5f50fd0a56b698ca10d35d2z", "param2": "param2value"}
+        events = [{"event1": "hello"}, {"event2": "how are you"}]
+        latest_message = {'text': 'get intents', 'intent_ranking': [{'name': 'pyscript_action'}]}
+        action_name = "test_run_pyscript_action_script_disabled"
+        mock_get_action.return_value = {"type": ActionType.pyscript_action.value}
+        dispatcher: CollectingDispatcher = CollectingDispatcher()
+        tracker = Tracker(sender_id="sender1", slots=slots, events=events, paused=False,
+                          latest_message=latest_message, followup_action=None,
+                          active_loop=None, latest_action_name=None)
+        domain: Dict[Text, Any] = None
+        action_call = {"next_action": action_name, "sender_id": "sender1",
+                       "tracker": tracker, "version": "3.6.21", "domain": domain}
+
+        with mock.patch.object(ActionUtility, "get_bot_settings",
+                               return_value={"script_settings": {"main_script": False}}):
+            await ActionProcessor.process_action(dispatcher, tracker, domain, action_name,
+                                                 action_call=action_call)
+
+        log = ActionServerLogs.objects(sender="sender1", action=action_name,
+                                       bot="5f50fd0a56b698ca10d35d2z",
+                                       status=STATUSES.FAIL.value).get()
+        assert log['exception'] == "Script setting is disabled"
+
+
     @responses.activate
     @pytest.mark.asyncio
+    @pytest.mark.usefixtures("enable_main_script")
     @mock.patch('kairon.shared.actions.utils.ActionUtility.get_action', autospec=True)
     async def test_run_pyscript_action(self, mock_get_action):
         import textwrap
@@ -1893,6 +1935,7 @@ class TestActions:
 
     @responses.activate
     @pytest.mark.asyncio
+    @pytest.mark.usefixtures("enable_main_script")
     @mock.patch('kairon.shared.actions.utils.ActionUtility.get_action', autospec=True)
     async def test_run_pyscript_action_with_bot_response_none(self, mock_get_action):
         import textwrap
@@ -1961,6 +2004,7 @@ class TestActions:
 
     @responses.activate
     @pytest.mark.asyncio
+    @pytest.mark.usefixtures("enable_main_script")
     @mock.patch('kairon.shared.actions.utils.ActionUtility.get_action', autospec=True)
     async def test_run_pyscript_action_with_type_json_bot_response_none(self, mock_get_action):
         import textwrap
@@ -2029,6 +2073,7 @@ class TestActions:
                           {'event': 'slot', 'timestamp': None, 'name': 'kairon_action_response', 'value': None}]
 
     @pytest.mark.asyncio
+    @pytest.mark.usefixtures("enable_main_script")
     @responses.activate
     @mock.patch('kairon.shared.actions.utils.ActionUtility.get_action', autospec=True)
     async def test_run_pyscript_action_with_type_json_bot_response_str(self, mock_get_action):
@@ -2100,6 +2145,7 @@ class TestActions:
 
     @responses.activate
     @pytest.mark.asyncio
+    @pytest.mark.usefixtures("enable_main_script")
     @mock.patch('kairon.shared.actions.utils.ActionUtility.get_action', autospec=True)
     async def test_run_pyscript_action_with_with_other_type(self, mock_get_action):
         import textwrap
@@ -2170,6 +2216,7 @@ class TestActions:
 
     @responses.activate
     @pytest.mark.asyncio
+    @pytest.mark.usefixtures("enable_main_script")
     @mock.patch('kairon.shared.actions.utils.ActionUtility.get_action', autospec=True)
     async def test_run_pyscript_action_with_with_slot_not_dict_type(self, mock_get_action):
         import textwrap
@@ -2239,6 +2286,7 @@ class TestActions:
 
     @responses.activate
     @pytest.mark.asyncio
+    @pytest.mark.usefixtures("enable_main_script")
     @mock.patch("kairon.shared.cloud.utils.CloudUtility.trigger_lambda", autospec=True)
     @mock.patch('kairon.shared.actions.utils.ActionUtility.get_action', autospec=True)
     async def test_run_pyscript_action_without_pyscript_evaluator_url(self, mock_get_action, mock_trigger_lambda):
@@ -2303,6 +2351,7 @@ class TestActions:
 
     @responses.activate
     @pytest.mark.asyncio
+    @pytest.mark.usefixtures("enable_main_script")
     @mock.patch('kairon.shared.actions.utils.ActionUtility.get_action', autospec=True)
     async def test_run_pyscript_action_with_invalid_response(self, mock_get_action):
         import textwrap
@@ -2364,6 +2413,7 @@ class TestActions:
 
     @responses.activate
     @pytest.mark.asyncio
+    @pytest.mark.usefixtures("enable_main_script")
     @mock.patch('kairon.shared.actions.utils.ActionUtility.get_action', autospec=True)
     async def test_run_pyscript_action_with_interpreter_error(self, mock_get_action):
         import textwrap
@@ -2428,6 +2478,7 @@ class TestActions:
             status=STATUSES.FAIL.value
         ).get()
         assert "Failed to connect to service: localhost" in log.exception
+
 
     @pytest.mark.asyncio
     @responses.activate
@@ -3801,6 +3852,11 @@ class TestActions:
                                     'kot_enabled': False,
                                     'pos_enabled': False
                                 },
+                                'script_settings': {
+                                    'main_script': False,
+                                    'callback_script': False,
+                                    'analytics_script': False
+                                },
                                 'retry_broadcasting_limit': 3,
                                 'max_template_per_broadcast': 5,
                                 'catalog_sync_limit_per_day': 5,
@@ -5115,6 +5171,11 @@ class TestActions:
                                     'auto_accept': False,
                                     'kot_enabled': False,
                                     'pos_enabled': False
+                                },
+                                'script_settings': {
+                                    'main_script': False,
+                                    'callback_script': False,
+                                    'analytics_script': False
                                 },
                                 'retry_broadcasting_limit': 3,
                                 'catalog_sync_limit_per_day': 5,

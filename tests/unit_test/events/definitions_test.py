@@ -24,6 +24,7 @@ from kairon.events.definitions.multilingual import MultilingualEvent
 from kairon.exceptions import AppException
 from kairon.multilingual.processor import MultilingualTranslator
 from kairon.shared.account.processor import AccountProcessor
+from kairon.shared.actions.utils import ActionUtility
 from kairon.shared.analytics.analytics_pipeline_processor import AnalyticsPipelineProcessor
 from kairon.shared.callback.data_objects import CallbackConfig
 from kairon.shared.chat.broadcast.processor import MessageBroadcastProcessor
@@ -62,6 +63,15 @@ class TestEventDefinitions:
         CollectionData(bot="test_bot_2", user="test_user_1", collection_name="test_collection_2").save()
         CollectionData(bot="test_bot_2", user="test_user_2", collection_name="test_collection_2").save()
 
+    @pytest.fixture
+    def enable_analytics_script(self):
+        original = ActionUtility.get_bot_settings
+        def _with_flag(bot):
+            settings = original(bot)
+            settings["script_settings"] = {"analytics_script": True}
+            return settings
+        with mock.patch.object(ActionUtility, "get_bot_settings", staticmethod(_with_flag)):
+            yield
 
     def test_data_importer_presteps_no_training_files(self):
         bot = 'test_definitions'
@@ -1684,7 +1694,7 @@ class TestEventDefinitions:
             event.delete_schedule(event_id)
             mock_delete.assert_called_with(event_id)
 
-
+    @pytest.mark.usefixtures("enable_analytics_script")
     def test_execute_pipeline_success(self):
         bot = "test_bot"
         user = "test_user"
@@ -1713,7 +1723,7 @@ class TestEventDefinitions:
             mock_log.assert_called_once()
             mock_del.assert_called_once_with(event_id, bot)  # non-cron → delete task
 
-
+    @pytest.mark.usefixtures("enable_analytics_script")
     def test_execute_pipeline_fail(self):
         bot = "test_bot"
         user = "test_user"
@@ -1743,7 +1753,7 @@ class TestEventDefinitions:
             mock_log.call_args_list[0][1]["status"] == EVENT_STATUS.FAIL
             mock_del.assert_called_once_with(event_id, bot)
 
-
+    @pytest.mark.usefixtures("enable_analytics_script")
     def test_execute_pipeline_cron_event_no_delete(self):
         bot = "test_bot"
         user = "test_user"
@@ -1771,7 +1781,7 @@ class TestEventDefinitions:
             mock_runner.return_value.execute.assert_called_once()
             mock_del.assert_not_called()
 
-
+    @pytest.mark.usefixtures("enable_analytics_script")
     def test_execute_pipeline_code_fetch_fails(self):
         bot = "test_bot"
         user = "test_user"
@@ -1799,6 +1809,31 @@ class TestEventDefinitions:
             mock_del.assert_called_once_with(event_id, bot)
 
 
+    def test_execute_pipeline_script_setting_disabled(self):
+        bot = "test_bot"
+        user = "test_user"
+        event_id = "12345"
+
+        with patch.object(ActionUtility, "get_bot_settings",
+                          return_value={"script_settings": {"analytics_script": False}}), \
+                patch(
+                    "kairon.events.definitions.analytic_pipeline_handler.AnalyticsPipelineProcessor.retrieve_config") as mock_retrieve, \
+                patch("kairon.events.definitions.analytic_pipeline_handler.AnalyticsRunner") as mock_runner, \
+                patch(
+                    "kairon.events.definitions.analytic_pipeline_handler.AnalyticsPipelineProcessor.add_event_log") as mock_log, \
+                patch(
+                    "kairon.events.definitions.analytic_pipeline_handler.AnalyticsPipelineProcessor.delete_task") as mock_del:
+            AnalyticsPipelineEvent(bot, user).execute(event_id)
+
+            mock_retrieve.assert_not_called()
+            mock_runner.assert_not_called()
+            mock_log.assert_called_once()
+            assert mock_log.call_args[1]["status"] == EVENT_STATUS.FAIL
+            assert mock_log.call_args[1]["exception"] == "Script setting is disabled"
+            mock_del.assert_not_called()  # config is None → no delete
+
+
+    @pytest.mark.usefixtures("enable_analytics_script")
     def test_execute_no_config(self):
         bot = "test_bot"
         user = "test_user"
