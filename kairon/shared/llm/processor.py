@@ -44,11 +44,12 @@ class LLMProcessor(LLMBase):
         self.suffix = "_faq_embd"
         self.llm_type = llm_type
         self.vector_config = {'size': self.__embedding__, 'distance': 'Cosine'}
-        # self.vectors_config = {}
-        # self.sparse_vectors_config = {}
         self.llm_secret = Sysadmin.get_llm_secret(llm_type, bot)
-        if (llm_type != DEFAULT_LLM and llm_type not in {e.value for e in ExcludedLLMTypes}):
-            self.llm_secret_embedding = Sysadmin.get_llm_secret(DEFAULT_LLM, bot)
+        if llm_type not in {DEFAULT_LLM, "openai", "azure", *(e.value for e in ExcludedLLMTypes)}:
+            try:
+                self.llm_secret_embedding = Sysadmin.get_llm_secret(DEFAULT_LLM, bot)
+            except AppException:
+                self.llm_secret_embedding = Sysadmin.get_llm_secret("openai", bot)
         else:
             self.llm_secret_embedding = self.llm_secret
         self.tokenizer = get_encoding("cl100k_base")
@@ -115,7 +116,7 @@ class LLMProcessor(LLMBase):
         collection = kwargs.pop("collection")
         try:
             query_embedding = await self.get_embedding(query, user, invocation=invocation,
-                                                       collection = collection)
+                                                       collection = collection, is_query=True)
             embeddings_created = True
 
             system_prompt = kwargs.pop('system_prompt', DEFAULT_SYSTEM_PROMPT)
@@ -161,6 +162,7 @@ class LLMProcessor(LLMBase):
         Get embeddings for a batch of texts.
         Truncates text in Kairon before sending to LiteLLM.
         """
+        is_query = kwargs.pop("is_query", False)
         is_single_text = isinstance(texts, str)
         if is_single_text:
             texts = [texts]
@@ -171,6 +173,16 @@ class LLMProcessor(LLMBase):
             kwargs.pop("collection")
         else:
             kwargs["model"] = EmbeddingMetaData.schema_metadata.model_id
+        emb_cfg = self.llm_secret_embedding.get("embedding") or {}
+        if emb_cfg.get("model") and "model" not in kwargs:
+            kwargs["model"] = emb_cfg["model"]
+        instructions = emb_cfg.get("instructions") or {}
+        instruction = instructions.get("query" if is_query else "doc") or ""
+        if instruction:
+            texts = [
+                f"Instruct: {instruction}\nQuery: {t}" if is_query else f"{instruction}\n{t}"
+                for t in texts
+            ]
         truncated_texts = self.truncate_text(texts)
         kwargs["truncated_texts"] = truncated_texts
         kwargs["api_key"] = self.llm_secret_embedding.get("api_key")
@@ -542,7 +554,7 @@ class LLMProcessor(LLMBase):
         return final_metadata
 
     @staticmethod
-    def get_llm_metadata(bot: str, llm_type):
+    def get_llm_metadata(bot: str, llm_type, model_type: str = "completion"):
         """
         Fetches the llm_type and corresponding models for a particular bot.
         :param bot: bot id
@@ -552,15 +564,16 @@ class LLMProcessor(LLMBase):
         if not secret:
             secret = LLMSecret.objects(llm_type=llm_type, bot__exists=False).first()
 
-        if secret:
-            models = list(secret.models) if isinstance(secret.models, BaseList) else secret.models
+        if secret and secret.models:
+            raw_models = getattr(secret.models, model_type, []) or []
+            models = list(raw_models) if isinstance(raw_models, BaseList) else raw_models
         else:
             models = []
 
         return models
 
     @staticmethod
-    def get_llm_metadata_default(llm_type):
+    def get_llm_metadata_default(llm_type, model_type: str = "completion"):
         """
         Fetches the llm_type and corresponding models for a particular bot.
         :param bot: bot id
@@ -568,8 +581,9 @@ class LLMProcessor(LLMBase):
         """
         secret = LLMSecret.objects(llm_type=llm_type, bot__exists=False).first()
 
-        if secret:
-            models = list(secret.models) if isinstance(secret.models, BaseList) else secret.models
+        if secret and secret.models:
+            raw_models = getattr(secret.models, model_type, []) or []
+            models = list(raw_models) if isinstance(raw_models, BaseList) else raw_models
         else:
             models = []
 

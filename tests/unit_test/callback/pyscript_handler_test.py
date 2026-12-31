@@ -4506,18 +4506,12 @@ def test_extract_data_payload_structure():
 
 
 def test_process_instruction_embedding():
-    mock_secret = MagicMock()
-    mock_secret.api_key = "encrypted"
-
-    mock_qs = MagicMock()
-    mock_qs.first.return_value = mock_secret
-
     fake_response = MagicMock()
     fake_response.json.return_value = {"embedding": [1, 2, 3]}
     fake_response.raise_for_status = MagicMock()
 
-    with patch("kairon.shared.admin.data_objects.LLMSecret.objects", return_value=mock_qs), \
-         patch("kairon.shared.utils.Utility.decrypt_message", return_value="decrypted_key"), \
+    with patch("kairon.shared.pyscript.callback_pyscript_utils.Sysadmin.get_llm_secret",
+               return_value={"api_key": "decrypted_key"}) as mock_secret, \
          patch("requests.request", return_value=fake_response), \
          patch("kairon.shared.utils.Utility.environment", {"llm": {"url": "http://fake-llm"}}):
 
@@ -4530,24 +4524,17 @@ def test_process_instruction_embedding():
             user="test_user"
         )
 
+        mock_secret.assert_called_once_with("openrouter", "bot123")
         assert "embeddings" in result
         assert result["embeddings"] == {"embedding": [1, 2, 3]}
 
 def test_process_instruction_completion():
-    from kairon.shared.admin.data_objects import LLMSecret
-
-    mock_secret = MagicMock()
-    mock_secret.api_key = "encrypted"
-
-    mock_qs = MagicMock()
-    mock_qs.first.return_value = mock_secret
-
     fake_response = MagicMock()
     fake_response.json.return_value = {"formatted_response": "summary result"}
     fake_response.raise_for_status = MagicMock()
 
-    with patch("kairon.shared.admin.data_objects.LLMSecret.objects", return_value=mock_qs), \
-            patch("kairon.shared.utils.Utility.decrypt_message", return_value="decrypted_key"), \
+    with patch("kairon.shared.pyscript.callback_pyscript_utils.Sysadmin.get_llm_secret",
+               return_value={"api_key": "decrypted_key"}) as mock_secret, \
             patch("requests.request", return_value=fake_response), \
             patch("kairon.shared.utils.Utility.environment", {"llm": {"url": "http://fake-llm"}}):
         result = CallbackScriptUtility.process_instruction(
@@ -4559,6 +4546,7 @@ def test_process_instruction_completion():
             user="test_user"
         )
 
+        mock_secret.assert_not_called()
         assert result == "summary result"
 
 PROCESS_INSTRUCTION_PATH = "kairon.shared.pyscript.callback_pyscript_utils.CallbackScriptUtility.process_instruction"
@@ -4579,7 +4567,7 @@ def test_create_vector_collection_success():
          patch("kairon.shared.utils.Utility.environment", {"vector": {"db": "http://fake-qdrant"}}), \
          patch(PROCESS_INSTRUCTION_PATH, return_value=FAKE_EMBEDDINGS) as mock_proc:
 
-        mock_get_bot_settings.return_value = {"llm_settings": {"enable_faq": True}}
+        mock_get_bot_settings.return_value = {"llm_settings": {"enable": True}}
 
         result = CallbackScriptUtility.create_vector_collection(
             collection_name="test_collection",
@@ -4618,7 +4606,7 @@ def test_create_vector_collection_overwrite():
          patch("kairon.shared.utils.Utility.environment", {"vector": {"db": "http://fake-qdrant"}}), \
          patch(PROCESS_INSTRUCTION_PATH, return_value=FAKE_EMBEDDINGS):
 
-        mock_get_bot_settings.return_value = {"llm_settings": {"enable_faq": True}}
+        mock_get_bot_settings.return_value = {"llm_settings": {"enable": True}}
 
         result = CallbackScriptUtility.create_vector_collection(
             collection_name="test_collection",
@@ -4646,7 +4634,7 @@ def test_create_vector_collection_embedding_metadata_exists():
             patch("kairon.shared.utils.Utility.environment", {"vector": {"db": "http://fake-qdrant"}}), \
             patch(PROCESS_INSTRUCTION_PATH, return_value=FAKE_EMBEDDINGS):
 
-        mock_get_bot_settings.return_value = {"llm_settings": {"enable_faq": True}}
+        mock_get_bot_settings.return_value = {"llm_settings": {"enable": True}}
 
         mock_schema_class.objects.return_value.first.return_value = None
         mock_instance = MagicMock()
@@ -4677,7 +4665,7 @@ def test_create_vector_collection_exists():
          patch("kairon.shared.utils.Utility.environment", {"vector": {"db": "http://fake-qdrant"}}), \
          patch(PROCESS_INSTRUCTION_PATH, return_value=FAKE_EMBEDDINGS):
 
-        mock_get_bot_settings.return_value = {"llm_settings": {"enable_faq": True}}
+        mock_get_bot_settings.return_value = {"llm_settings": {"enable": True}}
 
         result = CallbackScriptUtility.create_vector_collection(
             collection_name="test_collection",
@@ -4694,7 +4682,7 @@ def test_create_vector_collection_llm_disabled():
     with patch("kairon.shared.pyscript.callback_pyscript_utils.ActionUtility.get_bot_settings") as mock_get_bot_settings, \
          patch("kairon.shared.utils.Utility.environment", {"vector": {"db": "http://fake-qdrant"}}):
 
-        mock_get_bot_settings.return_value = {"llm_settings": {"enable_faq": False}}
+        mock_get_bot_settings.return_value = {"llm_settings": {"enable": False}}
 
         with pytest.raises(AppException) as exc:
             CallbackScriptUtility.create_vector_collection(
@@ -4739,7 +4727,7 @@ def test_create_vector_collection_embedding_size_from_process_instruction():
          patch("kairon.shared.utils.Utility.environment", {"vector": {"db": "http://fake-qdrant"}}), \
          patch(PROCESS_INSTRUCTION_PATH, return_value=embeddings_2048):
 
-        mock_get_bot_settings.return_value = {"llm_settings": {"enable_faq": True}}
+        mock_get_bot_settings.return_value = {"llm_settings": {"enable": True}}
         mock_instance = MagicMock()
         mock_schema_class.return_value = mock_instance
 
@@ -4911,7 +4899,7 @@ LLM_ENV = {
 @pytest.fixture
 def llm_enabled():
     with patch("kairon.shared.pyscript.callback_pyscript_utils.ActionUtility.get_bot_settings",
-               return_value={"llm_settings": {"enable_faq": True}}):
+               return_value={"llm_settings": {"enable": True}}):
         yield
 
 
@@ -5323,7 +5311,7 @@ def test_get_completion_request_exception_propagates():
     ("get_transcription", {"transcription_request": {}}),
 ])
 def test_llm_calls_disabled_when_faq_disabled(method, body):
-    settings = {"llm_settings": {"enable_faq": False}}
+    settings = {"llm_settings": {"enable": False}}
 
     with patch("kairon.shared.pyscript.callback_pyscript_utils.ActionUtility.get_bot_settings",
                return_value=settings), \

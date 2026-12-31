@@ -98,6 +98,7 @@ from kairon.shared.actions.models import (
     DbQueryValueType,
 )
 from kairon.shared.data.audit.data_objects import AuditLogData
+from kairon.shared.data.constant import DEFAULT_LLM
 from kairon.shared.importer.processor import DataImporterLogProcessor
 from kairon.shared.metering.constants import MetricType
 from kairon.shared.metering.metering_processor import MeteringProcessor
@@ -703,7 +704,7 @@ class MongoProcessor:
     def load_bot_content(self, bot: Text):
         doc = BotSettings.objects(bot=bot).get().to_mongo().to_dict()
         bot_content = []
-        if doc['llm_settings'].get('enable_faq'):
+        if doc['llm_settings'].get('enable'):
             bot_content = self.__prepare_cognition_data_for_bot(bot)
         return bot_content
 
@@ -6383,7 +6384,7 @@ class MongoProcessor:
     @staticmethod
     def enable_llm_faq(bot: Text, user: Text):
         bot_settings = MongoProcessor.get_bot_settings(bot, user)
-        bot_settings.llm_settings.enable_faq = True
+        bot_settings.llm_settings.enable = True
         bot_settings.save()
 
     def save_chat_client_config(self, config: dict, bot: Text, user: Text):
@@ -8275,7 +8276,7 @@ class MongoProcessor:
         :param user: user
         """
         bot_settings = self.get_bot_settings(bot=bot, user=user)
-        if not bot_settings["llm_settings"]["enable_faq"]:
+        if not bot_settings["llm_settings"]["enable"]:
             raise AppException(
                 "Faq feature is disabled for the bot! Please contact support."
             )
@@ -8283,7 +8284,7 @@ class MongoProcessor:
         if request_data.get("name") and Utility.special_match(request_data.get("name")):
             raise AppException("Invalid name! Only letters, numbers, and underscores (_) are allowed.")
 
-        self.__validate_llm_prompts(request_data.get("llm_prompts", []), request_data.get("llm_type", 'openai'), bot)
+        self.__validate_llm_prompts(request_data.get("llm_prompts", []), request_data.get("llm_type", DEFAULT_LLM), bot)
         Utility.is_valid_action_name(request_data.get("name"), bot, PromptAction)
         request_data["bot"] = bot
         request_data["user"] = user
@@ -8336,7 +8337,7 @@ class MongoProcessor:
                 collection = prompt["data"]
                 EmbeddingMetaData = CognitionSchema.objects(bot=bot, collection_name=collection).first()
                 training_needed = EmbeddingMetaData.schema_metadata.training_needed if EmbeddingMetaData else True
-                provider = EmbeddingMetaData.schema_metadata.provider if EmbeddingMetaData else "openai"
+                provider = EmbeddingMetaData.schema_metadata.provider if EmbeddingMetaData else DEFAULT_LLM
                 if not training_needed:
                     if not llm_type == provider:
                         raise AppException(f'LLM Type must be {provider} for the chosen faq table')
@@ -8359,7 +8360,7 @@ class MongoProcessor:
                 PromptAction, id=prompt_action_id, raise_error=False, bot=bot, status=True
         ):
             raise AppException("Action not found")
-        self.__validate_llm_prompts(request_data.get("llm_prompts", []), request_data.get("llm_type", 'openai'), bot)
+        self.__validate_llm_prompts(request_data.get("llm_prompts", []), request_data.get("llm_type", DEFAULT_LLM), bot)
         action = PromptAction.objects(id=prompt_action_id, bot=bot, status=True).get()
         action.name = request_data.get("name")
         action.failure_message = request_data.get("failure_message")

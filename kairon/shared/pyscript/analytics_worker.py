@@ -52,7 +52,7 @@ def main():
                 "update_data_analytics": partial(CallbackScriptUtility.update_data_analytics, bot=bot),
                 "delete_data_analytics": partial(CallbackScriptUtility.delete_data_analytics, bot=bot),
                 "extract_data": CallbackScriptUtility.extract_data,
-                "process_instruction": CallbackScriptUtility.process_instruction,
+                "process_instruction": partial(CallbackScriptUtility.process_instruction, bot=bot),
                 "create_vector_collection": CallbackScriptUtility.create_vector_collection,
                 "send_email": partial(CallbackScriptUtility.send_email, bot=bot),
                 "srtp_time": PyscriptUtility.srtptime,

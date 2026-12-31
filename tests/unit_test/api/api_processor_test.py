@@ -3157,7 +3157,7 @@ class TestAccountProcessor:
         assert not Utility.check_empty_string(bot_id)
 
         settings = MongoProcessor.get_bot_settings(bot_id, user)
-        assert settings["llm_settings"]["enable_faq"] is True
+        assert settings["llm_settings"]["enable"] is True
 
         assert AccountProcessor.get_bot(bot_id)["metadata"] == {'from_template': 'Hi-Hello-GPT', 'language': 'en'}
 
@@ -3178,7 +3178,7 @@ class TestAccountProcessor:
         assert not Utility.check_empty_string(bot_id)
 
         settings = MongoProcessor.get_bot_settings(bot_id, user)
-        assert settings["llm_settings"]["enable_faq"] is True
+        assert settings["llm_settings"]["enable"] is True
 
         assert AccountProcessor.get_bot(bot_id)["metadata"] == {'from_template': 'Hi-Hello-GPT', 'language': 'en'}
 

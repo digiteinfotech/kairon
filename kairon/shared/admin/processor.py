@@ -56,13 +56,20 @@ class Sysadmin:
                 result['api_version'] = secret.api_version
             if not Utility.check_empty_string(secret.api_base_url):
                 result['api_base_url'] = secret.api_base_url
+            if secret.embedding and (secret.embedding.model or(
+                secret.embedding.instructions and (
+                secret.embedding.instructions.doc or secret.embedding.instructions.query
+            )
+            )):
+                result['embedding'] = secret.embedding.to_mongo().to_dict()
 
             return result
         except DoesNotExist as e:
             logger.exception(e)
             raise AppException(f"LLM secret for '{llm_type}' is not configured!")
 
-    def check_llm_model_exists(model_to_check: Text, llm_type: Text, bot: Text = None):
+    @staticmethod
+    def check_llm_model_exists(model_to_check: Text, llm_type: Text, bot: Text = None, model_type: Text = "completion"):
         """
         Check if a specific model is available for the given LLM type and bot
         @param model_to_check: Model name to check
@@ -70,10 +77,11 @@ class Sysadmin:
         @param bot: bot id
         @raises ActionFailure: If model is not available for the given LLM type
         """
+        query_filter = {f"models__{model_type}__in": [model_to_check]}
         try:
-            LLMSecret.objects(bot=bot, llm_type=llm_type, models__in=[model_to_check]).get()
+            LLMSecret.objects(bot=bot, llm_type=llm_type, **query_filter).get()
         except DoesNotExist:
             try:
-                LLMSecret.objects(llm_type=llm_type, bot__exists=False, models__in=[model_to_check]).get()
+                LLMSecret.objects(llm_type=llm_type, bot__exists=False, **query_filter).get()
             except DoesNotExist:
                 raise ActionFailure(f"The model '{model_to_check}' is not available for '{llm_type}'.")

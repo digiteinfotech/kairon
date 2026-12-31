@@ -17,7 +17,6 @@ import requests
 from aiohttp import ContentTypeError
 from loguru import logger
 from mongoengine import DoesNotExist
-from rasa.shared.constants import UTTER_PREFIX
 from rasa_sdk import Tracker
 from rasa_sdk.executor import CollectingDispatcher
 
@@ -525,8 +524,6 @@ class ActionUtility:
         """
         if name == ActionType.kairon_voice_disconnect.value:
             action_type = ActionType.kairon_voice_disconnect
-        elif name.startswith(UTTER_PREFIX):
-            action_type = ActionType.kairon_bot_response
         else:
             action = ActionUtility.get_action(bot=bot, name=name)
             action_type = action.get('type')
@@ -1179,20 +1176,6 @@ class ActionUtility:
         return output, log, slot_values, elapsed_time
 
     @staticmethod
-    def trigger_rephrase(bot: Text, llm_type: str, text_response: Text):
-        rephrased_message = None
-        raw_resp = None
-        prompt = open('./template/rephrase-prompt.txt').read()
-        llm_secret = Sysadmin.get_llm_secret(llm_type, bot)
-        gpt_key = llm_secret.get('api_key', None)
-        if not Utility.check_empty_string(gpt_key):
-            prompt = f"{prompt}{text_response}\noutput:"
-            logger.debug(f"gpt3_prompt: {prompt}")
-            raw_resp = PluginFactory.get_instance(PluginTypes.gpt).execute(key=gpt_key, prompt=prompt)
-            rephrased_message = Utility.retrieve_gpt_response(raw_resp)
-        return raw_resp, rephrased_message
-
-    @staticmethod
     def trigger_action_failure_mail(**kwargs):
         try:
             bot_name = Bot.objects(id=kwargs.get("bot_name","")).only("name").get().name
@@ -1216,5 +1199,5 @@ class ActionUtility:
     def validate_faq_enabled(bot):
         bot_settings = ActionUtility.get_bot_settings(bot=bot)
 
-        if not bot_settings.get("llm_settings", {}).get("enable_faq", False):
+        if not bot_settings.get("llm_settings", {}).get("enable", False):
             raise AppException("LLM/FAQ feature is disabled for this bot!")

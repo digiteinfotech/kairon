@@ -9,6 +9,8 @@ from typing import Text, Dict, Callable, List
 import base64
 from apscheduler.triggers.date import DateTrigger
 from apscheduler.util import obj_to_ref, astimezone
+
+from kairon.shared.admin.processor import Sysadmin
 from kairon.shared.request_context import get_request_id, REQUEST_ID_HEADER
 from mongoengine import DoesNotExist
 from pymongo import MongoClient
@@ -521,13 +523,8 @@ class CallbackScriptUtility:
     @staticmethod
     def process_instruction(data_list, prompt, operation_type, model_id, llm_type: str = "openrouter",
                             bot: str = None, user: str = None):
-        from kairon.shared.admin.data_objects import LLMSecret
-
-        doc = LLMSecret.objects(llm_type="openrouter").first()
-        api_key = Utility.decrypt_message(doc.api_key)
-
         if operation_type == "embedding":
-
+            api_key = Sysadmin.get_llm_secret(llm_type, bot)["api_key"]
             llm_server_url = Utility.environment['llm']['url']
             payload = {
                 "text": data_list,
@@ -582,7 +579,7 @@ class CallbackScriptUtility:
         db_url = Utility.environment['vector']['db']
 
         bot_settings = ActionUtility.get_bot_settings(bot=bot)
-        if not bot_settings.get("llm_settings", {}).get("enable_faq", False):
+        if not bot_settings.get("llm_settings", {}).get("enable", False):
             raise AppException("LLM is disabled, please enable it")
 
         knowledge_vault_name = collection_name

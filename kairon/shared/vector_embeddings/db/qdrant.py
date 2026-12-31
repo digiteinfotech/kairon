@@ -24,12 +24,13 @@ class Qdrant(DatabaseBase, ABC):
         if Utility.environment['vector']['key']:
             self.headers = {"api-key": Utility.environment['vector']['key']}
         self.llm_settings = llm_settings
-        self.llm = LLMProcessor(self.bot, DEFAULT_LLM)
+        provider = (llm_settings or {}).get("provider")
+        self.llm = LLMProcessor(self.bot, provider)
         self.EMBEDDING_CTX_LENGTH = 8191
 
     async def __get_embedding(self, text: Text, user: str, **kwargs) -> List[float]:
         collection = kwargs.get('collection')
-        return await self.llm.get_embedding(text, user=user, invocation='db_action_qdrant', collection=collection)
+        return await self.llm.get_embedding(text, user=user, invocation='db_action_qdrant', collection=collection, is_query=True)
 
     async def perform_operation(self, data: Dict, user: str, **kwargs):
         request = {}

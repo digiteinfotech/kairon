@@ -189,6 +189,7 @@ class GPT3ResourceTypes(str, Enum):
 class LLMResourceProvider(str, Enum):
     azure = "azure"
     openai = "openai"
+    openrouter = "openrouter"
 
 
 class KaironSystemSlots(str, Enum):

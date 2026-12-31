@@ -39,7 +39,7 @@ class TestContentImporter:
             bot=bot,
             user=user
         )
-        bot_settings.llm_settings['enable_faq'] = True
+        bot_settings.llm_settings['enable'] = True
         bot_settings.save()
 
 
