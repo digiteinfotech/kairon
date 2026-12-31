@@ -41060,6 +41060,7 @@ def test_add_prompt_action_with_stop_hyperparameters(monkeypatch):
 
 
 def test_add_parallel_action_missing_existing_action(monkeypatch):
+    _set_script_settings(main_script=True)
     script = "bot_response='hello world'"
     request_body = {
         "name": "pyscript_action",
@@ -41158,6 +41159,7 @@ def test_add_parallel_action_exceeds_max_actions(monkeypatch):
 
 
 def test_add_parallel_action_nested_parallel_action(monkeypatch):
+    _set_script_settings(main_script=True)
     script = "bot_response='hello world'"
     request_body = {
         "name": "pyscript_action",
@@ -41217,6 +41219,7 @@ def test_add_parallel_action_nested_parallel_action(monkeypatch):
     PyscriptActionConfig.objects(name="pyscript_action").delete()
 
 def test_add_parallel_action(monkeypatch):
+    _set_script_settings(main_script=True)
     script= "bot_response='hello world'"
     request_body = {
         "name": "pyscript_action",
@@ -41328,6 +41331,7 @@ def test_add_parallel_action(monkeypatch):
 
 
 def test_update_parallel_action(monkeypatch):
+    _set_script_settings(main_script=True)
     script = "bot_response='hello world'"
     request_body = {
         "name": "pyscript_action_2",
