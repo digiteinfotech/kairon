@@ -35,7 +35,7 @@ services:
       - ./transformer_cache:/home/cache
     environment:
       DATABASE_URL: "mongodb://mongo:27017/kairon"
-      SECRET_KEY: "b9d01861392757c66daaf1f214268e2739a5baac935071d06e2ea71a66dc5bcd"
+      SECRET_KEY:
       TEST_DB: "kairon_conversations"
       ACTION_SERVER_URL: "http://kairon-action-server:5055/webhook"
       AGENT_URL: "http://kairon-chat:5000/"
@@ -95,7 +95,7 @@ services:
       - 5055:5055
     environment:
       DATABASE_URL: "mongodb://mongo:27017/kairon"
-      SECRET_KEY: "b9d01861392757c66daaf1f214268e2739a5baac935071d06e2ea71a66dc5bcd"
+      SECRET_KEY:
     networks:
       - chatbotnetwork
 
@@ -144,7 +144,7 @@ services:
       - ./transformer_cache:/home/cache
     environment:
       DATABASE_URL: "mongodb://mongo:27017/kairon"
-      SECRET_KEY: "b9d01861392757c66daaf1f214268e2739a5baac935071d06e2ea71a66dc5bcd"
+      SECRET_KEY:
       TEST_DB: "test_conversations"
       KAIRON_HISTORY_SERVER_URL: "http://kairon-history-server:5000/"
 
@@ -170,7 +170,7 @@ services:
       EVENTS_QUEUE_URL: "mongodb://mongo:27017/kairon-events"
       DATABASE_URL: "mongodb://mongo:27017/kairon"
       TEST_DB: "kairon_conversations"
-      SECRET_KEY: "b9d01861392757c66daaf1f214268e2739a5baac935071d06e2ea71a66dc5bcd"
+      SECRET_KEY:
 
   kairon-worker:
     image: kairon
@@ -191,7 +191,7 @@ services:
       EVENTS_QUEUE_URL: "mongodb://mongo:27017/kairon-events"
       DATABASE_URL: "mongodb://mongo:27017/kairon"
       TEST_DB: "kairon_conversations"
-      SECRET_KEY: "b9d01861392757c66daaf1f214268e2739a5baac935071d06e2ea71a66dc5bcd"
+      SECRET_KEY:
     volumes:
       - ./models:/app/models
       - ./data_generator:/app/data_generator
