@@ -59,3 +59,35 @@ def test_slot_cannot_rebind_helpers_to_another_bot():
         out = PyScriptRunner().execute("seen = get_data('c')", {"bot": "A", "slot": {"bot": "B"}},
                                        host_helpers=HOST_HELPERS)
     assert out["seen"] == "A"
+
+
+@pytest.mark.parametrize("cond", ["if resp:", "if(resp):", "if (resp):", "if not resp:", "if not (resp):",
+                                  "if (not resp):", "while (resp):"])
+def test_response_truthiness_rewrite_handles_parentheses(cond):
+    from kairon.shared.pyscript.monty_backend import _rewrite
+
+    assert "_t(resp)" in _rewrite(f"resp = requests.get('u')\n{cond}\n    pass\n")
+
+
+def test_script_response_body_is_capped(monkeypatch):
+    import httpx2
+    from kairon.exceptions import AppException
+    from kairon.shared.pyscript import safe_httpx
+
+    monkeypatch.setattr(safe_httpx, "MAX_RESPONSE_BYTES", 4)
+    monkeypatch.setattr(safe_httpx, "reject_cloud_url", lambda url, **kw: "example.com")
+    monkeypatch.setattr(httpx2.HTTPTransport, "handle_request",
+                        lambda self, request: httpx2.Response(200, stream=httpx2.ByteStream(b"12345")))
+    with pytest.raises(AppException, match="limited to 4 bytes"):
+        safe_httpx.get("http://example.com/")
+
+
+def test_legacy_event_job_owner_is_adopted():
+    import pickle
+    import mongomock
+    from kairon.events.job_owner import adopt_legacy_job
+
+    database = mongomock.MongoClient()["events"]
+    database["jobs"].insert_one({"_id": "j1", "job_state": pickle.dumps({"args": ("model_training", {"bot": "a"})})})
+    assert not adopt_legacy_job(database, "jobs", "j1", "b")
+    assert adopt_legacy_job(database, "jobs", "j1", "a")

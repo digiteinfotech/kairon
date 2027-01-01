@@ -140,7 +140,7 @@ class CallbackUtility:
             "timeout": 60,
             "predefined_objects": predefined_objects,
         }
-        # In-process and lambda callers keep helpers. The HTTP route sets this false without the action-server HMAC.
+        # The HTTP route binds helpers only after verifying a bot-bound purpose=pyscript token.
         if bind_host_helpers:
             run_kwargs["host_helpers"] = HOST_HELPERS
         script_variables = ActorOrchestrator.run(ActorType.pyscript_runner.value, **run_kwargs)

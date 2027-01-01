@@ -21,6 +21,7 @@ from kairon.shared.pyscript.script_http import (
 # Identity check. A script-supplied True or a copied flag does not match.
 ALLOW_INTERNAL = object()
 DEFAULT_TIMEOUT = float(os.environ.get("SCRIPT_HTTP_TIMEOUT", 60))
+MAX_RESPONSE_BYTES = int(os.environ.get("SCRIPT_MAX_RESPONSE_BYTES", 25 * 1024 * 1024))
 
 
 class _Pinned(safehttpx.SecureTransport):
@@ -46,14 +47,27 @@ class _GuardTransport(httpx2.BaseTransport):
         reject_storage_headers(str(original), request.headers)
         ip = reject_cloud_url(str(original), allow_internal=self._allow_internal)
         if original.host == ip:
-            return self._direct.handle_request(request)
+            return self._read(self._direct.handle_request(request))
         pinned = _Pinned(ip, self._verify, self._cert)
         try:
-            response = pinned.handle_request(request)
-            response.read()  # the body streams over this transport, so read it before closing
-            return response
+            # the body streams over this transport, so read it before closing
+            return self._read(pinned.handle_request(request))
         finally:
             pinned.close()
+
+    def _read(self, response):
+        if self._allow_internal:  # platform calls, not script-controlled
+            response.read()
+            return response
+        chunks, size = [], 0
+        for chunk in response.iter_bytes():
+            size += len(chunk)
+            if size > MAX_RESPONSE_BYTES:
+                response.close()
+                raise AppException(f"HTTP response is limited to {MAX_RESPONSE_BYTES} bytes in callback scripts")
+            chunks.append(chunk)
+        response._content = b"".join(chunks)  # what response.read() would have stored
+        return response
 
     def close(self):
         self._direct.close()

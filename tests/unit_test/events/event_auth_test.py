@@ -1,3 +1,4 @@
+import hmac
 import os
 from unittest.mock import patch
 
@@ -114,3 +115,9 @@ def test_delete_schedule_job_requires_owner(monkeypatch):
 def test_event_auth_token_ok_rejects_non_ascii_without_raising():
     from kairon.shared.pyscript.script_auth import event_auth_token_ok
     assert event_auth_token_ok("secret", "é") is False
+
+
+def test_event_auth_rejects_the_published_default_key():
+    default = "change-me-dummy-secret-key-not-for-production"
+    assert event_auth_token(default) == ""
+    assert not event_auth_token_ok(default, hmac.new(default.encode(), b"kairon-events-v1", "sha256").hexdigest())

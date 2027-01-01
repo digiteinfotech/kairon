@@ -425,8 +425,9 @@ def _rewrite(source, analytics=False):
                                     "|".join(map(re.escape, resp_methods)) + r")\(", re.M)
         names |= {m.group(1) for m in method_assign.finditer(source)}
     if names:
-        cond = re.compile(r"\b(if|elif|while)([ \t]+not)?[ \t]+(" + "|".join(map(re.escape, names)) + r")[ \t]*:")
-        source = _sub(cond, lambda m: f"{m.group(1)}{m.group(2) or ''} _t({m.group(3)}):", source)
+        cond = re.compile(r"\b((?:if|elif|while)(?!\w)[ \t(]*(?:not\b[ \t(]*)?)(" +
+                          "|".join(map(re.escape, names)) + r")\b([ \t)]*:)")
+        source = _sub(cond, lambda m: f"{m.group(1)}_t({m.group(2)}){m.group(3)}", source)
     return source
 
 

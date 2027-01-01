@@ -34,7 +34,7 @@ def adopt_legacy_job(database, job_collection: str, event_id: str, bot: str) -> 
         return False
     try:
         # The scheduler unpickles this same server-written field to run the job.
-        data = pickle.loads(job["job_state"])["args"][2]  # nosec B301
+        data = pickle.loads(job["job_state"])["args"][-1]  # nosec B301
         objects = data.get("predefined_objects") or data
         owner = objects.get("bot") or (objects.get("slot") or {}).get("bot")
     except Exception as e:

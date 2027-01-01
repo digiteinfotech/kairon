@@ -1220,6 +1220,8 @@ def test_execute_python_route_rejects_unsigned_callers():
         handler.assert_not_called()
         asyncio.run(trigger_restricted_python(payload, request_with("mine")))
         handler.assert_called_once()
+        # pyscript actions depend on get_data, api_call, etc.
+        assert handler.call_args.kwargs["bind_host_helpers"] is True
 
 
 def test_unsigned_main_pyscript_has_no_tenant_helpers():

@@ -3,13 +3,22 @@ import hmac
 
 EVENT_AUTH_HEADER = "X-Kairon-Event-Auth"
 _EVENT_TAG = b"kairon-events-v1"
+# sha256 of the SECRET_KEY defaults published in this repository; anyone can sign with those.
+_PUBLIC_SECRET_HASHES = frozenset({
+    "36c15c0d52d73646f5359e2597290c315699fa76af6c9d2704ec7747f636dd83",
+    "0eeb51fb0ed9ec750f4c7a8ff915b10027a1d8d19f4e1e9eb475b44703c7d68b",
+})
+
+
+def is_public_secret(secret) -> bool:
+    return hashlib.sha256(str(secret).encode()).hexdigest() in _PUBLIC_SECRET_HASHES
 
 
 def _hmac(secret: str, tag: bytes) -> str:
     if secret is None:
         return ""
     text = secret if isinstance(secret, str) else str(secret)
-    if not text.strip():
+    if not text.strip() or is_public_secret(text):
         return ""
     return hmac.new(text.encode(), tag, hashlib.sha256).hexdigest()
 

@@ -15,7 +15,7 @@ from kairon.events.models import EventRequest
 from kairon.events.scheduler.kscheduler import KScheduler
 from kairon.events.utility import EventUtility
 from kairon.shared.constants import EventClass
-from kairon.shared.pyscript.script_auth import EVENT_AUTH_HEADER, event_auth_token_ok
+from kairon.shared.pyscript.script_auth import EVENT_AUTH_HEADER, event_auth_token_ok, is_public_secret
 from kairon.shared.utils import Utility
 from contextlib import asynccontextmanager
 from kairon.shared.otel import instrument_fastapi
@@ -58,6 +58,9 @@ async def lifespan(app: FastAPI):
     """ MongoDB is connected on the bot trainer startup """
     config: dict = Utility.mongoengine_connection(Utility.environment['database']["url"])
     connect(**config)
+    if is_public_secret(Utility.environment["security"].get("secret_key")):
+        logger.error("SECRET_KEY is a default published in the repository: event and mail routes will reject "
+                     "every request. Set the same private SECRET_KEY on all services.")
     KScheduler.start()
     yield
     disconnect()
