@@ -892,10 +892,21 @@ def test_pyscript_handler_for_get_crud_metadata():
                 "pincode": 538494
             }
         }
+    # A second record with only mobile_number/name, so "required" (the field intersection across all
+    # records) comes out to just those two regardless of what earlier tests left in the collection.
+    partial_json_data = {
+            "collection_name": "testing_crud_api",
+            "is_secure": [],
+            "data": {
+                "mobile_number": "919876543211",
+                "name": "Suresh",
+            }
+        }
 
     sender_id = "919876543210"
 
     resp = add_data(sender_id,json_data)
+    resp = add_data("919876543211",partial_json_data)
     resp = get_data("testing_crud_api",sender_id,{"name":"Mahesh", "mobile_number":"919876543210"})
     resp = get_crud_metadata("testing_crud_api", sender_id)
     # resp = delete_data("67aafc787f4e6043f050496e",sender_id)
@@ -922,7 +933,6 @@ def test_pyscript_handler_for_get_crud_metadata():
         'pan': {'type': 'string'},
         'pincode': {'type': 'integer'}
     }
-    # scripts run in-process now, so the record added by test_pyscript_handler_for_add_data is still there
     assert bot_response['required'] == ['mobile_number', 'name']
     assert data == {
         'statusCode': 200,
@@ -939,6 +949,8 @@ def test_pyscript_handler_for_get_crud_metadata():
             'json_data': {'collection_name': 'testing_crud_api', 'is_secure': [],
                           'data': {'mobile_number': '919876543210', 'name': 'Mahesh', 'aadhar': '29383989838930',
                                    'pan': 'JJ928392JH', 'pincode': 538494}},
+            'partial_json_data': {'collection_name': 'testing_crud_api', 'is_secure': [],
+                                  'data': {'mobile_number': '919876543211', 'name': 'Suresh'}},
             'resp': bot_response
         }
     }
@@ -3575,10 +3587,21 @@ def test_pyscript_handler_for_crud_metadata_in_main_pyscript():
                     "pincode": 538494
                 }
             }
+        # A second record with only mobile_number/name, so "required" (the field intersection across
+        # all records) comes out to just those two regardless of what earlier tests left behind.
+        partial_json_data = {
+                "collection_name": "testing_crud_api",
+                "is_secure": [],
+                "data": {
+                    "mobile_number": "919876543212",
+                    "name": "Ganesh",
+                }
+            }
 
         sender_id = "919876543210"
 
         resp = add_data(sender_id,json_data)
+        resp = add_data("919876543212",partial_json_data)
         resp = get_data("testing_crud_api",sender_id,{"name":"Mahesh", "mobile_number":"919876543210"})
         resp = get_crud_metadata("testing_crud_api", sender_id)
         # resp = delete_data("67aafc787f4e6043f050496e",sender_id)
@@ -3605,7 +3628,6 @@ def test_pyscript_handler_for_crud_metadata_in_main_pyscript():
         'pan': {'type': 'string'},
         'pincode': {'type': 'integer'}
     }
-    # scripts run in-process now, so the record added by test_pyscript_handler_for_add_data is still there
     assert bot_response['required'] == ['mobile_number', 'name']
     assert data == {
         'statusCode': 200,
@@ -3619,6 +3641,8 @@ def test_pyscript_handler_for_crud_metadata_in_main_pyscript():
             'json_data': {'collection_name': 'testing_crud_api', 'is_secure': [],
                           'data': {'mobile_number': '919876543210', 'name': 'Mahesh', 'aadhar': '29383989838930',
                                    'pan': 'JJ928392JH', 'pincode': 538494}},
+            'partial_json_data': {'collection_name': 'testing_crud_api', 'is_secure': [],
+                                  'data': {'mobile_number': '919876543212', 'name': 'Ganesh'}},
             'resp': bot_response
         }
     }
@@ -5147,7 +5171,8 @@ def test_monty_allows_non_cloud_http(monkeypatch):
     from kairon.shared.pyscript import script_http
 
     monkeypatch.setattr(script_http, "_request",
-                        lambda method, url, **kw: SimpleNamespace(status_code=204, text="ok", headers={}))
+                        lambda method, url, **kw: SimpleNamespace(status_code=204, text="ok", headers={},
+                                                                  content=b"ok"))
     parsed = json.loads(_run_monty(
         None, None, "import httpx\nstatus = httpx.get('https://example.com').status_code", []))
     assert parsed["success"] is True
@@ -5159,7 +5184,7 @@ def test_monty_http_response_truthiness(monkeypatch):
     from kairon.shared.pyscript import script_http
 
     monkeypatch.setattr(script_http, "_request", lambda method, url, **kw: SimpleNamespace(
-        status_code=int(url.rsplit("/", 1)[1]), text="{}", headers={}))
+        status_code=int(url.rsplit("/", 1)[1]), text="{}", headers={}, content=b"{}"))
     source = ("import requests\nfrom loguru import logger\nfrom requests import get as fetch\n"
               "logger.info('dropped')\nbad = False\ngood = False\n"
               "r = requests.get('http://example.com/500')\nif not r:\n    bad = True\n"
@@ -6094,3 +6119,23 @@ def test_upsert_embedding_raises_on_scroll_failure():
 def test_upsert_embedding_rejects_unsafe_collection():
     with pytest.raises(AppException):
         CallbackScriptUtility.upsert_embedding("x/../victim", [0.1], {}, "bot1")
+
+
+def test_monty_rewrite_follows_aliases_and_paired_parentheses():
+    from kairon.shared.pyscript.monty_backend import _rewrite
+
+    assert "if _t(resp):" in _rewrite("import requests as r\nresp = r.get('u')\nif resp:\n    pass\n")
+    assert "if _t(resp):" in _rewrite("from requests import (get as g)\nresp = g('u')\nif resp:\n    pass\n")
+    multiline = "from requests import (get,\n    post)\n"
+    assert _rewrite(multiline) == multiline
+
+
+def test_monty_http_response_content_keeps_raw_bytes(monkeypatch):
+    from types import SimpleNamespace
+    from kairon.shared.pyscript import script_http
+
+    monkeypatch.setattr(script_http, "_request", lambda method, url, **kw: SimpleNamespace(
+        status_code=200, text="\ufffd", headers={}, content=b"\xff"))
+    source = "import requests\nsame = requests.get('https://example.com').content == b'\\xff'\n"
+    parsed = json.loads(_run_monty(None, None, source, []))
+    assert parsed["data"]["same"] is True

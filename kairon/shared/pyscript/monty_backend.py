@@ -53,7 +53,7 @@ class _Response:
         self.status_code = raw["status_code"]
         self.headers = raw["headers"]
         self.text = raw["text"]
-        self.content = raw["text"].encode()
+        self.content = raw["content"]
         self.ok = raw["status_code"] < 400
         self.is_success = 200 <= raw["status_code"] < 300
         self._json = raw["json"]
@@ -228,13 +228,15 @@ _ANALYTICS_PRELUDE = pandas_shim.SOURCE + _VENDOR
 
 _UTCNOW = re.compile(r"\.utcnow\(\)")
 _IMPORT_LINE = re.compile(r"^([ \t]*)import ([\w., \t]+?)([ \t]*(?:#.*)?)$", re.M)
-_FROM_SHIM = re.compile(r"^([ \t]*)from ([\w.]+) import ([\w, \t]+?)([ \t]*(?:#.*)?)$", re.M)
+# A single-line parenthesized list (`from requests import (get, post)`) is matched; a list split across
+# several lines is not, since every rewrite here is same-line only so that error line numbers still hold.
+_FROM_SHIM = re.compile(r"^([ \t]*)from ([\w.]+) import (\([\w, \t]+\)|[\w, \t]+?)([ \t]*(?:#.*)?)$", re.M)
 _SHIM_OBJ = {"requests": "_rq", "httpx": "_rq", "loguru": "_lg"}
 _ANALYTICS_SHIM_OBJ = {"pandas": "_pd", "bs4": "_bs4", "openai": "_openai",
                        "qdrant_client.models": "_qdrant_models"}
-_RESP_ASSIGN = re.compile(r"^[ \t]*(\w+)[ \t]*=[ \t]*(?:requests|httpx|_rq)\."
-                          r"(?:get|post|put|patch|delete|head|options|request)\(", re.M)
 # ponytail: Monty ignores __bool__, so `if resp:` is rewritten to `_t(resp)` on the same line; `x = r or y` is not.
+# The response-assignment regex itself is built per-script in _rewrite(), since it must follow whatever
+# alias a script's own `import requests as r` / `from requests import get as g` bound.
 _MAX_HELPER_CALLS = int(os.environ.get("SCRIPT_MAX_HELPER_CALLS", 10000))
 
 
@@ -286,7 +288,10 @@ def _http_request(deadline):
             body = _json.loads(text)
         except ValueError:
             body = None
-        return {"status_code": response.status_code, "headers": dict(response.headers), "text": text, "json": body}
+        # raw bytes, not text.encode(): the body may not be UTF-8 (images, other encodings), and
+        # re-encoding the decoded text would silently corrupt it.
+        return {"status_code": response.status_code, "headers": dict(response.headers), "text": text,
+                "content": response.content, "json": body}
     return http_request
 
 
@@ -370,25 +375,32 @@ def _sub(pattern, repl, source):
     return pattern.sub(apply, source)
 
 
-def _from_shim(m, shims):
+def _from_shim(m, shims, resp_methods):
     if m.group(2) not in shims:
         return m.group(0)
     obj = shims[m.group(2)]
+    is_resp_module = m.group(2) in ("requests", "httpx")
     pairs = []
-    for item in (n.strip() for n in m.group(3).split(",") if n.strip()):
+    for item in (n.strip() for n in m.group(3).strip("()").split(",") if n.strip()):
         name, _, alias = item.partition(" as ")
-        pairs.append((alias.strip() or name.strip(), name.strip()))
+        bound = alias.strip() or name.strip()
+        pairs.append((bound, name.strip()))
+        if is_resp_module:
+            resp_methods.add(bound)
     return (f"{m.group(1)}{', '.join(a for a, _ in pairs)} = "
             f"{', '.join(f'{obj}.{n}' for _, n in pairs)}{m.group(4)}")
 
 
-def _import_line(m, shims):
+def _import_line(m, shims, resp_modules):
     """`import datetime, requests as r` -> `import datetime; r = _rq`."""
     keep, replaced = [], []
     for item in (i.strip() for i in m.group(2).split(",")):
         name, _, alias = item.partition(" as ")
         if name.strip() in shims:
-            replaced.append(f"{alias.strip() or name.strip()} = {shims[name.strip()]}")
+            bound = alias.strip() or name.strip()
+            replaced.append(f"{bound} = {shims[name.strip()]}")
+            if name.strip() in ("requests", "httpx"):
+                resp_modules.add(bound)
         else:
             keep.append(item)
     if not replaced:
@@ -398,10 +410,20 @@ def _import_line(m, shims):
 
 def _rewrite(source, analytics=False):
     shims = {**_SHIM_OBJ, **(_ANALYTICS_SHIM_OBJ if analytics else {})}
-    source = _sub(_IMPORT_LINE, lambda m: _import_line(m, shims), source)
-    source = _sub(_FROM_SHIM, lambda m: _from_shim(m, shims), source)
+    # The names requests/httpx/httpx.get are rewritten to may be aliased (`import requests as r`,
+    # `from requests import get as g`); these two sets track what each script actually bound them to,
+    # so `if resp:` truthiness rewriting (below) still finds a response assigned through an alias.
+    resp_modules, resp_methods = {"requests", "httpx", "_rq"}, set()
+    source = _sub(_IMPORT_LINE, lambda m: _import_line(m, shims, resp_modules), source)
+    source = _sub(_FROM_SHIM, lambda m: _from_shim(m, shims, resp_methods), source)
     source = _sub(_UTCNOW, ".now(_tz_utc).replace(tzinfo=None)", source)
-    names = {m.group(1) for m in _RESP_ASSIGN.finditer(source)}
+    resp_assign = re.compile(r"^[ \t]*(\w+)[ \t]*=[ \t]*(?:" + "|".join(map(re.escape, resp_modules)) +
+                              r")\.(?:get|post|put|patch|delete|head|options|request)\(", re.M)
+    names = {m.group(1) for m in resp_assign.finditer(source)}
+    if resp_methods:
+        method_assign = re.compile(r"^[ \t]*(\w+)[ \t]*=[ \t]*(?:" +
+                                    "|".join(map(re.escape, resp_methods)) + r")\(", re.M)
+        names |= {m.group(1) for m in method_assign.finditer(source)}
     if names:
         cond = re.compile(r"\b(if|elif|while)([ \t]+not)?[ \t]+(" + "|".join(map(re.escape, names)) + r")[ \t]*:")
         source = _sub(cond, lambda m: f"{m.group(1)}{m.group(2) or ''} _t({m.group(3)}):", source)

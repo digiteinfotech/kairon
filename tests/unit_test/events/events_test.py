@@ -3348,6 +3348,7 @@ class TestEventExecution:
                 status_code = 200
                 headers = {}
                 text = '{"contacts": ["9876543210", "876543212345"]}'
+                content = text.encode()
 
             return _Body()
 
@@ -3624,6 +3625,7 @@ class TestEventExecution:
                     status_code = 200
                     headers = {}
                     text = '{"contacts": ["9876543210", "876543212345"]}'
+                    content = text.encode()
 
                 return _Body()
 

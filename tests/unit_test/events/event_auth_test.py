@@ -53,6 +53,7 @@ def test_event_routes_reject_missing_and_wrong_tokens(monkeypatch):
         headers={EVENT_AUTH_HEADER: event_auth_token("another-secret")},
     )
     assert helper.json()["success"] is False
+    assert "Event authentication failed" in helper.json()["message"]
 
     open_health = client.get("/healthcheck")
     assert open_health.json()["message"] == "health check ok"
