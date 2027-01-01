@@ -2551,7 +2551,7 @@ class TestLLM:
         )
         llm_secret.save()
 
-        LLMProcessor._sparse_embedding = SparseTextEmbedding("Qdrant/bm25")
+        LLMProcessor._sparse_embedding = MagicMock(spec=SparseTextEmbedding)
 
         log_output = StringIO()
         logger.add(log_output, format="{message}")
@@ -2587,7 +2587,9 @@ class TestLLM:
         logger.add(log_output, format="{message}")
 
         LLMProcessor._sparse_embedding = None
-        LLMProcessor.load_sparse_embedding_model()
+        with patch("kairon.shared.llm.processor.SparseTextEmbedding",
+                   return_value=MagicMock(spec=SparseTextEmbedding)):
+            LLMProcessor.load_sparse_embedding_model()
 
         logger.remove()
         log_contents = log_output.getvalue()
@@ -2650,7 +2652,9 @@ class TestLLM:
         )
         llm_secret.save()
 
-        with patch("os.path.exists", return_value=True):
+        with patch("os.path.exists", return_value=True), \
+             patch("kairon.shared.llm.processor.SparseTextEmbedding",
+                   return_value=MagicMock(spec=SparseTextEmbedding)):
             LLMProcessor._sparse_embedding = None
 
             log_output = StringIO()
@@ -2687,7 +2691,9 @@ class TestLLM:
         logger.add(log_output, format="{message}")
 
         LLMProcessor._rerank_embedding = None
-        LLMProcessor.load_rerank_embedding_model()
+        with patch("kairon.shared.llm.processor.LateInteractionTextEmbedding",
+                   return_value=MagicMock(spec=LateInteractionTextEmbedding)):
+            LLMProcessor.load_rerank_embedding_model()
 
         logger.remove()
         log_contents = log_output.getvalue()
@@ -2713,7 +2719,9 @@ class TestLLM:
         )
         llm_secret.save()
 
-        with patch("os.path.exists", return_value=True):
+        with patch("os.path.exists", return_value=True), \
+             patch("kairon.shared.llm.processor.LateInteractionTextEmbedding",
+                   return_value=MagicMock(spec=LateInteractionTextEmbedding)):
             LLMProcessor._rerank_embedding = None
 
             log_output = StringIO()
