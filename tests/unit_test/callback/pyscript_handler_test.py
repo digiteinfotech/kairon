@@ -6050,10 +6050,10 @@ def test_add_schedule_job_pins_caller_identity(monkeypatch):
     assert job["args"][2]["predefined_objects"]["channel"] == "whatsapp"
 
 
-def _upsert(**kw):
+def _upsert(scroll_points=({"id": "old-id"},), **kw):
     fake = _qdrant_http()
     ok = MagicMock(is_success=True)
-    ok.json.return_value = {"result": {"points": [{"id": "old-id"}]}}
+    ok.json.return_value = {"result": {"points": list(scroll_points)}}
     fake.request.side_effect = lambda method, url, json=None, **k: (fake.calls.append((method, url, json)) or ok)
     with patch("kairon.shared.pyscript.callback_pyscript_utils.safe_httpx", fake), \
          patch("kairon.shared.utils.Utility.environment", {"vector": {"db": "http://fake-qdrant/"}}):
@@ -6064,10 +6064,31 @@ def _upsert(**kw):
 def test_upsert_embedding_plain_and_filter_reuses_id():
     pid, calls = _upsert()
     assert [c[0] for c in calls] == ["PUT"] and calls[0][1] == "http://fake-qdrant/collections/bot1_c_faq_embd/points"
+    # One existing match: reused as the new point's id, write happens, nothing left to delete.
     pid, calls = _upsert(delete_filter={"k": "v"})
-    assert pid == "old-id" and [c[1].rsplit("/", 1)[1] for c in calls] == ["scroll", "delete", "points"]
+    assert pid == "old-id" and [c[1].rsplit("/", 1)[1] for c in calls] == ["scroll", "points"]
     pid, calls = _upsert(point_id="p1", delete_first=True)
     assert pid == "p1" and calls[0][2] == {"points": ["p1"]}
+
+
+def test_upsert_embedding_writes_before_deleting_stale_matches():
+    # Two existing matches: the first id is reused for the write, the other is deleted only after
+    # that write succeeds, so a failed write never leaves both the old and new points gone.
+    pid, calls = _upsert(scroll_points=({"id": "old-id"}, {"id": "dup-id"}), delete_filter={"k": "v"})
+    assert pid == "old-id"
+    assert [c[1].rsplit("/", 1)[1] for c in calls] == ["scroll", "points", "delete"]
+    assert calls[1][1].endswith("/points") and calls[1][2]["points"][0]["id"] == "old-id"
+    assert calls[2][2] == {"points": ["dup-id"]}
+
+
+def test_upsert_embedding_raises_on_scroll_failure():
+    fake = _qdrant_http()
+    bad = MagicMock(is_success=False, text="scroll broke")
+    fake.request.side_effect = lambda method, url, json=None, **k: bad
+    with patch("kairon.shared.pyscript.callback_pyscript_utils.safe_httpx", fake), \
+         patch("kairon.shared.utils.Utility.environment", {"vector": {"db": "http://fake-qdrant/"}}):
+        with pytest.raises(Exception, match="Unable to look up existing points"):
+            CallbackScriptUtility.upsert_embedding("c", [0.1], {"a": 1}, "bot1", delete_filter={"k": "v"})
 
 
 def test_upsert_embedding_rejects_unsafe_collection():

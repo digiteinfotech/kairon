@@ -132,6 +132,7 @@ class TestActors:
 
         class _Response:
             status_code = 200
+            headers = {}
 
             def json(self):
                 return {
@@ -255,6 +256,7 @@ class TestActors:
 
         class _Response:
             status_code = 200
+            headers = {}
 
             def json(self):
                 return mock_response

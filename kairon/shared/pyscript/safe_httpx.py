@@ -78,6 +78,10 @@ def request(method, url, **kwargs):
     timeout = kwargs.pop("timeout", None) or DEFAULT_TIMEOUT
     verify = kwargs.pop("verify", True)
     cert = kwargs.pop("cert", None)
+    params = kwargs.pop("params", None)
+    if params:
+        # client.request(url, params=...) replaces the URL's own query string; requests merges the two.
+        url = httpx2.URL(url).copy_merge_params(params)
     with httpx2.Client(
         transport=_GuardTransport(verify, cert, allow),
         follow_redirects=follow,

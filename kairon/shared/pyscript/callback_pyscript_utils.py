@@ -759,17 +759,19 @@ class CallbackScriptUtility:
             return safe_httpx.request(method=method, url=url, headers=headers,
                                       _kairon_internal=safe_httpx.ALLOW_INTERNAL, **kw)
 
+        stale_ids = []
         if delete_filter:
             flt = {"must": [{"key": k, "match": {"value": v}} for k, v in delete_filter.items()]}
             scroll = _qdrant("POST", f"{base}/scroll",
-                             json={"filter": flt, "limit": 1, "with_payload": False, "with_vector": False})
-            if scroll.is_success:
-                points = scroll.json().get("result", {}).get("points", [])
-                if points:
-                    point_id = points[0]["id"]
-            resp = _qdrant("POST", f"{base}/delete", json={"filter": flt})
-            if not resp.is_success:
-                logger.warning(f"Qdrant filter-delete failed: {resp.text}")
+                             json={"filter": flt, "limit": 10_000, "with_payload": False, "with_vector": False})
+            if not scroll.is_success:
+                raise Exception(f"Unable to look up existing points: {scroll.text}")
+            points = scroll.json().get("result", {}).get("points", [])
+            if points:
+                # Reuse the first match's id; the rest are deleted only once the write below succeeds,
+                # so a failed upsert never leaves the collection with the old points gone and nothing new.
+                point_id = points[0]["id"]
+                stale_ids = [p["id"] for p in points[1:]]
         elif delete_first and point_id:
             resp = _qdrant("POST", f"{base}/delete", json={"points": [point_id]})
             if not resp.is_success:
@@ -779,6 +781,12 @@ class CallbackScriptUtility:
         resp = _qdrant("PUT", base, json={"points": [{"id": point_id, "vector": new_vector, "payload": new_payload}]})
         if not resp.is_success:
             raise Exception(f"Unable to upsert embedding: {resp.text}")
+
+        if stale_ids:
+            resp = _qdrant("POST", f"{base}/delete", json={"points": stale_ids})
+            if not resp.is_success:
+                raise Exception(f"Upserted {point_id} but failed to delete stale points {stale_ids}: {resp.text}")
+
         return point_id
 
     @staticmethod

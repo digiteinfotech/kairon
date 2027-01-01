@@ -105,6 +105,17 @@ class _Guarded(monty.ClassInstance):
     def convert_value(self, name, value):
         return wrap(value)
 
+    def call_method(self, name, args, kwargs):
+        # join (esp. how="cross") can allocate its full result before wrap() ever sees it, so this is
+        # checked before the real call runs, not just after: a row-count recheck on the result alone is
+        # too late for a single allocation already big enough to hurt the host process.
+        if name == "join" and isinstance(self.value, pl.DataFrame):
+            other = kwargs.get("other", args[0] if args else None)
+            other_height = getattr(other, "height", None)
+            if other_height is not None and self.value.height * other_height > MAX_ROWS:
+                raise ValueError(f"Join result is limited to {MAX_ROWS} rows in callback scripts")
+        return super().call_method(name, args, kwargs)
+
 
 def _rows(data):
     if data is None:
@@ -133,7 +144,14 @@ def _series(name=None, values=None, dtype=None):
 def _concat(items, how="vertical", **kwargs):
     if how not in ("vertical", "vertical_relaxed", "horizontal", "diagonal", "diagonal_relaxed"):
         raise ValueError(f"concat how={how!r} is not supported")
-    return wrap(pl.concat(list(items), how=how, **kwargs))
+    items = list(items)
+    # horizontal keeps the longest input's row count (already capped); the others sum row counts,
+    # so that sum is checked before pl.concat allocates the combined frame.
+    if how != "horizontal":
+        total = sum(getattr(item, "height", len(item) if isinstance(item, pl.Series) else 0) for item in items)
+        if total > MAX_ROWS:
+            raise ValueError(f"concat result is limited to {MAX_ROWS} rows in callback scripts")
+    return wrap(pl.concat(items, how=how, **kwargs))
 
 
 def _int_range(start, end=None, step=1, **kwargs):

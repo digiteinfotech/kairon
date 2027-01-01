@@ -2,6 +2,12 @@
 
 Differences from orjson: UTC datetimes serialize with `Z`; bytes (base64), set (array) and Decimal (string)
 serialize instead of raising TypeError. Only the four option flags below are supported.
+
+JSONDecodeError is exported for parity with orjson's API, but Monty refuses `except <name>` for any
+class not defined inside the sandbox itself ("catching classes that do not inherit from BaseException
+is not allowed"), so a script cannot write `except orjson.JSONDecodeError:`. It is still a ValueError
+(as the real orjson's is), and that subclass relationship does cross the boundary correctly, so a
+script catches a decode failure with `except ValueError:`.
 """
 import json as _json
 

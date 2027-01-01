@@ -105,7 +105,12 @@ def _rq_options(url, **kwargs):
 
 class _Client:
     def __init__(self, **kwargs):
-        pass
+        for key in kwargs:
+            if key not in ("headers", "params", "base_url"):
+                raise Exception("httpx.Client option '" + key + "' is not supported in callback scripts")
+        self._headers = kwargs.get("headers") or {}
+        self._params = kwargs.get("params") or {}
+        self._base_url = kwargs.get("base_url") or ""
 
     def __enter__(self):
         return self
@@ -113,28 +118,49 @@ class _Client:
     def __exit__(self, *args):
         return False
 
+    def _merge(self, url, kwargs):
+        if self._base_url and "://" not in url:
+            url = self._base_url.rstrip("/") + "/" + url.lstrip("/")
+        if self._headers:
+            merged = dict(self._headers)
+            merged.update(kwargs.get("headers") or {})
+            kwargs["headers"] = merged
+        if self._params:
+            merged = dict(self._params)
+            merged.update(kwargs.get("params") or {})
+            kwargs["params"] = merged
+        return url, kwargs
+
     def request(self, method, url, **kwargs):
+        url, kwargs = self._merge(url, kwargs)
         return _rq_request(method, url, **kwargs)
 
     def get(self, url, **kwargs):
+        url, kwargs = self._merge(url, kwargs)
         return _rq_request("GET", url, **kwargs)
 
     def post(self, url, **kwargs):
+        url, kwargs = self._merge(url, kwargs)
         return _rq_request("POST", url, **kwargs)
 
     def put(self, url, **kwargs):
+        url, kwargs = self._merge(url, kwargs)
         return _rq_request("PUT", url, **kwargs)
 
     def patch(self, url, **kwargs):
+        url, kwargs = self._merge(url, kwargs)
         return _rq_request("PATCH", url, **kwargs)
 
     def delete(self, url, **kwargs):
+        url, kwargs = self._merge(url, kwargs)
         return _rq_request("DELETE", url, **kwargs)
 
     def head(self, url, **kwargs):
+        url, kwargs = self._merge(url, kwargs)
         return _rq_request("HEAD", url, **kwargs)
 
     def options(self, url, **kwargs):
+        url, kwargs = self._merge(url, kwargs)
         return _rq_request("OPTIONS", url, **kwargs)
 
 def _t(r):
@@ -520,4 +546,17 @@ def run(source, objects, timeout, prelude="", analytics=False):
     except monty.MontyError as e:
         raise _error(e, source, timeout, state) from None
     # An input the script never changed keeps its host object (helpers may have mutated it through a closure).
-    return {k: objects[k] if k in inputs and v == inputs[k] else v for k, v in result.items()}
+    # `==` alone is not enough: True == 1 and 1.0 == 1, so a script reassigning a slot to a different type
+    # of the same value would be missed and the stale host object returned instead.
+    return {k: objects[k] if k in inputs and _unchanged(v, inputs[k]) else v for k, v in result.items()}
+
+
+def _unchanged(a, b):
+    """Whether a script's result `a` is indistinguishable from the original input `b`, type included."""
+    if type(a) is not type(b):
+        return False
+    if isinstance(a, dict):
+        return a.keys() == b.keys() and all(_unchanged(a[k], b[k]) for k in a)
+    if isinstance(a, (list, tuple)):
+        return len(a) == len(b) and all(_unchanged(x, y) for x, y in zip(a, b))
+    return a == b

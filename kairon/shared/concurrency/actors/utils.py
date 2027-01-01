@@ -56,7 +56,9 @@ def _request_guarded_action(method, url, saved_url, headers, body):
             method, url, headers=headers, json=body, follow_redirects=False, **extra
         )
         # Same-host hops only (guarded below), so carrying cookies is safe.
-        jar.update(getattr(response, "cookies", None) or {})
+        # extract_cookies (not update) applies Set-Cookie's own semantics, so Max-Age=0 deletions remove
+        # the cookie instead of leaving it alongside whatever update() would have merged in.
+        jar.extract_cookies(response)
         status = response.status_code
         if status not in _ACTION_REDIRECTS:
             return response
