@@ -614,12 +614,14 @@ class CallbackScriptUtility:
 
 
     @staticmethod
-    def get_embedding(text, user, llm_type, bot, model="text-embedding-3-large", invocation="callback"):
+    def get_embedding(text, user, llm_type, bot, model="text-embedding-3-large", invocation="callback",
+                     require_faq=True):
         """Embed text. The LLM secret is fetched here on the host; scripts never pass or see an api_key."""
         from kairon.shared.admin.processor import Sysadmin
         reject_unsafe_llm_type(llm_type)
         reject_unsafe_model_id(model)
-        ActionUtility.validate_faq_enabled(bot)
+        if require_faq:
+            ActionUtility.validate_faq_enabled(bot)
         kwargs = {"invocation": invocation, "model": model}
         api_key = Sysadmin.get_llm_secret(llm_type, bot).get("api_key")
         if api_key:
@@ -640,7 +642,7 @@ class CallbackScriptUtility:
         reject_unsafe_model_id(model_id)
         if operation_type == "embedding":
             embeddings = CallbackScriptUtility.get_embedding(data_list, user, llm_type, bot, model=model_id,
-                                                             invocation="analytics")
+                                                             invocation="analytics", require_faq=False)
             return {"embeddings": embeddings}
 
         # str.format on a script-supplied template can reach attributes or pad to gigabytes.
@@ -750,8 +752,12 @@ class CallbackScriptUtility:
         name = f"{bot}_{collection_name}{suffix}" if collection_name else f"{bot}{suffix}"
         base = f"{Utility.environment['vector']['db'].rstrip('/')}/collections/{urllib.parse.quote(name, safe='')}/points"
 
+        vector_key = Utility.environment['vector'].get('key')
+        headers = {"api-key": vector_key} if vector_key else {}
+
         def _qdrant(method, url, **kw):
-            return safe_httpx.request(method=method, url=url, _kairon_internal=safe_httpx.ALLOW_INTERNAL, **kw)
+            return safe_httpx.request(method=method, url=url, headers=headers,
+                                      _kairon_internal=safe_httpx.ALLOW_INTERNAL, **kw)
 
         if delete_filter:
             flt = {"must": [{"key": k, "match": {"value": v}} for k, v in delete_filter.items()]}

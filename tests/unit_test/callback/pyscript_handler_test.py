@@ -2107,6 +2107,7 @@ def test_delete_schedule_job_success(monkeypatch):
     monkeypatch.setattr(ActionUtility, "execute_http_request", mock_execute_http_request)
     monkeypatch.setattr(MongoClient, "__init__", lambda self, url: None)
     monkeypatch.setattr(MongoClient, "get_database", lambda self, name: object())
+    monkeypatch.setattr(MongoClient, "close", lambda self: None)
     monkeypatch.setattr(
         "kairon.shared.pyscript.shared_pyscript_utils.job_owned_by",
         lambda database, event_id, bot: True,
@@ -2155,6 +2156,7 @@ def test_delete_schedule_job_failure(monkeypatch):
     monkeypatch.setattr(ActionUtility, "execute_http_request", mock_execute_http_request)
     monkeypatch.setattr(MongoClient, "__init__", lambda self, url: None)
     monkeypatch.setattr(MongoClient, "get_database", lambda self, name: object())
+    monkeypatch.setattr(MongoClient, "close", lambda self: None)
     monkeypatch.setattr(
         "kairon.shared.pyscript.shared_pyscript_utils.job_owned_by",
         lambda database, event_id, bot: True,
@@ -3433,7 +3435,8 @@ def test_delete_schedule_job_in_main_pyscript(monkeypatch):
     record_job_owner(database, "e8b5a51d4c8a4e6db26e290e5d1d6f94", "test_bot")
     monkeypatch.setattr(
         "kairon.shared.pyscript.shared_pyscript_utils.MongoClient",
-        lambda url: type("Client", (), {"get_database": lambda self, name: database})(),
+        lambda url: type("Client", (), {"get_database": lambda self, name: database,
+                                        "close": lambda self: None})(),
     )
     server_url = Utility.environment["events"]["server_url"]
     http_url = f"{server_url}/api/events/e8b5a51d4c8a4e6db26e290e5d1d6f94"

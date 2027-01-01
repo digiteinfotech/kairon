@@ -834,7 +834,7 @@ class ActionUtility:
             headers = {"Content-Type": "application/json"}
             now = datetime.utcnow()
             token = Authentication.create_access_token(
-                data={"bot": bot, "iat": now, "exp": now + timedelta(minutes=5)},
+                data={"bot": bot, "iat": now, "exp": now + timedelta(minutes=5), "purpose": "pyscript"},
                 token_type=TOKEN_TYPE.DYNAMIC.value)
             headers["Authorization"] = f"Bearer {token}"
             resp = Utility.execute_http_request(

@@ -75,7 +75,8 @@ def test_delete_schedule_job_requires_owner(monkeypatch):
 
     monkeypatch.setattr(
         "kairon.shared.pyscript.shared_pyscript_utils.MongoClient",
-        lambda url: type("C", (), {"get_database": lambda self, name: database})(),
+        lambda url: type("C", (), {"get_database": lambda self, name: database,
+                                   "close": lambda self: None})(),
     )
     called = {}
 

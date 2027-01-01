@@ -95,10 +95,14 @@ async def trigger_restricted_python(payload: PyscriptPayload, request: Request):
         # The token is minted for one bot; the script must run as that bot.
         if (claims.get("bot") or "") != script_request_bot(payload.predefined_objects):
             return json({"success": False, "error": "Script authentication failed"}, status=401)
+        # Reject any other DYNAMIC token (chat-widget, client-config, etc.): only a token minted
+        # for this route (purpose=pyscript, no access-limit scoping it elsewhere) may run scripts.
+        if claims.get("purpose") != "pyscript" or claims.get("access-limit"):
+            return json({"success": False, "error": "Script authentication failed"}, status=401)
         result = CallbackUtility.main_pyscript_handler({
             "source_code": payload.source_code,
             "predefined_objects": payload.predefined_objects or {}
-        }, None)
+        }, None, bind_host_helpers=False)
         return {"success": True, **result}
     except Exception as e:
         return json({"success": False, "error": str(e)}, status=422)

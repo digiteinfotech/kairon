@@ -81,11 +81,20 @@ def _policy(value):
 
 
 def wrap(value):
-    """Make a polars result safe for the script: wrapped objects, plain containers, scalars as they are."""
+    """Make a polars result safe for the script: wrapped objects, plain containers, scalars as they are.
+
+    Rechecked here, not just at DataFrame()/Series() construction: every method result (join, concat,
+    vstack, explode, unnest, pivot, repeat_by's materialised column, ...) crosses through this function,
+    so a result that grew past the cap through an allowed op is caught the same way as an oversized input.
+    """
     if isinstance(value, (list, tuple)):
         return [wrap(v) for v in value]
     if isinstance(value, dict):
         return {k: wrap(v) for k, v in value.items()}
+    if isinstance(value, pl.DataFrame) and value.height > MAX_ROWS:
+        raise ValueError(f"DataFrame is limited to {MAX_ROWS} rows in callback scripts")
+    if isinstance(value, pl.Series) and len(value) > MAX_ROWS:
+        raise ValueError(f"Series is limited to {MAX_ROWS} rows in callback scripts")
     policy = _policy(value)
     if policy is None:
         return value

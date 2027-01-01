@@ -134,12 +134,46 @@ _FILTER_OPERATORS = frozenset({
 
 QUERY_MAX_MS = int(os.environ.get("SCRIPT_QUERY_MAX_MS", 5000))
 _MAX_REGEX_CHARS = 200
-# A quantified group that holds another quantifier, like (a+)+ or (.*)*: the classic catastrophic backtrack.
-_NESTED_QUANTIFIER = re.compile(r"\([^()]*[+*}][^()]*\)[+*{]")
+try:
+    import re._parser as _sre_parser  # Python >= 3.11
+except ImportError:
+    import sre_parse as _sre_parser  # Python <= 3.10
+_REPEAT_OPS = {_sre_parser.MAX_REPEAT, _sre_parser.MIN_REPEAT}
+
+
+def _contains_repeat_or_branch(items):
+    """Whether a quantified group's own body holds another quantifier or an alternation — the
+    structures behind catastrophic backtracking, e.g. (a+)+, (?:(a+))*, (a|a)*."""
+    for op, av in items:
+        if op in _REPEAT_OPS or op is _sre_parser.BRANCH:
+            return True
+        if op is _sre_parser.SUBPATTERN and _contains_repeat_or_branch(av[-1]):
+            return True
+    return False
+
+
+def _iter_repeat_bodies(items):
+    """Yield every quantified group's body, at any nesting depth."""
+    for op, av in items:
+        if op in _REPEAT_OPS:
+            body = av[2]
+            yield body
+            yield from _iter_repeat_bodies(body)
+        elif op is _sre_parser.SUBPATTERN:
+            yield from _iter_repeat_bodies(av[-1])
+        elif op is _sre_parser.BRANCH:
+            for branch in av[1]:
+                yield from _iter_repeat_bodies(branch)
 
 
 def _reject_regex(pattern):
-    if not isinstance(pattern, str) or len(pattern) > _MAX_REGEX_CHARS or _NESTED_QUANTIFIER.search(pattern):
+    if not isinstance(pattern, str) or len(pattern) > _MAX_REGEX_CHARS:
+        raise AppException("Regex pattern is not allowed in callback scripts")
+    try:
+        parsed = _sre_parser.parse(pattern).data
+    except re.error:
+        raise AppException("Regex pattern is not allowed in callback scripts")
+    if any(_contains_repeat_or_branch(body) for body in _iter_repeat_bodies(parsed)):
         raise AppException("Regex pattern is not allowed in callback scripts")
 
 

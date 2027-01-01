@@ -187,22 +187,24 @@ class PyscriptSharedUtility:
         reject_unsafe_event_id(event_id)
 
         logger.info(f"event: {event_id}, bot: {bot}")
-        database = MongoClient(Utility.environment['database']['url']).get_database(
-            Utility.environment["events"]["queue"]["name"]
-        )
-        if not job_owned_by(database, event_id, bot) and not adopt_legacy_job(
-                database, Utility.environment["events"]["scheduler"]["collection"], event_id, bot):
-            raise AppException("Scheduled event not found")
+        client = MongoClient(Utility.environment['database']['url'])
+        try:
+            database = client.get_database(Utility.environment["events"]["queue"]["name"])
+            if not job_owned_by(database, event_id, bot) and not adopt_legacy_job(
+                    database, Utility.environment["events"]["scheduler"]["collection"], event_id, bot):
+                raise AppException("Scheduled event not found")
 
-        event_server = Utility.environment['events']['server_url']
+            event_server = Utility.environment['events']['server_url']
 
-        http_response = ActionUtility.execute_http_request(
-            f"{event_server}/api/events/{event_id}",
-            "DELETE",
-            headers=event_auth_headers())
+            http_response = ActionUtility.execute_http_request(
+                f"{event_server}/api/events/{event_id}",
+                "DELETE",
+                headers=event_auth_headers())
 
-        if not http_response.get("success"):
-            raise AppException(http_response)
-        else:
-            logger.info(http_response)
-            drop_job_owner(database, event_id)
+            if not http_response.get("success"):
+                raise AppException(http_response)
+            else:
+                logger.info(http_response)
+                drop_job_owner(database, event_id)
+        finally:
+            client.close()

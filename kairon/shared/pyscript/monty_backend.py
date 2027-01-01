@@ -282,6 +282,31 @@ def _modules(deadline, state, analytics=False):
 
 # --- source rewrites: same line only, so error line numbers hold. Strings and comments are left alone.
 
+def _fstring_literal_spans(text, base_start):
+    """Absolute spans of an f-string token's literal text only, leaving each top-level {expr}
+    region open to rewriting. `{{`/`}}` are literal braces, not expressions."""
+    spans = []
+    i, lit_start, n = 0, 0, len(text)
+    while i < n:
+        if text[i] in "{}" and i + 1 < n and text[i + 1] == text[i]:
+            i += 2
+            continue
+        if text[i] == "{":
+            spans.append((lit_start, i))
+            depth, i = 1, i + 1
+            while i < n and depth:
+                if text[i] == "{":
+                    depth += 1
+                elif text[i] == "}":
+                    depth -= 1
+                i += 1
+            lit_start = i
+            continue
+        i += 1
+    spans.append((lit_start, n))
+    return [(base_start + s, base_start + e) for s, e in spans if e > s]
+
+
 def _protected(source):
     """Sorted (start, end) character spans of string literals and comments."""
     try:
@@ -290,10 +315,15 @@ def _protected(source):
             starts.append(starts[-1] + len(line))
         spans = []
         for tok in tokenize.generate_tokens(io.StringIO(source).readline):
-            # a pre-3.12 f-string is one STRING token whose {expressions} are code: leave it rewritable
+            start = starts[tok.start[0] - 1] + tok.start[1]
+            end = starts[tok.end[0] - 1] + tok.end[1]
+            # a pre-3.12 f-string is one STRING token whose {expressions} are code: leave those rewritable
+            is_fstring = tok.type == tokenize.STRING and "f" in re.match(r"\w*", tok.string).group(0).lower()
             if tok.type == tokenize.COMMENT or getattr(tokenize, "FSTRING_MIDDLE", -1) == tok.type or \
-                    (tok.type == tokenize.STRING and "f" not in re.match(r"\w*", tok.string).group(0).lower()):
-                spans.append((starts[tok.start[0] - 1] + tok.start[1], starts[tok.end[0] - 1] + tok.end[1]))
+                    (tok.type == tokenize.STRING and not is_fstring):
+                spans.append((start, end))
+            elif is_fstring:
+                spans.extend(_fstring_literal_spans(tok.string, start))
         return sorted(spans)
     except (tokenize.TokenError, SyntaxError, IndexError):
         return []

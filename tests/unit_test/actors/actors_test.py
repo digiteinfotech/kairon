@@ -1189,10 +1189,14 @@ def test_execute_python_route_rejects_unsigned_callers():
     payload.source_code = "x = 1"
     payload.predefined_objects = {"bot": "mine", "host_helpers": True}
 
-    def request_with(bot, token_type=TOKEN_TYPE.DYNAMIC.value, minutes=5):
+    def request_with(bot, token_type=TOKEN_TYPE.DYNAMIC.value, minutes=5, purpose="pyscript", access_limit=None):
         now = datetime.utcnow()
-        token = Authentication.create_access_token(
-            data={"bot": bot, "iat": now, "exp": now + timedelta(minutes=minutes)}, token_type=token_type)
+        data = {"bot": bot, "iat": now, "exp": now + timedelta(minutes=minutes)}
+        if purpose is not None:
+            data["purpose"] = purpose
+        if access_limit is not None:
+            data["access-limit"] = access_limit
+        token = Authentication.create_access_token(data=data, token_type=token_type)
         req = MagicMock()
         req.headers.get.return_value = (f"Bearer {token}".encode(),)
         return req
@@ -1206,6 +1210,11 @@ def test_execute_python_route_rejects_unsigned_callers():
         assert asyncio.run(trigger_restricted_python(payload, request_with("victim"))).status == 401
         assert asyncio.run(trigger_restricted_python(payload, request_with("mine", TOKEN_TYPE.LOGIN.value))).status == 401
         assert asyncio.run(trigger_restricted_python(payload, request_with("mine", minutes=-1))).status == 401
+        # a token minted for something else (chat widget, client config) must not run scripts,
+        # even with the right bot: no "purpose" claim, or one carrying an access-limit.
+        assert asyncio.run(trigger_restricted_python(payload, request_with("mine", purpose=None))).status == 401
+        assert asyncio.run(trigger_restricted_python(
+            payload, request_with("mine", access_limit=["/api/bot/.+/chat"]))).status == 401
         handler.assert_not_called()
         asyncio.run(trigger_restricted_python(payload, request_with("mine")))
         handler.assert_called_once()
