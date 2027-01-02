@@ -69,6 +69,22 @@ def test_response_truthiness_rewrite_handles_parentheses(cond):
     assert "_t(resp)" in _rewrite(f"resp = requests.get('u')\n{cond}\n    pass\n")
 
 
+def test_response_truthiness_rewrite_covers_alias_ternary_and_bool_ops():
+    from kairon.shared.pyscript.monty_backend import _rewrite
+
+    alias = _rewrite("resp = requests.get('u')\ns = resp\nif s:\n    pass\n")
+    assert "if _t(s):" in alias
+    ternary = _rewrite("resp = requests.get('u')\nx = 'yes' if resp else 'no'\n")
+    assert "if _t(resp) else" in ternary
+    assert "if resp else" not in ternary
+    either = _rewrite("resp = requests.get('u')\nx = resp or 1\n")
+    assert "(resp if _t(resp) else 1)" in either
+    both = _rewrite("resp = requests.get('u')\nx = resp and flag\n")
+    assert "(flag if _t(resp) else resp)" in both
+    # a trailing response is the value of `or`, not a condition, so it stays the object
+    assert _rewrite("resp = requests.get('u')\nx = 1 or resp\n").endswith("x = 1 or resp\n")
+
+
 def test_script_response_body_is_capped(monkeypatch):
     import httpx2
     from kairon.exceptions import AppException

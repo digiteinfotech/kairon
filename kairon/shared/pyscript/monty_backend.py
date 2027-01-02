@@ -412,23 +412,187 @@ def _rewrite(source, analytics=False):
     shims = {**_SHIM_OBJ, **(_ANALYTICS_SHIM_OBJ if analytics else {})}
     # The names requests/httpx/httpx.get are rewritten to may be aliased (`import requests as r`,
     # `from requests import get as g`); these two sets track what each script actually bound them to,
-    # so `if resp:` truthiness rewriting (below) still finds a response assigned through an alias.
+    # so response truthiness rewriting still finds a response assigned through an alias.
     resp_modules, resp_methods = {"requests", "httpx", "_rq"}, set()
     source = _sub(_IMPORT_LINE, lambda m: _import_line(m, shims, resp_modules), source)
     source = _sub(_FROM_SHIM, lambda m: _from_shim(m, shims, resp_methods), source)
     source = _sub(_UTCNOW, ".now(_tz_utc).replace(tzinfo=None)", source)
-    resp_assign = re.compile(r"^[ \t]*(\w+)[ \t]*=[ \t]*(?:" + "|".join(map(re.escape, resp_modules)) +
-                              r")\.(?:get|post|put|patch|delete|head|options|request)\(", re.M)
+    return _rewrite_truth(source, resp_modules, resp_methods)
+
+
+_HTTP_METHODS = ("get", "post", "put", "patch", "delete", "head", "options", "request")
+
+
+def _rewrite_truth(source, modules, methods):
+    """Monty ignores `__bool__`, so a `_Response` is always truthy. `_t` uses `.ok`.
+
+    Statement `if`/`elif`/`while` were the only forms rewritten before. A ternary, `or`,
+    `and`, `not`, or a later alias (`s = resp`) still took the success path on HTTP failure.
+    `resp or fallback` must stay the response object when the call succeeded.
+    """
+    try:
+        tree = ast.parse(source)
+    except SyntaxError:
+        return _rewrite_if_regex(source, modules, methods)
+    names = _response_names(tree, modules, methods)
+    if not names:
+        return source
+    try:
+        return _rewrite_truth_ast(source, tree, names)
+    except (SyntaxError, ValueError, TypeError):
+        return _rewrite_if_regex(source, modules, methods)
+
+
+def _response_call(node, modules, methods):
+    if not isinstance(node, ast.Call):
+        return False
+    func = node.func
+    if isinstance(func, ast.Attribute) and func.attr in _HTTP_METHODS and isinstance(func.value, ast.Name):
+        return func.value.id in modules
+    return isinstance(func, ast.Name) and func.id in methods
+
+
+def _response_names(tree, modules, methods):
+    """Names bound only from an HTTP call, or from a straight copy of such a name."""
+    assigns = {}
+
+    def record(target, value):
+        if isinstance(target, ast.Name) and value is not None:
+            assigns.setdefault(target.id, []).append(value)
+
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Assign):
+            for target in node.targets:
+                record(target, node.value)
+        elif isinstance(node, ast.AnnAssign):
+            record(node.target, node.value)
+        elif isinstance(node, ast.NamedExpr):
+            record(node.target, node.value)
+    names = set()
+    changed = True
+    while changed:
+        changed = False
+        for name, values in assigns.items():
+            if name in names or not values:
+                continue
+            if all(_response_call(v, modules, methods) or (isinstance(v, ast.Name) and v.id in names) for v in values):
+                names.add(name)
+                changed = True
+    return names
+
+
+def _rewrite_truth_ast(source, tree, names):
+    parents = {}
+    for node in ast.walk(tree):
+        for child in ast.iter_child_nodes(node):
+            parents[child] = node
+    lines = source.splitlines(keepends=True)
+    offsets = [0]
+    for line in lines:
+        offsets.append(offsets[-1] + len(line))
+
+    def span(node):
+        if getattr(node, "end_lineno", None) is None:
+            raise ValueError("node has no end position")
+        return offsets[node.lineno - 1] + node.col_offset, offsets[node.end_lineno - 1] + node.end_col_offset
+
+    def seg(node):
+        start, end = span(node)
+        return source[start:end]
+
+    def in_bool(node):
+        parent = parents.get(node)
+        if parent is None:
+            return False
+        if isinstance(parent, (ast.If, ast.While, ast.IfExp, ast.Assert)) and parent.test is node:
+            return True
+        if isinstance(parent, ast.UnaryOp) and isinstance(parent.op, ast.Not):
+            return True
+        if isinstance(parent, ast.comprehension) and node in parent.ifs:
+            return True
+        if isinstance(parent, ast.BoolOp) and node in parent.values and in_bool(parent):
+            return True
+        return False
+
+    def tests_response(node):
+        """Whether this expression's truth value depends on a response that is not the final `or`/`and` result."""
+        if isinstance(node, ast.Name):
+            return node.id in names
+        if isinstance(node, ast.UnaryOp) and isinstance(node.op, ast.Not):
+            return tests_response(node.operand)
+        if isinstance(node, ast.BoolOp):
+            return any(tests_response(value) for value in node.values[:-1])
+        return False
+
+    def value_boolop(node):
+        parts = [value_boolop(value) if isinstance(value, ast.BoolOp) and not in_bool(value) and tests_response(value)
+                 else seg(value) for value in node.values]
+        expr = parts[-1]
+        is_or = isinstance(node.op, ast.Or)
+        for index in range(len(node.values) - 2, -1, -1):
+            operand, left = node.values[index], parts[index]
+            if isinstance(operand, ast.Name) and operand.id in names:
+                expr = f"({left} if _t({left}) else {expr})" if is_or else f"({expr} if _t({left}) else {left})"
+                continue
+            if (isinstance(operand, ast.UnaryOp) and isinstance(operand.op, ast.Not)
+                    and isinstance(operand.operand, ast.Name) and operand.operand.id in names):
+                left = f"(not _t({operand.operand.id}))"
+            joiner = " or " if is_or else " and "
+            expr = f"({left}{joiner}{expr})"
+        return expr
+
+    replacements = []
+    consumed = set()
+    for node in ast.walk(tree):
+        if not isinstance(node, ast.BoolOp) or in_bool(node) or not tests_response(node):
+            continue
+        parent = parents.get(node)
+        if isinstance(parent, ast.BoolOp) and not in_bool(parent) and tests_response(parent):
+            continue
+        text = value_boolop(node)
+        if text == seg(node):
+            continue
+        replacements.append((*span(node), text))
+        consumed.update(id(child) for child in ast.walk(node))
+    for node in ast.walk(tree):
+        if id(node) in consumed:
+            continue
+        if isinstance(node, ast.Name) and node.id in names and in_bool(node):
+            replacements.append((*span(node), f"_t({node.id})"))
+        elif (isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id == "bool"
+              and len(node.args) == 1 and not node.keywords and isinstance(node.args[0], ast.Name)
+              and node.args[0].id in names):
+            replacements.append((*span(node), f"_t({node.args[0].id})"))
+        elif (isinstance(node, ast.NamedExpr) and in_bool(node) and isinstance(node.target, ast.Name)
+              and node.target.id in names):
+            replacements.append((*span(node), f"(({seg(node)}) and _t({node.target.id}))"))
+    if not replacements:
+        return source
+    replacements.sort()
+    chunks, cursor = [], 0
+    for start, end, text in replacements:
+        if start < cursor:
+            continue
+        chunks.append(source[cursor:start])
+        chunks.append(text)
+        cursor = end
+    chunks.append(source[cursor:])
+    return "".join(chunks)
+
+
+def _rewrite_if_regex(source, modules, methods):
+    """Statement-only fallback when the script is not valid CPython syntax."""
+    resp_assign = re.compile(r"^[ \t]*(\w+)[ \t]*=[ \t]*(?:" + "|".join(map(re.escape, modules)) +
+                              r")\.(?:" + "|".join(_HTTP_METHODS) + r")\(", re.M)
     names = {m.group(1) for m in resp_assign.finditer(source)}
-    if resp_methods:
-        method_assign = re.compile(r"^[ \t]*(\w+)[ \t]*=[ \t]*(?:" +
-                                    "|".join(map(re.escape, resp_methods)) + r")\(", re.M)
+    if methods:
+        method_assign = re.compile(r"^[ \t]*(\w+)[ \t]*=[ \t]*(?:" + "|".join(map(re.escape, methods)) + r")\(", re.M)
         names |= {m.group(1) for m in method_assign.finditer(source)}
-    if names:
-        cond = re.compile(r"\b((?:if|elif|while)(?!\w)[ \t(]*(?:not\b[ \t(]*)?)(" +
-                          "|".join(map(re.escape, names)) + r")\b([ \t)]*:)")
-        source = _sub(cond, lambda m: f"{m.group(1)}_t({m.group(2)}){m.group(3)}", source)
-    return source
+    if not names:
+        return source
+    cond = re.compile(r"\b((?:if|elif|while)(?!\w)[ \t(]*(?:not\b[ \t(]*)?)(" +
+                      "|".join(map(re.escape, names)) + r")\b([ \t)]*:)")
+    return _sub(cond, lambda m: f"{m.group(1)}_t({m.group(2)}){m.group(3)}", source)
 
 
 # --- reading the script's variables back
@@ -571,7 +735,37 @@ def run(source, objects, timeout, prelude="", analytics=False):
     # An input the script never changed keeps its host object (helpers may have mutated it through a closure).
     # `==` alone is not enough: True == 1 and 1.0 == 1, so a script reassigning a slot to a different type
     # of the same value would be missed and the stale host object returned instead.
-    return {k: objects[k] if k in inputs and _unchanged(v, inputs[k]) else v for k, v in result.items()}
+    raw = {k: objects[k] if k in inputs and _unchanged(v, inputs[k]) else v for k, v in result.items()}
+    # __kt_keep runs inside the sandbox, so the script can replace it. A frame wrapped in a list has
+    # type `list` and would pass that check, then come back as the live host object.
+    return {k: v for k, v in raw.items() if not _blocked_result(v)}
+
+
+_DROP_TYPE_NAMES = {"function", "module", "type", "builtin_function_or_method", "method"}
+_DROP_TYPE_SUFFIX = ("DataFrame", "Series", "Expr", "GroupBy", "When", "Then", "NameSpace")
+# Monty decodes a sandbox function or module to a string of this shape once it has crossed to the host.
+_OPAQUE_REPR = re.compile(r"^<(?:function \S+ at 0x[0-9a-f]+|module '[^']*')>$")
+
+
+def _live_host_object(value, seen):
+    if id(value) in seen or isinstance(value, (str, bytes, int, float, bool, type(None))):
+        return False
+    seen.add(id(value))
+    if isinstance(value, (monty.ExternalModule, ModuleType)):
+        return True
+    if isinstance(value, dict):
+        return any(_live_host_object(item, seen) for item in value.values())
+    if isinstance(value, (list, tuple, set, frozenset)):
+        return any(_live_host_object(item, seen) for item in value)
+    name = type(value).__name__
+    return (name.startswith("_") or name in _DROP_TYPE_NAMES or name.endswith(_DROP_TYPE_SUFFIX)
+            or callable(value))
+
+
+def _blocked_result(value):
+    if isinstance(value, str) and _OPAQUE_REPR.match(value):
+        return True
+    return _live_host_object(value, set())
 
 
 def _unchanged(a, b):
