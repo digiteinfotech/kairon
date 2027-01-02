@@ -85,6 +85,28 @@ def test_response_truthiness_rewrite_covers_alias_ternary_and_bool_ops():
     assert _rewrite("resp = requests.get('u')\nx = 1 or resp\n").endswith("x = 1 or resp\n")
 
 
+def test_response_truthiness_survives_reassignment_unicode_and_grouping():
+    import ast
+
+    from kairon.shared.pyscript.monty_backend import _rewrite
+
+    reused = _rewrite("resp = requests.get('u')\nif resp:\n    pass\nresp = None\n")
+    assert "if _t(resp):" in reused
+    fallback = _rewrite("resp = requests.get('u')\nx = resp or 1\nresp = None\n")
+    assert "(resp if _t(resp) else 1)" in fallback
+
+    accent = _rewrite("resp = requests.get('u')\nok = 'é' if resp else 'no'\n")
+    assert "if _t(resp) else" in accent
+    ast.parse(accent)
+    same_line = _rewrite("resp = requests.get('u')\nif 'café' and resp:\n    pass\n")
+    assert "and _t(resp):" in same_line
+    ast.parse(same_line)
+
+    grouped = _rewrite("resp = requests.get('u')\nx = (not resp) and (a or b)\n")
+    assert "((not _t(resp)) and (a or b))" in grouped
+    ast.parse(grouped)
+
+
 def test_script_response_body_is_capped(monkeypatch):
     import httpx2
     from kairon.exceptions import AppException

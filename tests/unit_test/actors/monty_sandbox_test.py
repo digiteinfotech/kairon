@@ -122,6 +122,31 @@ def test_http_failure_is_false_outside_a_statement_if(monkeypatch):
     assert out["failed"] == "fb" and out["good"] == "yes" and out["kept"] == "body"
 
 
+def test_http_truthiness_survives_reuse_unicode_and_grouping(monkeypatch):
+    from types import SimpleNamespace
+
+    from kairon.shared.pyscript import script_http
+
+    monkeypatch.setattr(script_http, "_request", lambda method, url, **kw: SimpleNamespace(
+        status_code=int(url.rsplit("/", 1)[1]), text="body", headers={}, content=b"body"))
+    out = mb.run(
+        "import requests\n"
+        "r = requests.get('http://example.com/500')\n"
+        "failed = 'yes' if r else 'no'\n"
+        "fallback = r or 'fb'\n"
+        "fallback = fallback if isinstance(fallback, str) else fallback.text\n"
+        "r = None\n"
+        "accent = requests.get('http://example.com/500')\n"
+        "seen = 'é' if accent else 'no'\n"
+        "ok = requests.get('http://example.com/200')\n"
+        "a = False\n"
+        "b = 'leak'\n"
+        "grouped = (not ok) and (a or b)\n",
+        {}, 20)
+    assert out["failed"] == "no" and out["fallback"] == "fb" and out["seen"] == "no"
+    assert out["grouped"] is False
+
+
 def test_replaced_keep_cannot_return_a_live_frame_or_module():
     blocked = (
         "def __kt_keep(v):\n"

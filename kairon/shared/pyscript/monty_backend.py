@@ -453,7 +453,11 @@ def _response_call(node, modules, methods):
 
 
 def _response_names(tree, modules, methods):
-    """Names bound only from an HTTP call, or from a straight copy of such a name."""
+    """Names that can hold an HTTP response, including after a later plain assignment.
+
+    `_t` uses `bool` for any other value, so one response assignment is enough.
+    Requiring every assignment to be a response let `r = None` after `if r` skip the check.
+    """
     assigns = {}
 
     def record(target, value):
@@ -475,10 +479,47 @@ def _response_names(tree, modules, methods):
         for name, values in assigns.items():
             if name in names or not values:
                 continue
-            if all(_response_call(v, modules, methods) or (isinstance(v, ast.Name) and v.id in names) for v in values):
+            if any(_response_call(v, modules, methods) or (isinstance(v, ast.Name) and v.id in names) for v in values):
                 names.add(name)
                 changed = True
     return names
+
+
+def _chars_for_bytes(line, byte_off):
+    """Character index of a UTF-8 byte offset on one line."""
+    if byte_off <= 0:
+        return 0
+    raw = line.encode("utf-8")
+    if byte_off >= len(raw):
+        return len(line)
+    return len(raw[:byte_off].decode("utf-8"))
+
+
+def _outer_parens(text):
+    depth = 0
+    for index, char in enumerate(text):
+        if char == "(":
+            depth += 1
+        elif char == ")":
+            depth -= 1
+            if depth == 0:
+                return index == len(text) - 1
+    return False
+
+
+def _group(text):
+    """Keep a rebuilt operand in its original grouping. A bare name or literal needs no extra parentheses."""
+    text = text.strip()
+    if text[:1] == "(" and text[-1:] == ")" and _outer_parens(text):
+        return text
+    if text.isidentifier():
+        return text
+    if len(text) >= 2 and text[0] in ("'", '"') and text[-1] == text[0]:
+        return text
+    body = text[1:] if text[:1] == "-" else text
+    if body.replace(".", "", 1).isdigit():
+        return text
+    return f"({text})"
 
 
 def _rewrite_truth_ast(source, tree, names):
@@ -494,7 +535,10 @@ def _rewrite_truth_ast(source, tree, names):
     def span(node):
         if getattr(node, "end_lineno", None) is None:
             raise ValueError("node has no end position")
-        return offsets[node.lineno - 1] + node.col_offset, offsets[node.end_lineno - 1] + node.end_col_offset
+        # col_offset is a UTF-8 byte index. The source slice is by character.
+        start = offsets[node.lineno - 1] + _chars_for_bytes(lines[node.lineno - 1], node.col_offset)
+        end = offsets[node.end_lineno - 1] + _chars_for_bytes(lines[node.end_lineno - 1], node.end_col_offset)
+        return start, end
 
     def seg(node):
         start, end = span(node)
@@ -532,13 +576,14 @@ def _rewrite_truth_ast(source, tree, names):
         for index in range(len(node.values) - 2, -1, -1):
             operand, left = node.values[index], parts[index]
             if isinstance(operand, ast.Name) and operand.id in names:
-                expr = f"({left} if _t({left}) else {expr})" if is_or else f"({expr} if _t({left}) else {left})"
+                expr = (f"({_group(left)} if _t({operand.id}) else {_group(expr)})" if is_or
+                        else f"({_group(expr)} if _t({operand.id}) else {_group(left)})")
                 continue
             if (isinstance(operand, ast.UnaryOp) and isinstance(operand.op, ast.Not)
                     and isinstance(operand.operand, ast.Name) and operand.operand.id in names):
                 left = f"(not _t({operand.operand.id}))"
             joiner = " or " if is_or else " and "
-            expr = f"({left}{joiner}{expr})"
+            expr = f"({_group(left)}{joiner}{_group(expr)})"
         return expr
 
     replacements = []
