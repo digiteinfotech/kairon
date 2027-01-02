@@ -20,6 +20,7 @@ from uuid6 import uuid7
 from kairon import Utility
 from kairon.actions.definitions.base import ActionsBase
 from kairon.events.executors.factory import ExecutorFactory
+from kairon.events.job_owner import record_job_owner, drop_job_owner
 from kairon.exceptions import AppException
 from kairon.shared.actions.data_objects import ActionServerLogs, ScheduleAction, ScheduleActionType, TriggerInfo
 from kairon.shared.request_context import get_request_id
@@ -211,9 +212,12 @@ class ActionSchedule(ActionsBase):
 
         event_server = Utility.environment['events']['server_url']
 
+        from kairon.shared.pyscript.script_auth import event_auth_headers
+
         http_response, status_code, _, _ = await ActionUtility.execute_request_async(
             f"{event_server}/api/events/dispatch/{_id}",
-            "GET")
+            "GET",
+            headers=event_auth_headers())
 
         if status_code != 200:
             raise AppException(http_response)
@@ -229,11 +233,18 @@ class ActionSchedule(ActionsBase):
         return self.__response
 
     def __save_job(self, _id, job_kwargs, next_run_time):
-        self.__client.get_database(self.__events_db).get_collection(self.__job_store_name).insert_one({
-            '_id': _id,
-            'next_run_time': self.datetime_to_utc_timestamp(next_run_time),
-            'job_state': Binary(pickle.dumps(job_kwargs, pickle.HIGHEST_PROTOCOL))
-        })
+        database = self.__client.get_database(self.__events_db)
+        # Owner first so the job can be cancelled by its bot; roll back if the insert fails.
+        record_job_owner(database, _id, self.bot)
+        try:
+            database.get_collection(self.__job_store_name).insert_one({
+                '_id': _id,
+                'next_run_time': self.datetime_to_utc_timestamp(next_run_time),
+                'job_state': Binary(pickle.dumps(job_kwargs, pickle.HIGHEST_PROTOCOL))
+            })
+        except Exception:
+            drop_job_owner(database, _id)
+            raise
 
     def datetime_to_utc_timestamp(self, timeval):
         """

@@ -825,6 +825,18 @@ class ActionUtility:
             result = lambda_response["Payload"].get('body')
         else:
             callback_url=Utility.environment['async_callback_action']['pyscript']['url']
+            from datetime import timedelta
+            from kairon.shared.auth import Authentication
+            from kairon.shared.data.constant import TOKEN_TYPE
+            from kairon.shared.pyscript.script_auth import script_request_bot
+
+            bot = script_request_bot(context)
+            headers = {"Content-Type": "application/json"}
+            now = datetime.utcnow()
+            token = Authentication.create_access_token(
+                data={"bot": bot, "iat": now, "exp": now + timedelta(minutes=5), "purpose": "pyscript"},
+                token_type=TOKEN_TYPE.DYNAMIC.value)
+            headers["Authorization"] = f"Bearer {token}"
             resp = Utility.execute_http_request(
                 "POST",
                 http_url=callback_url,
@@ -832,7 +844,7 @@ class ActionUtility:
                     "source_code": source_code,
                     "predefined_objects": context
                 },
-                headers={"Content-Type": "application/json"}
+                headers=headers,
             )
             if resp.get('statusCode') != 200:
                 raise ActionFailure(f'Pyscript evaluation failed: {resp}')

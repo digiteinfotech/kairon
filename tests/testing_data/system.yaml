@@ -30,7 +30,7 @@ storage:
     allowed_extensions: ${MAIL_CHANNEL_ALLOWED_EXTENSIONS:[".png",".jpeg",".jpg",".pdf",".docx",".xlsx",".csv",".txt",".zip"]}
 
 security:
-  secret_key: ${SECRET_KEY:"b9d01861392757c66daaf1f214268e2739a5baac935071d06e2ea71a66dc5bcd"}
+  secret_key: ${SECRET_KEY:"unit-test-only-secret-key-never-deploy-this"}
   algorithm: "HS256"
   token_expire: ${TOKEN_EXPIRE:10080}
   refresh_token_expire: ${REFRESH_TOKEN_EXPIRE:11520}

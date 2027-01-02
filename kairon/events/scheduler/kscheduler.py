@@ -14,6 +14,7 @@ from pymongo import MongoClient
 
 from kairon import Utility
 from kairon.events.executors.factory import ExecutorFactory
+from kairon.events.job_owner import drop_job_owner
 from kairon.events.scheduler.base import EventSchedulerBase
 from kairon.events.scheduler.resilient_scheduler import ResilientBackgroundScheduler
 from kairon.exceptions import AppException
@@ -33,6 +34,10 @@ def _on_job_event(event):
                        getattr(event, 'scheduled_run_time', None))
     else:
         logger.info("SCHEDULER_JOB_EXECUTED | job_id={}", event.job_id)
+    # A one-shot (DateTrigger) job is removed from the job store once it fires, regardless of outcome.
+    # Its owner row does not go with it on its own, so it is dropped here, guarded against a replacement
+    # job (same id, re-added after this one retired) by checking the job is actually gone.
+    KScheduler._release_owner_if_retired(event.job_id)
 
 
 def _revive_scheduler_thread(scheduler):
@@ -84,6 +89,14 @@ class KScheduler(EventSchedulerBase):
         job_defaults={'coalesce': True, 'misfire_grace_time': 7200})
     __scheduler.add_listener(_on_job_event, EVENT_JOB_ERROR | EVENT_JOB_MISSED | EVENT_JOB_EXECUTED)
     __watchdog = None
+
+    @staticmethod
+    def _release_owner_if_retired(event_id):
+        try:
+            if KScheduler.__scheduler.get_job(event_id, jobstore=KScheduler.__job_store_name) is None:
+                drop_job_owner(KScheduler.__client.get_database(KScheduler.__events_db), event_id)
+        except Exception as e:
+            logger.warning("Could not release owner for job {}: {}", event_id, e)
 
     @staticmethod
     def start():

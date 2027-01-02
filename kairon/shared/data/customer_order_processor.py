@@ -117,9 +117,9 @@ class CustomerOrderProcessor:
     @staticmethod
     def upsert_customer(bot: Text, sender_id: str, persona_type: Optional[str], payload: Dict) -> Dict:
         plain_id = CustomerOrderProcessor._decrypt(sender_id)
-        payload.pop("sender_id", None)
-        payload.pop("bot", None)
-        payload.pop("customer_id", None)
+        payload = dict(payload)
+        for key in ("sender_id", "bot", "customer_id", "id", "_id", "pk"):
+            payload.pop(key, None)
 
         address_list_raw = payload.pop("address_list", [])
 

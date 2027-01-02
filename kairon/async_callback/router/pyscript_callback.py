@@ -2,11 +2,12 @@ from typing import Optional
 from blacksheep import Router, Request, Response as BSResponse, json
 from loguru import logger
 
-from kairon.async_callback.auth import CallbackAuthenticator
+from kairon.async_callback.auth import AuthError, CallbackAuthenticator
 from kairon.async_callback.exceptions import CallbackException
 from kairon.async_callback.processor import CallbackProcessor
 from kairon.async_callback.utils import CallbackUtility
 from kairon.exceptions import AppException
+from kairon.shared.pyscript.script_auth import script_request_bot
 from kairon.shared.callback.data_objects import PyscriptPayload
 from kairon.shared.callback.data_objects import CallbackRequest
 
@@ -85,12 +86,23 @@ async def execute_async_action_standalone(request: Request, token: str) -> BSRes
     return await process_router_message(token, None, request.method, request)
 
 @router.post("/main_pyscript/execute-python")
-async def trigger_restricted_python(payload: PyscriptPayload):
+async def trigger_restricted_python(payload: PyscriptPayload, request: Request):
     try:
+        try:
+            claims = await CallbackAuthenticator.verify(request)
+        except AuthError as e:
+            return json({"success": False, "error": str(e)}, status=401)
+        # The token is minted for one bot; the script must run as that bot.
+        if (claims.get("bot") or "") != script_request_bot(payload.predefined_objects):
+            return json({"success": False, "error": "Script authentication failed"}, status=401)
+        # Reject any other DYNAMIC token (chat-widget, client-config, etc.): only a token minted
+        # for this route (purpose=pyscript, no access-limit scoping it elsewhere) may run scripts.
+        if claims.get("purpose") != "pyscript" or claims.get("access-limit"):
+            return json({"success": False, "error": "Script authentication failed"}, status=401)
         result = CallbackUtility.main_pyscript_handler({
             "source_code": payload.source_code,
             "predefined_objects": payload.predefined_objects or {}
-        }, None)
+        }, None, bind_host_helpers=True)
         return {"success": True, **result}
     except Exception as e:
         return json({"success": False, "error": str(e)}, status=422)

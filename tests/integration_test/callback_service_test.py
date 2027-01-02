@@ -659,6 +659,14 @@ async def test_post_callback_statechange(mock_dispatch_message):
     assert json_response == {"message": "success", "data": "state -> 3", "error_code": 0, "success": True, 'trace_id': None}
 
 
+def _script_token(bot):
+    from kairon.shared.data.constant import TOKEN_TYPE
+    now = datetime.utcnow()
+    return Authentication.create_access_token(
+        data={"bot": bot, "iat": now, "exp": now + timedelta(minutes=5), "purpose": "pyscript"},
+        token_type=TOKEN_TYPE.DYNAMIC.value)
+
+
 @pytest.mark.asyncio
 @patch("kairon.async_callback.utils.CallbackUtility.main_pyscript_handler")
 async def test_execute_python_success(mock_handler):
@@ -667,13 +675,14 @@ async def test_execute_python_success(mock_handler):
 
     payload = {
         "source_code": "bot_response=100",
-        "predefined_objects": {"x": 1}
+        "predefined_objects": {"x": 1, "bot": "mybot"}
     }
 
     # Simulate response from handler
     mock_handler.return_value = {"output": "Execution successful", "success": True}
 
-    response = await client.post("/main_pyscript/execute-python", content=JSONContent(payload))
+    response = await client.post("/main_pyscript/execute-python", content=JSONContent(payload),
+                                 headers={"Authorization": f"Bearer {_script_token('mybot')}"})
     json_response = await response.json()
     print(json_response)
 
@@ -690,13 +699,14 @@ async def test_execute_python_failure(mock_handler):
 
     payload = {
         "source_code": "raise Exception('fail')",
-        "predefined_objects": {}
+        "predefined_objects": {"bot": "mybot"}
     }
 
     # Simulate exception from handler
     mock_handler.side_effect = Exception("Restricted execution error")
     print(app.router.routes)
-    response = await client.post("/main_pyscript/execute-python", content=JSONContent(payload))
+    response = await client.post("/main_pyscript/execute-python", content=JSONContent(payload),
+                                 headers={"Authorization": f"Bearer {_script_token('mybot')}"})
     json_response = await response.json()
     print(json_response)
 

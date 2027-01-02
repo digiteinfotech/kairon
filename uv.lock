@@ -1,5 +1,5 @@
 version = 1
-revision = 3
+revision = 5
 requires-python = "==3.10.*"
 resolution-markers = [
     "sys_platform == 'linux'",
@@ -21,51 +21,6 @@ source = { registry = "https://pypi.org/simple" }
 sdist = { url = "https://files.pythonhosted.org/packages/79/c9/45ecff8055b0ce2ad2bfbf1f438b5b8605873704d50610eda05771b865a0/absl-py-1.4.0.tar.gz", hash = "sha256:d2c244d01048ba476e7c080bd2c6df5e141d211de80223460d5b3b8a2a58433d", size = 112028, upload-time = "2023-01-11T18:05:46.544Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/dd/87/de5c32fa1b1c6c3305d576e299801d8655c175ca9557019906247b994331/absl_py-1.4.0-py3-none-any.whl", hash = "sha256:0d3fe606adfa4f7db64792dd4c7aee4ee0c38ab75dfd353b7a83ed3e957fcb47", size = 126549, upload-time = "2023-01-11T18:05:44.967Z" },
-]
-
-[[package]]
-name = "accesscontrol"
-version = "7.5"
-source = { registry = "https://pypi.org/simple" }
-dependencies = [
-    { name = "acquisition" },
-    { name = "authencoding" },
-    { name = "btrees" },
-    { name = "datetime" },
-    { name = "extensionclass" },
-    { name = "persistence" },
-    { name = "restrictedpython" },
-    { name = "transaction" },
-    { name = "zexceptions" },
-    { name = "zope-component" },
-    { name = "zope-configuration" },
-    { name = "zope-deferredimport" },
-    { name = "zope-interface" },
-    { name = "zope-publisher" },
-    { name = "zope-schema" },
-    { name = "zope-security" },
-    { name = "zope-testing" },
-]
-sdist = { url = "https://files.pythonhosted.org/packages/e7/d9/62d1c82b61b271f35327ed2cf9dedc83a146604d390bc1b75ecc061a4d00/accesscontrol-7.5.tar.gz", hash = "sha256:7e4bb4e039f9bf14736d787d2c38a7204040325fe7ec813d26bb8f65f6ed78ac", size = 115506, upload-time = "2026-08-20T07:32:33.222Z" }
-wheels = [
-    { url = "https://files.pythonhosted.org/packages/95/48/b03be5d7814a2d8d5fa9d0929a3d76f0391749ec12b7e9771a26468d28fa/accesscontrol-7.5-cp310-cp310-manylinux1_i686.manylinux2014_i686.manylinux_2_17_i686.manylinux_2_5_i686.whl", hash = "sha256:8063482de32b911aeacf24a34293828932678df96fd3bf22078fbf4b6d807838", size = 192217, upload-time = "2026-08-20T07:31:47.617Z" },
-    { url = "https://files.pythonhosted.org/packages/02/03/2fcad19a8512647186300e531408fe1bbfb8d70a3ad6b71453e173c2c8c4/accesscontrol-7.5-cp310-cp310-manylinux1_x86_64.manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_5_x86_64.whl", hash = "sha256:2a1c78ff65d3aa5a4b7ed09c49fedad7e0c481025189b3b5ca637955e04d00f5", size = 195949, upload-time = "2026-08-20T07:31:49.06Z" },
-    { url = "https://files.pythonhosted.org/packages/5a/8d/819c3da081101b14593a88e1b673e5fc28098f0ddb9f3818c035bc6e69a2/accesscontrol-7.5-cp310-cp310-manylinux2014_aarch64.manylinux_2_17_aarch64.whl", hash = "sha256:440cea210ef34be6a20ad9a512f37a4df9c9afe222475a2efc990b1c8ef8997f", size = 196057, upload-time = "2026-08-20T07:31:50.387Z" },
-]
-
-[[package]]
-name = "acquisition"
-version = "6.3"
-source = { registry = "https://pypi.org/simple" }
-dependencies = [
-    { name = "extensionclass" },
-    { name = "zope-interface" },
-]
-sdist = { url = "https://files.pythonhosted.org/packages/25/43/a9be75c07cb63ee292ff5eeac6c2a501b39365add93105143a05c0b60311/acquisition-6.3.tar.gz", hash = "sha256:db7db92417b26ab164130fdeb582eb9cd2031c14c457ca8f3a496af596148e2b", size = 65752, upload-time = "2026-08-20T11:22:46.143Z" }
-wheels = [
-    { url = "https://files.pythonhosted.org/packages/6e/ac/b117a4e3408c243fbcafae78fc80aef9a5f46ec74e94493c405874ca8965/acquisition-6.3-cp310-cp310-manylinux1_i686.manylinux2014_i686.manylinux_2_17_i686.manylinux_2_5_i686.whl", hash = "sha256:ffde901bb6b3b4a8d08d4e212281ff1a7bd00cbc7a93923edd7e12b70e173fce", size = 112386, upload-time = "2026-08-20T11:22:08.319Z" },
-    { url = "https://files.pythonhosted.org/packages/b1/a5/174732571e68d372e52c344074fb33d796f7176f0e1908f527e166727d99/acquisition-6.3-cp310-cp310-manylinux1_x86_64.manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_5_x86_64.whl", hash = "sha256:cde4721aa4d279e5e867e2d4d0a82d004f66a08c982d3917545a0c0f362a44a9", size = 119410, upload-time = "2026-08-20T11:22:09.498Z" },
-    { url = "https://files.pythonhosted.org/packages/b5/3e/3d6221072cbc6d2dfd79d46982ba5559e09186c5a105a67f3c5e4949d3b9/acquisition-6.3-cp310-cp310-manylinux2014_aarch64.manylinux_2_17_aarch64.whl", hash = "sha256:7bce02bb9022106506ee488ba4f5ba0303d72a42ec5591f7026240296836be43", size = 118734, upload-time = "2026-08-20T11:22:10.563Z" },
 ]
 
 [[package]]
@@ -271,15 +226,6 @@ wheels = [
 ]
 
 [[package]]
-name = "authencoding"
-version = "6.1"
-source = { registry = "https://pypi.org/simple" }
-sdist = { url = "https://files.pythonhosted.org/packages/21/23/7656b147a0147c8c8c3b21acf6219688e3f6ba80218d2b56e63a76f5f3c2/authencoding-6.1.tar.gz", hash = "sha256:ff621bf718119d55b4794f7608b2dede37573ae7c6415c2e457e74c09d87f1e9", size = 10767, upload-time = "2026-09-17T07:09:45.563Z" }
-wheels = [
-    { url = "https://files.pythonhosted.org/packages/1a/56/6a4323de4bd1b9a0e639263663fb4c4396bab0d2f848cf6a2f8b4d6f7f4b/authencoding-6.1-py3-none-any.whl", hash = "sha256:ca375dc8ab2e4b5a9f0ffa72db0b67760452d1cfb74ea389f2efe6e3be40be8e", size = 9221, upload-time = "2026-09-17T07:09:44.158Z" },
-]
-
-[[package]]
 name = "aws-xray-sdk"
 version = "2.15.0"
 source = { registry = "https://pypi.org/simple" }
@@ -443,21 +389,6 @@ wheels = [
     { url = "https://files.pythonhosted.org/packages/e4/b7/f88eb461719259c17483484ea8456925ee057897f8e64487d76e24e5e38d/brotli-1.2.0-cp310-cp310-musllinux_1_2_aarch64.whl", hash = "sha256:81da1b229b1889f25adadc929aeb9dbc4e922bd18561b65b08dd9343cfccca84", size = 1488208, upload-time = "2025-11-05T18:38:06.613Z" },
     { url = "https://files.pythonhosted.org/packages/26/59/41bbcb983a0c48b0b8004203e74706c6b6e99a04f3c7ca6f4f41f364db50/brotli-1.2.0-cp310-cp310-musllinux_1_2_ppc64le.whl", hash = "sha256:ff09cd8c5eec3b9d02d2408db41be150d8891c5566addce57513bf546e3d6c6d", size = 1597574, upload-time = "2025-11-05T18:38:07.838Z" },
     { url = "https://files.pythonhosted.org/packages/8e/e6/8c89c3bdabbe802febb4c5c6ca224a395e97913b5df0dff11b54f23c1788/brotli-1.2.0-cp310-cp310-musllinux_1_2_x86_64.whl", hash = "sha256:a1778532b978d2536e79c05dac2d8cd857f6c55cd0c95ace5b03740824e0e2f1", size = 1492109, upload-time = "2025-11-05T18:38:08.816Z" },
-]
-
-[[package]]
-name = "btrees"
-version = "6.5"
-source = { registry = "https://pypi.org/simple" }
-dependencies = [
-    { name = "persistent" },
-    { name = "zope-interface" },
-]
-sdist = { url = "https://files.pythonhosted.org/packages/aa/f3/5fec36af213103851a897667917d72e7c9afc06c8c48e11d6724ce919a6f/btrees-6.5.tar.gz", hash = "sha256:1876cad0ebcac3f68dadcdca8018ea6cb76b334f9991a73aa85cbb0cb8fd8cf0", size = 201202, upload-time = "2026-08-20T11:48:05.407Z" }
-wheels = [
-    { url = "https://files.pythonhosted.org/packages/10/d5/17c96f377fa092f1b0713391fb67153ead972ed43cec01310a918a792751/btrees-6.5-cp310-cp310-manylinux1_i686.manylinux2014_i686.manylinux_2_17_i686.manylinux_2_5_i686.whl", hash = "sha256:5466c3724d4ccdfc712bc7ac60d9c9395d5dc62c29b5eb7b0eb9d4a8a3a4955d", size = 1288495, upload-time = "2026-08-20T11:47:18.294Z" },
-    { url = "https://files.pythonhosted.org/packages/10/e7/eae060eeaa41e258fa1c1e25ec6979ad232ce26bc850768e8b2fe237a9a0/btrees-6.5-cp310-cp310-manylinux2014_aarch64.manylinux_2_17_aarch64.whl", hash = "sha256:f4ba8b6bbb78d02f69ce37a14ee0e40f579773d83308805f94aa7880d7bae227", size = 1085868, upload-time = "2026-08-20T11:47:19.683Z" },
-    { url = "https://files.pythonhosted.org/packages/58/b1/1e877045d78e58d5fa3fa41452eed9e56c42071a601f81b07e1cace28c07/btrees-6.5-cp310-cp310-manylinux2014_x86_64.manylinux_2_17_x86_64.whl", hash = "sha256:bc4899095b5d194b9c12e596407c8cf2cb1010b1a909603ea349d21893509354", size = 1235123, upload-time = "2026-08-20T11:47:21.271Z" },
 ]
 
 [[package]]
@@ -726,19 +657,6 @@ wheels = [
 ]
 
 [[package]]
-name = "datetime"
-version = "6.0"
-source = { registry = "https://pypi.org/simple" }
-dependencies = [
-    { name = "pytz" },
-    { name = "zope-interface" },
-]
-sdist = { url = "https://files.pythonhosted.org/packages/77/32/decbfd165e9985ba9d8c2d34a39afe5aeba2fc3fe390eb6e9ef1aab98fa8/datetime-6.0.tar.gz", hash = "sha256:c1514936d2f901e10c8e08d83bf04e6c9dbd7ca4f244da94fec980980a3bc4d5", size = 64167, upload-time = "2025-11-25T08:00:34.586Z" }
-wheels = [
-    { url = "https://files.pythonhosted.org/packages/cf/7a/ea0f3e3ea74be36fc7cf54f966cde732a3de72697983cdb5646b0a4dacde/datetime-6.0-py3-none-any.whl", hash = "sha256:d19988f0657a4e72c9438344157254a8dcad6aea8cd5ae70a5d1b5a75e5dc930", size = 52637, upload-time = "2025-11-25T08:00:33.077Z" },
-]
-
-[[package]]
 name = "deepdiff"
 version = "8.6.2"
 source = { registry = "https://pypi.org/simple" }
@@ -891,17 +809,6 @@ dependencies = [
 sdist = { url = "https://files.pythonhosted.org/packages/50/79/66800aadf48771f6b62f7eb014e352e5d06856655206165d775e675a02c9/exceptiongroup-1.3.1.tar.gz", hash = "sha256:8b412432c6055b0b7d14c310000ae93352ed6754f70fa8f7c34141f91c4e3219", size = 30371, upload-time = "2025-11-21T23:01:54.787Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/8a/0e/97c33bf5009bdbac74fd2beace167cab3f978feb69cc36f1ef79360d6c4e/exceptiongroup-1.3.1-py3-none-any.whl", hash = "sha256:a7a39a3bd276781e98394987d3a5701d0c4edffb633bb7a5144577f82c773598", size = 16740, upload-time = "2025-11-21T23:01:53.443Z" },
-]
-
-[[package]]
-name = "extensionclass"
-version = "6.4"
-source = { registry = "https://pypi.org/simple" }
-sdist = { url = "https://files.pythonhosted.org/packages/5e/ff/eef4c62fe89b95dd8063c7bef09ac06978df455ac0cec1afc186fed7dc9e/extensionclass-6.4.tar.gz", hash = "sha256:111145a8d22080c65985bc5853c190d740c5c1397c2a56453d1684723243ab45", size = 36253, upload-time = "2026-08-20T11:59:01.874Z" }
-wheels = [
-    { url = "https://files.pythonhosted.org/packages/04/71/3b4dbe73ccd6cd38f2ba464fc90d3608cc453cee100193cfdb001fc5053e/extensionclass-6.4-cp310-cp310-manylinux1_i686.manylinux2014_i686.manylinux_2_17_i686.manylinux_2_5_i686.whl", hash = "sha256:b843cc1c6074e85494037412106aadd3533a7fdf365f53422382de83dacb5c59", size = 86845, upload-time = "2026-08-20T11:58:20.449Z" },
-    { url = "https://files.pythonhosted.org/packages/2b/4e/f51ede0a06f401d2ad4f97b9cb6a54488ef7357961e2e2f4b08d97697f88/extensionclass-6.4-cp310-cp310-manylinux1_x86_64.manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_5_x86_64.whl", hash = "sha256:cc5a61165214665cf87c3093954a963daa9c9fa2d035e13449487b5a6ba6a9a6", size = 90383, upload-time = "2026-08-20T11:58:21.473Z" },
-    { url = "https://files.pythonhosted.org/packages/e4/2d/5fd9ab94451bc4d1d596bd2f379b540cf4f5a40e03285891d24677918eec/extensionclass-6.4-cp310-cp310-manylinux2014_aarch64.manylinux_2_17_aarch64.whl", hash = "sha256:e371a6469318c714cc73fa63e0b30657baed8164a00ab64f8d845066a533bb14", size = 92773, upload-time = "2026-08-20T11:58:22.535Z" },
 ]
 
 [[package]]
@@ -1575,6 +1482,19 @@ wheels = [
 ]
 
 [[package]]
+name = "httpcore2"
+version = "2.14.0"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "h11" },
+    { name = "truststore" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/30/ff/b53af1b49bb2cb5fa97c92215614b173ca5c1a99ded80e2d52f15a94fa6d/httpcore2-2.14.0.tar.gz", hash = "sha256:4f57a1a8249fe6af589d935cfd456f1d13bbdcb0f0fc72af9142368fc94811d7", size = 69096, upload-time = "2026-10-18T16:29:21.898Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/02/06/a8d6a8f90d11b76d9086242b6bb0ee4b503473bfc8be34c2d5b067275c22/httpcore2-2.14.0-py3-none-any.whl", hash = "sha256:4c4f64f4b544afeb778c42c0ffb5941b29e671157e90ed3f6dc787c4bca90cd1", size = 84291, upload-time = "2026-10-18T16:29:19.743Z" },
+]
+
+[[package]]
 name = "httplib2"
 version = "0.32.0"
 source = { registry = "https://pypi.org/simple" }
@@ -1617,6 +1537,22 @@ wheels = [
 [package.optional-dependencies]
 http2 = [
     { name = "h2" },
+]
+
+[[package]]
+name = "httpx2"
+version = "2.14.0"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "anyio" },
+    { name = "httpcore2" },
+    { name = "idna" },
+    { name = "truststore" },
+    { name = "typing-extensions" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/e8/67/58353f1848b4ba568e1ec22ea1e0d8e039f0bca5fde7e2d1f07739fd83e7/httpx2-2.14.0.tar.gz", hash = "sha256:47ad61a3c40282cd8d0dc96311531f00f5bfc71a066c6fe3b36d8f63fb9e4f6e", size = 102036, upload-time = "2026-10-18T16:29:22.627Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/69/5a/469616aa8c2cbb0bb9dd67a3c18d07c01ab604cc0b236ee1c47d260c7f6e/httpx2-2.14.0-py3-none-any.whl", hash = "sha256:9d20c13a10bae1773a0be3b0f1e5beeb4bdd549bc3a2ba18efa32897c65403e4", size = 96901, upload-time = "2026-10-18T16:29:20.819Z" },
 ]
 
 [[package]]
@@ -1887,7 +1823,6 @@ name = "kairon"
 version = "0.1.0"
 source = { virtual = "." }
 dependencies = [
-    { name = "accesscontrol" },
     { name = "aiohttp-retry" },
     { name = "apscheduler" },
     { name = "bcrypt" },
@@ -1911,6 +1846,7 @@ dependencies = [
     { name = "google-cloud-translate" },
     { name = "google-generativeai" },
     { name = "googlesearch-python" },
+    { name = "httpx2" },
     { name = "huggingface-hub" },
     { name = "imap-tools" },
     { name = "jira" },
@@ -1920,6 +1856,7 @@ dependencies = [
     { name = "mongoengine" },
     { name = "mongoengine-jsonschema" },
     { name = "more-itertools" },
+    { name = "msgspec" },
     { name = "openpyxl" },
     { name = "opentelemetry-distro", extra = ["otlp"] },
     { name = "opentelemetry-instrumentation-aiohttp-client" },
@@ -1942,7 +1879,9 @@ dependencies = [
     { name = "passlib" },
     { name = "password-strength" },
     { name = "pipedrive-python-lib" },
+    { name = "polars" },
     { name = "pqdict" },
+    { name = "pydantic-monty" },
     { name = "pykka" },
     { name = "pykwalify" },
     { name = "pymupdf" },
@@ -1951,13 +1890,12 @@ dependencies = [
     { name = "python-multipart" },
     { name = "qdrant-client" },
     { name = "rasa" },
-    { name = "restrictedpython" },
+    { name = "safehttpx" },
     { name = "secure" },
     { name = "smart-config" },
     { name = "tensorflow", marker = "platform_machine == 'aarch64' or platform_machine == 'arm64'" },
     { name = "tensorflow-cpu", marker = "platform_machine == 'x86_64'" },
     { name = "tiktoken" },
-    { name = "timeout-decorator" },
     { name = "torch" },
     { name = "transformers" },
     { name = "twilio" },
@@ -1988,7 +1926,6 @@ dev = [
 
 [package.metadata]
 requires-dist = [
-    { name = "accesscontrol", specifier = ">=7.2" },
     { name = "aiohttp-retry", specifier = "==2.8.3" },
     { name = "apscheduler", specifier = "==3.9.1.post1" },
     { name = "bcrypt", specifier = "==4.3.0" },
@@ -2012,6 +1949,7 @@ requires-dist = [
     { name = "google-cloud-translate", specifier = "==3.16.0" },
     { name = "google-generativeai" },
     { name = "googlesearch-python", specifier = "==1.2.5" },
+    { name = "httpx2", specifier = "==2.14.0" },
     { name = "huggingface-hub", specifier = "==0.25.2" },
     { name = "imap-tools", specifier = "==1.7.4" },
     { name = "jira", specifier = "==3.8.0" },
@@ -2021,6 +1959,7 @@ requires-dist = [
     { name = "mongoengine", specifier = "==0.29.1" },
     { name = "mongoengine-jsonschema", specifier = "==0.1.3" },
     { name = "more-itertools" },
+    { name = "msgspec", specifier = "==0.23.0" },
     { name = "openpyxl", specifier = "==3.1.5" },
     { name = "opentelemetry-distro", extras = ["otlp"], specifier = "==0.48b0" },
     { name = "opentelemetry-instrumentation-aiohttp-client", specifier = "==0.48b0" },
@@ -2043,7 +1982,9 @@ requires-dist = [
     { name = "passlib", specifier = "==1.7.4" },
     { name = "password-strength", specifier = "==0.0.3.post2" },
     { name = "pipedrive-python-lib", specifier = "==1.2.3" },
+    { name = "polars", specifier = "==2.0.0" },
     { name = "pqdict", specifier = "==1.4.0" },
+    { name = "pydantic-monty", specifier = "==1.6.0" },
     { name = "pykka", specifier = "==3.1.1" },
     { name = "pykwalify", specifier = "==1.8.0" },
     { name = "pymupdf", specifier = "==1.25.3" },
@@ -2052,13 +1993,12 @@ requires-dist = [
     { name = "python-multipart", specifier = ">=0.0.18" },
     { name = "qdrant-client", specifier = "==1.13.3" },
     { name = "rasa", specifier = "==3.6.21" },
-    { name = "restrictedpython", specifier = ">=7.3" },
+    { name = "safehttpx", specifier = "==0.2.3" },
     { name = "secure", specifier = "==0.3.0" },
     { name = "smart-config", specifier = "==0.1.3" },
     { name = "tensorflow", marker = "platform_machine == 'aarch64' or platform_machine == 'arm64'", specifier = "==2.12.0" },
     { name = "tensorflow-cpu", marker = "platform_machine == 'x86_64'", specifier = "==2.12.0" },
     { name = "tiktoken", specifier = "==0.7.0" },
-    { name = "timeout-decorator", specifier = "==0.5.0" },
     { name = "torch", index = "https://download.pytorch.org/whl/cpu" },
     { name = "transformers", specifier = "==4.36.2" },
     { name = "twilio", specifier = ">=8.2.0" },
@@ -2441,6 +2381,20 @@ wheels = [
     { url = "https://files.pythonhosted.org/packages/19/7b/cd54f27b59dfbdc438a12361fbb6798b66d377a978f946bc9512598290e9/msgpack-1.2.3-cp310-cp310-musllinux_1_2_aarch64.whl", hash = "sha256:fcc6800daac4922960f6eeb7a0dda3dd4105e0bf7bce0e83ebc465a78cb7bdba", size = 445608, upload-time = "2026-09-29T02:31:37.65Z" },
     { url = "https://files.pythonhosted.org/packages/57/38/52bc0dc44cc9f7c2339b632f93d02f8badc78cfb0bb070f2a50a51945e53/msgpack-1.2.3-cp310-cp310-musllinux_1_2_riscv64.whl", hash = "sha256:968583e956d0427878050b371308c5f8647088732ef3e66a117dbe1192ec91e0", size = 421721, upload-time = "2026-09-29T02:31:39.151Z" },
     { url = "https://files.pythonhosted.org/packages/89/e6/451c9a42274fb2be82d8ba8b76a5219c613e20f8de1da521d10cb758a9ef/msgpack-1.2.3-cp310-cp310-musllinux_1_2_x86_64.whl", hash = "sha256:1d6bcec3dbbdb89ca385d3a73e63ceae7b841fa0d7ca7c676f1a7bfe7fb2cdb8", size = 460430, upload-time = "2026-09-29T02:31:40.843Z" },
+]
+
+[[package]]
+name = "msgspec"
+version = "0.23.0"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/7b/72/c9d89595763e54800d2c136efadfb65c8ae789bc85b8a0c890358f967667/msgspec-0.23.0.tar.gz", hash = "sha256:a0d57d3ca7734542eb6861e72d974ab051e6cf73ea6b01b263f77170593362be", size = 378550, upload-time = "2026-11-28T19:29:08.14Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/61/4d/c815ad6b70341fe6c1b81226aa70b57af2ca38d3f080bda0d811ff8b5f65/msgspec-0.23.0-cp310-cp310-manylinux2014_aarch64.manylinux_2_17_aarch64.manylinux_2_28_aarch64.whl", hash = "sha256:45dc8e7024e7e4c67a03fb0880f60c816070d079edf7117bfc5086f6faf676d8", size = 229573, upload-time = "2026-11-28T19:27:22.7Z" },
+    { url = "https://files.pythonhosted.org/packages/31/d1/dc3892e855d222abfb17dd65b2db81f59846d371fab1b6b069bf15deeb8d/msgspec-0.23.0-cp310-cp310-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl", hash = "sha256:2b878940013f711c187d346ad931e457bab39d416c33939bc24e22383c9bbfdd", size = 234722, upload-time = "2026-11-28T19:27:24.223Z" },
+    { url = "https://files.pythonhosted.org/packages/1d/8f/ece8e42d00b6282593c9353d27f936014657068e230900aba77fe7ffeb1f/msgspec-0.23.0-cp310-cp310-manylinux_2_31_riscv64.manylinux_2_39_riscv64.whl", hash = "sha256:c4df43386061dc2898fea9ad52120dabd60e4a14b1e9c7233037e9e289cb0dd9", size = 242688, upload-time = "2026-11-28T19:27:25.914Z" },
+    { url = "https://files.pythonhosted.org/packages/12/68/a66df6ea29be70a60eb70c5c70ed75758bb69f7b252e02e2e085714f0653/msgspec-0.23.0-cp310-cp310-musllinux_1_2_aarch64.whl", hash = "sha256:205ba19b98a273247068239ba6444967269f8f4a0537c2c51dd344a6b5dfc153", size = 234239, upload-time = "2026-11-28T19:27:27.176Z" },
+    { url = "https://files.pythonhosted.org/packages/7a/ff/4254880dbd2273f1826f861cc9b865601b888699941cc064c03c328736c1/msgspec-0.23.0-cp310-cp310-musllinux_1_2_riscv64.whl", hash = "sha256:b0ac263559e5d4833a1b4a201c85cf5fc5bde714ad7d999d37dee8995e8d7ce5", size = 242472, upload-time = "2026-11-28T19:27:28.45Z" },
+    { url = "https://files.pythonhosted.org/packages/30/14/aeee88b5daba05bac57e285c95f20d1fd8a7b8a5843983a1d527ad85df00/msgspec-0.23.0-cp310-cp310-musllinux_1_2_x86_64.whl", hash = "sha256:dc13f7ef9f5d80d672e9ed7aa97c787876416c1212a650a2d9ccd10bd2e9d36f", size = 237534, upload-time = "2026-11-28T19:27:29.741Z" },
 ]
 
 [[package]]
@@ -3079,37 +3033,6 @@ wheels = [
 ]
 
 [[package]]
-name = "persistence"
-version = "5.5"
-source = { registry = "https://pypi.org/simple" }
-dependencies = [
-    { name = "extensionclass" },
-    { name = "persistent" },
-]
-sdist = { url = "https://files.pythonhosted.org/packages/82/c8/f769c87556e87c6ed1a34edba4a24fba512a0dbe27416b4b1ea1caefb893/persistence-5.5.tar.gz", hash = "sha256:1d12146fd61d517f0d85cc3e832b83759dccb9671978d66336ae4c730fe65264", size = 22538, upload-time = "2026-08-20T11:25:42.359Z" }
-wheels = [
-    { url = "https://files.pythonhosted.org/packages/83/52/d742d7bbc91bc2591ad493e1a608778e906f701e2061c8df8a4037ebc5ed/persistence-5.5-cp310-cp310-manylinux1_i686.manylinux2014_i686.manylinux_2_17_i686.manylinux_2_5_i686.whl", hash = "sha256:10576b5d9a9bda35c516b8d8d2574ad9f86912a8f6134fe2d17e15001d02e73d", size = 24571, upload-time = "2026-08-20T11:25:05.094Z" },
-    { url = "https://files.pythonhosted.org/packages/ab/4f/4e8198e5d23720c4f4a0a5f3211bff523ceb27e5c5f91a6a8ee42c12374f/persistence-5.5-cp310-cp310-manylinux1_x86_64.manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_5_x86_64.whl", hash = "sha256:705f0314501aa1c4a03f5c95296d8f308d5a67f22f1d66318154429ecded2b2b", size = 24768, upload-time = "2026-08-20T11:25:06.223Z" },
-    { url = "https://files.pythonhosted.org/packages/d2/59/81205b44543685c24a31f53487280e7ae7c177ce8880e76c8bc473a1ed39/persistence-5.5-cp310-cp310-manylinux2014_aarch64.manylinux_2_17_aarch64.whl", hash = "sha256:79de764629b71d235561ad86c2a292bc80e1fb275417ea236820ca8ac1ee9b0b", size = 25468, upload-time = "2026-08-20T11:25:07.351Z" },
-]
-
-[[package]]
-name = "persistent"
-version = "6.8"
-source = { registry = "https://pypi.org/simple" }
-dependencies = [
-    { name = "cffi", marker = "platform_python_implementation == 'CPython'" },
-    { name = "zope-deferredimport" },
-    { name = "zope-interface" },
-]
-sdist = { url = "https://files.pythonhosted.org/packages/03/74/380a2f383aef6eb787a5b9c925b7f170c3e8b2e59232891e15a28404590d/persistent-6.8.tar.gz", hash = "sha256:2e7ccaa1b1ab5346be903980bf74ac301e5a7be4e6949c93cf9f2a716add8b18", size = 124146, upload-time = "2026-08-20T11:29:40.769Z" }
-wheels = [
-    { url = "https://files.pythonhosted.org/packages/3f/28/b8643376c5e74dac580e8a4746b67ef490b9283df89cef6ff9df310876d8/persistent-6.8-cp310-cp310-manylinux1_i686.manylinux2014_i686.manylinux_2_17_i686.manylinux_2_5_i686.whl", hash = "sha256:775560b96981083e2c898ff58b688c324e2e2047e100f9bbab635e8450f71c67", size = 228271, upload-time = "2026-08-20T11:28:44.395Z" },
-    { url = "https://files.pythonhosted.org/packages/99/e5/e45f1b23f1f2b190d6ec97870e2faa48950e45be79e47d6437efd3ae868c/persistent-6.8-cp310-cp310-manylinux1_x86_64.manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_5_x86_64.whl", hash = "sha256:3b99361b468b54e0ca7a427f94a4752131556102a43f6faf8e2e019782f008f9", size = 235399, upload-time = "2026-08-20T11:28:45.911Z" },
-    { url = "https://files.pythonhosted.org/packages/67/2c/f66c1c741f884dbb234f14f2391671a4e8c78ed95bd329eebd4658e0697c/persistent-6.8-cp310-cp310-manylinux2014_aarch64.manylinux_2_17_aarch64.whl", hash = "sha256:93a0c7557c2d143ec24cb6776ddb3b868ba9f30bc4f42db8e2cdbc2a2367cad0", size = 237883, upload-time = "2026-08-20T11:28:47.453Z" },
-]
-
-[[package]]
 name = "pillow"
 version = "10.4.0"
 source = { registry = "https://pypi.org/simple" }
@@ -3155,6 +3078,30 @@ source = { registry = "https://pypi.org/simple" }
 sdist = { url = "https://files.pythonhosted.org/packages/f9/e2/3e91f31a7d2b083fe6ef3fa267035b518369d9511ffab804f839851d2779/pluggy-1.6.0.tar.gz", hash = "sha256:7dcc130b76258d33b90f61b658791dede3486c3e6bfb003ee5c9bfb396dd22f3", size = 69412, upload-time = "2025-05-15T12:30:07.975Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/54/20/4d324d65cc6d9205fabedc306948156824eb9f0ee1633355a8f7ec5c66bf/pluggy-1.6.0-py3-none-any.whl", hash = "sha256:e920276dd6813095e9377c0bc5566d94c932c33b27a3e3945d8389c374dd4746", size = 20538, upload-time = "2025-05-15T12:30:06.134Z" },
+]
+
+[[package]]
+name = "polars"
+version = "2.0.0"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "polars-runtime-32" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/8e/e9/001f371ec6a1bb54893f599ceebd56e6144fed4091f09f09fec0021a9276/polars-2.0.0.tar.gz", hash = "sha256:62da109e27a19a9d36657ee25dc035c9d3f87e7bd610526fe467dc37ea7dc115", size = 778215, upload-time = "2026-10-06T11:51:29.679Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/ac/09/cc33bbd5463749c116b62c204d88bed6c02a6cb901eac7adab0d38651b07/polars-2.0.0-py3-none-any.whl", hash = "sha256:35d62f3541b7a6d4c360a2e2f07fccc0c2bcbd33b0ea51c83a25417a47a3f3ad", size = 876611, upload-time = "2026-10-06T11:44:04.327Z" },
+]
+
+[[package]]
+name = "polars-runtime-32"
+version = "2.0.0"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/34/ad/dbb6f6d7070867951532bcfe5e6a648d8777b416b18cddabc07030404e8c/polars_runtime_32-2.0.0.tar.gz", hash = "sha256:b5f9afcc742b4a67eabd2c680ff0f12eb02ede9b4bf807bffabd6dbb9a58d5c7", size = 3591339, upload-time = "2026-10-06T11:51:31.076Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/0d/0d/85e3ed90417996fc09770be91b39979074fe2978fc15b431bf8a9459760d/polars_runtime_32-2.0.0-cp310-abi3-manylinux_2_17_aarch64.manylinux2014_aarch64.whl", hash = "sha256:8b85bb42e6009acc9629afcc70a83473fd468694d6a30ffb0ab376c8dd1a0a17", size = 50417889, upload-time = "2026-10-06T11:50:20.774Z" },
+    { url = "https://files.pythonhosted.org/packages/83/88/e9fecfd49159da92f54ff2445883577a0f1bc195da53ecc9535c458d55dd/polars_runtime_32-2.0.0-cp310-abi3-manylinux_2_17_x86_64.manylinux2014_x86_64.whl", hash = "sha256:0d6ac584ea2b38913784db943879412380d92e28ab9cb88e20a77ba71ba3f911", size = 54475036, upload-time = "2026-10-06T11:50:24.411Z" },
+    { url = "https://files.pythonhosted.org/packages/48/ad/b2abf732697b21467aaaeaac0f3bf7eee0d89c59ce8125f1ed41b28a2d97/polars_runtime_32-2.0.0-cp310-abi3-musllinux_1_2_aarch64.whl", hash = "sha256:a6bf5e260e0a6f00d0f9181438fe9e45776df8c66cee9cba16e3675cc3888488", size = 50579474, upload-time = "2026-10-06T11:50:28.377Z" },
+    { url = "https://files.pythonhosted.org/packages/7f/05/304deee59a95865e1b5e9ec7b066069b49093b81b768f473d9d3b165c686/polars_runtime_32-2.0.0-cp310-abi3-musllinux_1_2_x86_64.whl", hash = "sha256:55c26eef325b6840584d91aac232e9cf3ac19e1b904594b9b54131be1edeab4d", size = 54413293, upload-time = "2026-10-06T11:50:31.828Z" },
 ]
 
 [[package]]
@@ -3345,6 +3292,54 @@ wheels = [
 [package.optional-dependencies]
 email = [
     { name = "email-validator" },
+]
+
+[[package]]
+name = "pydantic-monty"
+version = "1.6.0"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "pydantic-monty-client" },
+    { name = "pydantic-monty-runtime" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/31/2e/3f07bf276f71049d23b530c97e629839bc04db96396de156e29ea5db1723/pydantic_monty-1.6.0.tar.gz", hash = "sha256:f5401dfd0352840befb3f49d7a56be7dae3f66d7f87b0e619098f745c7d16edb", size = 8020, upload-time = "2026-11-11T17:15:44.724Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/41/c0/d4c79976e0d4271ee0da8566dc6057fba8329c71bd81897b4dcdaec3b81b/pydantic_monty-1.6.0-py3-none-any.whl", hash = "sha256:cf968bc9eccc93cf9806842a2513b815019fd5b10cb559821bfd1bedd5ae37d6", size = 7547, upload-time = "2026-11-11T17:12:21.5Z" },
+]
+
+[[package]]
+name = "pydantic-monty-client"
+version = "1.6.0"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "typing-extensions" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/31/6b/dbae3ac4772fc668f672ba16f07b545590661516422917fd604db1bea4fe/pydantic_monty_client-1.6.0.tar.gz", hash = "sha256:55661e14c9ba023bacd6473449bf5dfb89bb7eef506f2bcbd088b8efead82122", size = 3248128, upload-time = "2026-11-11T17:15:45.978Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/15/d6/ae8fadd56f1b538c32d995fa755f32e274a567f28483c6ace0ce6ddb2f28/pydantic_monty_client-1.6.0-cp310-cp310-manylinux_2_28_aarch64.whl", hash = "sha256:3af86742e3a18d89d2e8c8237ba9673f2b27263d872da7b9952116bc90d92813", size = 4615767, upload-time = "2026-11-11T17:12:26.995Z" },
+    { url = "https://files.pythonhosted.org/packages/1c/76/8b5b951a112258fe076b6dcd9ae472e7a1ab2dd93aaa46ffc87bf4260cc5/pydantic_monty_client-1.6.0-cp310-cp310-manylinux_2_28_armv7l.whl", hash = "sha256:078207f81b6318b28843bbd79b1a46719da7e396591fcacf7f503d40e2d2a2d0", size = 4297628, upload-time = "2026-11-11T17:12:28.57Z" },
+    { url = "https://files.pythonhosted.org/packages/3b/ed/50acf3b0627d3f0ebc53a9fe5bbdded0a9033d4361794662c8eb60d2b40d/pydantic_monty_client-1.6.0-cp310-cp310-manylinux_2_28_i686.whl", hash = "sha256:1536c0a5ce169ade364599ab968350e0a2eff85babfea7d2c789bee01adc7dcb", size = 4585230, upload-time = "2026-11-11T17:12:30.133Z" },
+    { url = "https://files.pythonhosted.org/packages/a8/ca/5f441be8b3d9b3de168b806259b25c255070714fb0de6aed224af54463f3/pydantic_monty_client-1.6.0-cp310-cp310-manylinux_2_28_ppc64le.whl", hash = "sha256:b17cd58269218cb642abbfd912ebe66a927c8b1ee34b68a2016e8a0f9aa260bf", size = 4826053, upload-time = "2026-11-11T17:12:31.688Z" },
+    { url = "https://files.pythonhosted.org/packages/79/5d/f9d518f35fa488d4fe72f86b473270df13f5d6ad02ee784e98f166e04ea5/pydantic_monty_client-1.6.0-cp310-cp310-manylinux_2_28_s390x.whl", hash = "sha256:c0e4759e6c81452c18e0e49c24105ce4a8745ae0761f9ca27d6fe1f246c285ed", size = 4668738, upload-time = "2026-11-11T17:12:33.232Z" },
+    { url = "https://files.pythonhosted.org/packages/2f/10/d1aaca215a7d7edd41fb480f687e6c675bf66068d39839049b29a849bab2/pydantic_monty_client-1.6.0-cp310-cp310-manylinux_2_28_x86_64.whl", hash = "sha256:6127914c39dd68ceb8c88832d6a94ec7b9e76463deb12003c49c6c9fb90ebe76", size = 4926603, upload-time = "2026-11-11T17:12:34.704Z" },
+    { url = "https://files.pythonhosted.org/packages/23/2b/6d018cb5d1b22352635f01b6724341dafbf1b1131fe6410137645ab955e0/pydantic_monty_client-1.6.0-cp310-cp310-musllinux_1_1_aarch64.whl", hash = "sha256:85ec6017df7ea23444ae06b528d5dd8ea1d37d0466ad693559e9c4e2bc7a7123", size = 4784144, upload-time = "2026-11-11T17:12:36.512Z" },
+    { url = "https://files.pythonhosted.org/packages/ad/d9/126f8ca947a5bce255e0877bfa6a0672e89a0d4fab4def5aa8461a0b6416/pydantic_monty_client-1.6.0-cp310-cp310-musllinux_1_1_x86_64.whl", hash = "sha256:2135ae839b0c62c449647b2e3b293afca363695c21bb3c79d29a91174f605535", size = 5121655, upload-time = "2026-11-11T17:12:38.115Z" },
+]
+
+[[package]]
+name = "pydantic-monty-runtime"
+version = "1.6.0"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/12/8e/d27281f56ac0de551f111e2cea33dca7b9cbe4a0708d815d2939202fbcb7/pydantic_monty_runtime-1.6.0.tar.gz", hash = "sha256:6fab4c1da3bd96c5761c53f62ffec46ac7b22b797042e4711084adf564e8d32d", size = 2811971, upload-time = "2026-11-11T17:15:47.369Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/83/30/6ef32977bcde87b84417e9a0e765f50064ed4cfd4ec3863f6efd224aef01/pydantic_monty_runtime-1.6.0-py3-none-manylinux_2_28_aarch64.whl", hash = "sha256:3b5ed9340a7c7a1d1e62ab4218f792fb7439d47f680551453cf7935207ec7abb", size = 14575252, upload-time = "2026-11-11T17:15:16.799Z" },
+    { url = "https://files.pythonhosted.org/packages/24/34/1d88e84830ab32ecf6259a8deeaa775ced10f1afac04e4da21657b829899/pydantic_monty_runtime-1.6.0-py3-none-manylinux_2_28_armv7l.whl", hash = "sha256:0d3d1dd323cf25cf7293877a5b32eec7155dd0648e2b786c22066421bd6f7fae", size = 13630935, upload-time = "2026-11-11T17:15:19.65Z" },
+    { url = "https://files.pythonhosted.org/packages/a3/26/4b00ea62fcda2973358333bc13ac16676475250f29e3a0410ae7b8d141d9/pydantic_monty_runtime-1.6.0-py3-none-manylinux_2_28_i686.whl", hash = "sha256:1515d68870adbe75aa57c9f3408854f7e281ab39c69df0fd5608ae8e42e26674", size = 13838710, upload-time = "2026-11-11T17:15:22.643Z" },
+    { url = "https://files.pythonhosted.org/packages/07/4d/e18b3b60ee6f3f614f6e80632915bd6084afb9a71d1ee2a72cf347f5b2d4/pydantic_monty_runtime-1.6.0-py3-none-manylinux_2_28_ppc64le.whl", hash = "sha256:5c853dcdc7a14a3470e78a42ef26886d9311a51051ecc947434b8265c356ee8c", size = 14214216, upload-time = "2026-11-11T17:15:25.865Z" },
+    { url = "https://files.pythonhosted.org/packages/6c/0a/8fb6608262c294002be6d8d2c099266e5546380f61f672f7839d3eaac0c5/pydantic_monty_runtime-1.6.0-py3-none-manylinux_2_28_s390x.whl", hash = "sha256:f8a24f888938d597e16329fc9642e453d1e513a2d6addc71371d39040c56b850", size = 15365818, upload-time = "2026-11-11T17:15:29.031Z" },
+    { url = "https://files.pythonhosted.org/packages/31/b0/ffccc75e32638e35f251baf45bc05357e8fdf69ee07cf1e0c7469b857b7f/pydantic_monty_runtime-1.6.0-py3-none-manylinux_2_28_x86_64.whl", hash = "sha256:f0d7d9eacbd94c7be6912fc30fbd60283fe407e4428562fa535dbb3e6ae47461", size = 15123262, upload-time = "2026-11-11T17:15:32.125Z" },
+    { url = "https://files.pythonhosted.org/packages/21/7b/ce7e59c657381c05f8deafe3eea0b8e41090e36d821906fa7bc7d90280ab/pydantic_monty_runtime-1.6.0-py3-none-musllinux_1_1_aarch64.whl", hash = "sha256:96c759090ce31880d11b2e97c5c5fc5a04c4916dea50165203d844e9ea0f4cb9", size = 12640058, upload-time = "2026-11-11T17:15:34.748Z" },
+    { url = "https://files.pythonhosted.org/packages/32/27/53a6a1fd664503630f4926a1b97342d8d4f7d06ab2cadf915ee86c44ef9e/pydantic_monty_runtime-1.6.0-py3-none-musllinux_1_1_x86_64.whl", hash = "sha256:68cb6309aa39843f19648f65cf563451212f7f5dc3f6df0b27112d07a5e77ec8", size = 13382427, upload-time = "2026-11-11T17:15:37.498Z" },
 ]
 
 [[package]]
@@ -3624,15 +3619,6 @@ dependencies = [
 sdist = { url = "https://files.pythonhosted.org/packages/fc/65/f8bae11b228647e2e2f45b63dec7448efaddb7cb51f529de1fdba69e63b5/python_engineio-4.14.0.tar.gz", hash = "sha256:eaa1e386baf9c2c7959eef7f9d9165c5ea910c5b392f5316e78d29ed073cb43d", size = 80863, upload-time = "2026-08-30T19:52:01.32Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/e5/de/07cfd386974c2a26a7bde41f2111be29bbfc92b9ea0bb76694415a4a1a78/python_engineio-4.14.0-py3-none-any.whl", hash = "sha256:9f0fe275fb7d67bfc1a632421adf22949fd4843bd9c458c004b0a89cede302a2", size = 60291, upload-time = "2026-08-30T19:51:59.776Z" },
-]
-
-[[package]]
-name = "python-gettext"
-version = "5.0"
-source = { registry = "https://pypi.org/simple" }
-sdist = { url = "https://files.pythonhosted.org/packages/f6/c8/85df0d3956bebdbaff936df47a5705be9e0b42404589a07065a39c8324e5/python-gettext-5.0.tar.gz", hash = "sha256:869af1ea45e3dab6180557259824c2a62f1800e1286226af912431fe75c5084c", size = 9879, upload-time = "2023-03-30T06:24:37.991Z" }
-wheels = [
-    { url = "https://files.pythonhosted.org/packages/0d/e7/70b80ec3480b9c453366a396e31eaa2f00b5a6824e1600d23f796e848b6b/python_gettext-5.0-py3-none-any.whl", hash = "sha256:083d4c72c5e72a6bd83b0570770792b9a1e572d8ab3e9cba554e0cd4781aa84a", size = 13086, upload-time = "2023-03-30T06:24:36.274Z" },
 ]
 
 [[package]]
@@ -3960,15 +3946,6 @@ wheels = [
 ]
 
 [[package]]
-name = "restrictedpython"
-version = "8.5"
-source = { registry = "https://pypi.org/simple" }
-sdist = { url = "https://files.pythonhosted.org/packages/7c/3b/8e41f7cfabbb30b1013ebc7484303d6c87da2906ec432d69dea11d2f7d75/restrictedpython-8.5.tar.gz", hash = "sha256:4ed1269dbe3caa88db650d1af325198a952aeb1451eca05df0cfa65db4466215", size = 455879, upload-time = "2026-08-19T07:02:10.934Z" }
-wheels = [
-    { url = "https://files.pythonhosted.org/packages/58/57/16ce3c721f5a33317e4110575d5c9976c0c45f7fd96ca2e0adeab06e6026/restrictedpython-8.5-py3-none-any.whl", hash = "sha256:6c70e0a3af13e830d37225788cdc8ab5804a8df4b500c135086eaef34b5c01e0", size = 30962, upload-time = "2026-08-19T07:02:09.553Z" },
-]
-
-[[package]]
 name = "rfc3339-validator"
 version = "0.1.4"
 source = { registry = "https://pypi.org/simple" }
@@ -4050,6 +4027,18 @@ dependencies = [
 sdist = { url = "https://files.pythonhosted.org/packages/76/43/35e4d8aa320bffe8287fe8f65f578fa2d2db0a64212f0e710dce58267854/s3transfer-0.19.2.tar.gz", hash = "sha256:ba0309fd86be3c27dbf78cdd813c13c5e1df16e5874b99d2535ebbdfb9892993", size = 165592, upload-time = "2026-07-22T19:30:44.432Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/bc/e7/5c595c75e9f41a44f30e526eda465ea0b4eec93470e074e4a111b253f13a/s3transfer-0.19.2-py3-none-any.whl", hash = "sha256:d8168eccca828cbb2cd573675333f3bddd254313a9c42494b84c76b539e8ba25", size = 90216, upload-time = "2026-07-22T19:30:43.251Z" },
+]
+
+[[package]]
+name = "safehttpx"
+version = "0.2.3"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "httpx2" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/81/7b/e0f1f021e4dcef6f285cdc0dee279945367c7fbf5f21bd420d6b30525423/safehttpx-0.2.3.tar.gz", hash = "sha256:dbb6762d69a5b0aa5f06e09330c8616e629af285967e67826ca40657c4ee9fb7", size = 16254, upload-time = "2026-12-17T19:38:41.072Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/2c/04/2e57727dccb0b15ab1446dcbca6bca6ca3fa3b1c74020661b45eb178f784/safehttpx-0.2.3-py3-none-any.whl", hash = "sha256:83a316b789f9d29f2b17b3df4d2eeb5305120f1c8030ce99ac5cd70da4cce642", size = 12054, upload-time = "2026-12-17T19:38:40.158Z" },
 ]
 
 [[package]]
@@ -4400,28 +4389,7 @@ name = "tensorflow"
 version = "2.12.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
-    { name = "absl-py" },
-    { name = "astunparse" },
-    { name = "flatbuffers" },
-    { name = "gast" },
-    { name = "google-pasta" },
-    { name = "grpcio" },
-    { name = "h5py" },
-    { name = "jax" },
-    { name = "keras" },
-    { name = "libclang" },
-    { name = "numpy" },
-    { name = "opt-einsum" },
-    { name = "packaging" },
-    { name = "protobuf" },
-    { name = "setuptools" },
-    { name = "six" },
-    { name = "tensorboard" },
-    { name = "tensorflow-estimator" },
-    { name = "tensorflow-io-gcs-filesystem" },
-    { name = "termcolor" },
-    { name = "typing-extensions" },
-    { name = "wrapt" },
+    { name = "tensorflow-cpu-aws" },
 ]
 wheels = [
     { url = "https://files.pythonhosted.org/packages/2f/75/509a91d5c8185cde7dc2bb18ddb4e28fc8d8b904b33104248f54dfdafb61/tensorflow-2.12.0-cp310-cp310-manylinux_2_17_aarch64.manylinux2014_aarch64.whl", hash = "sha256:c5193ddb3bb5120cb445279beb08ed9e74a85a4eeb2485550d6fb707a89d9a88", size = 1938, upload-time = "2023-03-22T21:50:55.151Z" },
@@ -4449,6 +4417,7 @@ dependencies = [
     { name = "setuptools" },
     { name = "six" },
     { name = "tensorboard" },
+    { name = "tensorflow-cpu-aws", marker = "python_version < '0'" },
     { name = "tensorflow-estimator" },
     { name = "tensorflow-io-gcs-filesystem" },
     { name = "termcolor" },
@@ -4575,12 +4544,6 @@ wheels = [
 ]
 
 [[package]]
-name = "timeout-decorator"
-version = "0.5.0"
-source = { registry = "https://pypi.org/simple" }
-sdist = { url = "https://files.pythonhosted.org/packages/80/f8/0802dd14c58b5d3d72bb9caa4315535f58787a1dc50b81bbbcaaa15451be/timeout-decorator-0.5.0.tar.gz", hash = "sha256:6a2f2f58db1c5b24a2cc79de6345760377ad8bdc13813f5265f6c3e63d16b3d7", size = 4754, upload-time = "2020-11-15T00:53:06.506Z" }
-
-[[package]]
 name = "tokenizers"
 version = "0.15.2"
 source = { registry = "https://pypi.org/simple" }
@@ -4660,18 +4623,6 @@ wheels = [
 ]
 
 [[package]]
-name = "transaction"
-version = "5.1"
-source = { registry = "https://pypi.org/simple" }
-dependencies = [
-    { name = "zope-interface" },
-]
-sdist = { url = "https://files.pythonhosted.org/packages/0e/d9/df20286b7d3073d1b26e5267ffc43fc07e90550b7d2d71d2cc7c1ca8852a/transaction-5.1.tar.gz", hash = "sha256:f6ca8639a3e54f6991de0d9c0983a7cd91acb21a825cb544c168269be956bd41", size = 70013, upload-time = "2026-03-17T07:47:00.54Z" }
-wheels = [
-    { url = "https://files.pythonhosted.org/packages/53/c4/6fc6a256e4873fdc1daf34fb6a6ff4d7f9dac49505a7004f5cac3a485cfc/transaction-5.1-py3-none-any.whl", hash = "sha256:05aa77c4543cec8b541565ad8b304857490878605ed727851bc5a531b9060789", size = 46386, upload-time = "2026-03-17T07:46:59.05Z" },
-]
-
-[[package]]
 name = "transformers"
 version = "4.36.2"
 source = { registry = "https://pypi.org/simple" }
@@ -4690,6 +4641,15 @@ dependencies = [
 sdist = { url = "https://files.pythonhosted.org/packages/f5/49/eb90797a0efaa0ba66ae0cb6047f8b9daca9f8764cff3bd1068d8be5e997/transformers-4.36.2.tar.gz", hash = "sha256:d8068e897e47793281501e547d2bbdfc5b8556409c2cb6c3d9e2ca77d4c0b4ec", size = 7112436, upload-time = "2023-12-18T18:24:45.132Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/20/0a/739426a81f7635b422fbe6cb8d1d99d1235579a6ac8024c13d743efa6847/transformers-4.36.2-py3-none-any.whl", hash = "sha256:462066c4f74ee52516f12890dcc9ec71d1a5e97998db621668455117a54330f6", size = 8218893, upload-time = "2023-12-18T18:24:40.021Z" },
+]
+
+[[package]]
+name = "truststore"
+version = "0.10.5"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/ee/9f/c5201d42a484c061e528825fc8e2d565f5abd50a4ced6fb7d29c4ec99b2b/truststore-0.10.5.tar.gz", hash = "sha256:30d36967ccaded5cbb38d602c433f53600036c79d502f4533a49b60a03bbefcd", size = 28091, upload-time = "2026-10-12T22:27:31.808Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/51/e9/3a7820be2bb0fe53b6bc9c3be26d3d1158004e4c3ab953aa6840b955b1e9/truststore-0.10.5-py3-none-any.whl", hash = "sha256:9aaaedaefaf06d8b206278cf8b5012bc897f485a874503501e12d776df78951c", size = 19017, upload-time = "2026-10-12T22:27:30.377Z" },
 ]
 
 [[package]]
@@ -5000,104 +4960,12 @@ dependencies = [
 sdist = { url = "https://files.pythonhosted.org/packages/23/e6/a1be40176ea5296e570b89fbe6f0cfeea235c9aeb84611414a0d7af572b2/zenpy-2.0.50.tar.gz", hash = "sha256:183ae9dea7ec3df41cdebefc190f1244a19d4b57e42919974ab474374cc954fb", size = 99541, upload-time = "2024-08-20T20:29:53.731Z" }
 
 [[package]]
-name = "zexceptions"
-version = "6.0"
-source = { registry = "https://pypi.org/simple" }
-dependencies = [
-    { name = "setuptools" },
-    { name = "zope-interface" },
-    { name = "zope-publisher" },
-    { name = "zope-security" },
-]
-sdist = { url = "https://files.pythonhosted.org/packages/56/2b/66ad455cbf26e6486bfb00bfa9d854531e02b96402e59500d852693b1884/zexceptions-6.0.tar.gz", hash = "sha256:2785efab97362e57fa9e394a15c31a2e481b08fa953417d34f09eb1edc201242", size = 16204, upload-time = "2026-02-19T12:12:15.426Z" }
-wheels = [
-    { url = "https://files.pythonhosted.org/packages/31/14/af60daea8dee4a65a2e380885813a726917c9b8295ab08ca86ad5f6ed13a/zexceptions-6.0-py3-none-any.whl", hash = "sha256:37a91f7efe5b585e6bc5ce8f649cfad8575ace44b2d352a9538153c305081ea8", size = 17139, upload-time = "2026-02-19T12:12:14.249Z" },
-]
-
-[[package]]
 name = "zipp"
 version = "4.1.0"
 source = { registry = "https://pypi.org/simple" }
 sdist = { url = "https://files.pythonhosted.org/packages/b9/d8/eab98a517c14134c0b2eb4e2387bc5f457334293ec5d2dd3857ec2966802/zipp-4.1.0.tar.gz", hash = "sha256:4cb57381f544315db7688e976e922a2b18cdb513d21cc194eb42232ba2a3e602", size = 26214, upload-time = "2026-05-18T20:08:57.967Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/3a/13/547360d81e6d88d58492968ffda9f9542854f11310ee556fef14260cc886/zipp-4.1.0-py3-none-any.whl", hash = "sha256:25ad4e16390cd314347dd8f1de67a2ac538ae658ed4ab9db16029c07c188e97f", size = 10238, upload-time = "2026-05-18T20:08:57.045Z" },
-]
-
-[[package]]
-name = "zope-browser"
-version = "4.0"
-source = { registry = "https://pypi.org/simple" }
-dependencies = [
-    { name = "setuptools" },
-    { name = "zope-interface" },
-]
-sdist = { url = "https://files.pythonhosted.org/packages/e5/38/3e3a9532c243e1b5bdfa2f784cd6e3611457789d652a8be170bbadedcd94/zope_browser-4.0.tar.gz", hash = "sha256:7e5968051c776a37c412584c994468c5ff480e15af7961bf96232c85df1ad263", size = 16441, upload-time = "2025-09-12T06:55:47.644Z" }
-wheels = [
-    { url = "https://files.pythonhosted.org/packages/29/38/9920bd3d90913ba2db2364dc1e1c2d8e88431001baed270bb4c026e51a74/zope_browser-4.0-py3-none-any.whl", hash = "sha256:9012678ceeedc516065a8e61139117caf2b41434c05661cc3428d82f969f4599", size = 7123, upload-time = "2025-09-12T06:55:46.724Z" },
-]
-
-[[package]]
-name = "zope-component"
-version = "7.1"
-source = { registry = "https://pypi.org/simple" }
-dependencies = [
-    { name = "zope-event" },
-    { name = "zope-hookable" },
-    { name = "zope-interface" },
-]
-sdist = { url = "https://files.pythonhosted.org/packages/22/35/560710ec5bc83b1a8ccb856f82c33da4a6db4f78d2b95190e4cac2fea6ea/zope_component-7.1.tar.gz", hash = "sha256:1b3e06647a8bd3c071c6bc9b80d708ded120bce981185c2db5647fd9a0d5279d", size = 91153, upload-time = "2026-02-03T06:44:57.31Z" }
-wheels = [
-    { url = "https://files.pythonhosted.org/packages/af/15/e0f7985013bff911554bba14d073eca455b3ce6255105b6179601da93435/zope_component-7.1-py3-none-any.whl", hash = "sha256:70587c31944f43312834cbe2f489aa304ebf8c90c80be7a866c3eb1260d13e83", size = 68119, upload-time = "2026-02-03T06:44:55.842Z" },
-]
-
-[[package]]
-name = "zope-configuration"
-version = "7.1"
-source = { registry = "https://pypi.org/simple" }
-dependencies = [
-    { name = "zope-i18nmessageid" },
-    { name = "zope-interface" },
-    { name = "zope-schema" },
-]
-sdist = { url = "https://files.pythonhosted.org/packages/a6/b1/7f7205c108f197a6f1fd4b9c0a02646722f7d2848a262362bfa55c3885bc/zope_configuration-7.1.tar.gz", hash = "sha256:5af51cefb4dcc66053e54cfece38483fb593a81be1010c38587dba91c9d154ac", size = 84561, upload-time = "2026-04-10T06:07:50.329Z" }
-wheels = [
-    { url = "https://files.pythonhosted.org/packages/7e/54/fb0c0519d6d650093655f0aff585976078dc21d92d500a01ba872c8318c9/zope_configuration-7.1-py3-none-any.whl", hash = "sha256:c139dfebe6f686a7f8c42269e5cb0ce31ed8808e056e5cc21eb595625b5fdf05", size = 78591, upload-time = "2026-04-10T06:07:48.723Z" },
-]
-
-[[package]]
-name = "zope-contenttype"
-version = "6.0"
-source = { registry = "https://pypi.org/simple" }
-dependencies = [
-    { name = "setuptools" },
-]
-sdist = { url = "https://files.pythonhosted.org/packages/ab/6e/b37aaa7c02f580e0e68a8191340b56a16f9a733219f73fd2f2bfb7cb792e/zope_contenttype-6.0.tar.gz", hash = "sha256:fce58a333d9b94a128dda8ceda475c976d13a1af8a3b123b6c768eafe1e92f63", size = 21864, upload-time = "2025-09-12T07:02:29.184Z" }
-wheels = [
-    { url = "https://files.pythonhosted.org/packages/12/be/3e263fd3ca5a685e764ad1f7ef440ff55933ca176b3c350e3bdf45e9a901/zope_contenttype-6.0-py3-none-any.whl", hash = "sha256:97e992fa4b5a9c722cc4720eceabc624c0a79e8c17952bd3ddb8f7a3d6394a3a", size = 13891, upload-time = "2025-09-12T07:02:27.823Z" },
-]
-
-[[package]]
-name = "zope-deferredimport"
-version = "6.1.1"
-source = { registry = "https://pypi.org/simple" }
-dependencies = [
-    { name = "zope-proxy" },
-]
-sdist = { url = "https://files.pythonhosted.org/packages/d0/b1/218e3d3098602710bfe4e128860d783e5e9ce757ff8de922beb578bd541b/zope_deferredimport-6.1.1.tar.gz", hash = "sha256:959052d3f5e05c4c7854b88716971985e0b1b44a5c0163e12d9a0b90e4e3b6cc", size = 20833, upload-time = "2026-02-16T07:53:18.368Z" }
-wheels = [
-    { url = "https://files.pythonhosted.org/packages/4a/e5/36c4eea224dcec773841fd9487c4717430b669e9122067c9cc33db195612/zope_deferredimport-6.1.1-py3-none-any.whl", hash = "sha256:833c775c927242638a54aa15c6d59e75b8f5091d44bf909fa90bf6e28aec6641", size = 9590, upload-time = "2026-02-16T07:53:17.181Z" },
-]
-
-[[package]]
-name = "zope-deprecation"
-version = "6.0"
-source = { registry = "https://pypi.org/simple" }
-dependencies = [
-    { name = "setuptools" },
-]
-sdist = { url = "https://files.pythonhosted.org/packages/56/05/8eaa04876e1fde656f1bfd8f62a4140d7ac23bcf16db67dd4036698dae1f/zope_deprecation-6.0.tar.gz", hash = "sha256:18727ebda8e63a6d4bd28a290e8b46852e9f14473debb5cc40a0a2dccfadf15f", size = 24480, upload-time = "2025-09-12T07:06:06.779Z" }
-wheels = [
-    { url = "https://files.pythonhosted.org/packages/e9/ed/da7f8b1c73caf989a0ff7096cc73c59e6c36f35a8f967c51104098602e2d/zope_deprecation-6.0-py3-none-any.whl", hash = "sha256:ff72d51c88b516b9ddf2cfb826381cc49f99a6a89b7d35c97faca7bee3b46da6", size = 9512, upload-time = "2025-09-12T07:06:05.847Z" },
 ]
 
 [[package]]
@@ -5110,62 +4978,6 @@ wheels = [
 ]
 
 [[package]]
-name = "zope-exceptions"
-version = "6.0"
-source = { registry = "https://pypi.org/simple" }
-dependencies = [
-    { name = "setuptools" },
-    { name = "zope-interface" },
-]
-sdist = { url = "https://files.pythonhosted.org/packages/c5/76/d5eeee7ae13ad4ee3f12fef52bdffcee28c55de2f0e09170fe09f583b1f7/zope_exceptions-6.0.tar.gz", hash = "sha256:0ac0e078ecdd8acb5da231c39fc6454bdf3249216fd1c06d0578bf8ea6bf3299", size = 32036, upload-time = "2025-09-12T07:11:32.13Z" }
-wheels = [
-    { url = "https://files.pythonhosted.org/packages/8c/a6/fbe68c2c9e2f42b231364ed0b34a8d8ba8b216eb5dc91fe9fa5345099691/zope_exceptions-6.0-py3-none-any.whl", hash = "sha256:bc31943c9f849d86d258564f36c6601dcc05ba665abd04d4c5c5dabed72708e5", size = 19427, upload-time = "2025-09-12T07:11:30.643Z" },
-]
-
-[[package]]
-name = "zope-hookable"
-version = "8.3"
-source = { registry = "https://pypi.org/simple" }
-sdist = { url = "https://files.pythonhosted.org/packages/e3/88/c1713873421d651ce1ad6070e44ec805975309c7dc2bb85c4f3dcb5b805c/zope_hookable-8.3.tar.gz", hash = "sha256:a05c9f8a4b3f21184cc423dad6116342c1c59818eeb1e4cbdf841f4243952d4f", size = 20679, upload-time = "2026-08-20T11:31:59.965Z" }
-wheels = [
-    { url = "https://files.pythonhosted.org/packages/52/85/46c9dbc804ddf7eb1cd5f66e62aca5da157aaf510e96886e6517ff4230c1/zope_hookable-8.3-cp310-cp310-manylinux1_i686.manylinux2014_i686.manylinux_2_17_i686.manylinux_2_5_i686.whl", hash = "sha256:ecd76f990ac4c8e7e8cc82c388bc23db3c895b939220396faa43738057fbfa17", size = 23854, upload-time = "2026-08-20T11:31:12.779Z" },
-    { url = "https://files.pythonhosted.org/packages/ac/45/b4ed6e00ee73ca55ba10886a1b3958fc4994519cbf77c1df166c5c93978f/zope_hookable-8.3-cp310-cp310-manylinux1_x86_64.manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_5_x86_64.whl", hash = "sha256:daaa49660b17517e9768a8c6103c40727c1c2ca0adbc10923a55a93f16d43e9c", size = 24641, upload-time = "2026-08-20T11:31:14.019Z" },
-    { url = "https://files.pythonhosted.org/packages/2f/33/58f52edd0c81c151495294d3cfa5718ee7d13d87706fcaf452916138a7ff/zope_hookable-8.3-cp310-cp310-manylinux2014_aarch64.manylinux_2_17_aarch64.whl", hash = "sha256:60979ca180a09ebd150d82fd64e00e9b6788c2266669e0c34af97ae1a99c0723", size = 25210, upload-time = "2026-08-20T11:31:15.413Z" },
-]
-
-[[package]]
-name = "zope-i18n"
-version = "6.0"
-source = { registry = "https://pypi.org/simple" }
-dependencies = [
-    { name = "python-gettext" },
-    { name = "pytz" },
-    { name = "setuptools" },
-    { name = "zope-component" },
-    { name = "zope-deprecation" },
-    { name = "zope-i18nmessageid" },
-    { name = "zope-schema" },
-]
-sdist = { url = "https://files.pythonhosted.org/packages/7a/7f/08d770b4a457c8d21b9db3639f8e4f5b378be09e1b2714658791c96f0731/zope_i18n-6.0.tar.gz", hash = "sha256:93bd26a20c931cd5ac14c5f36fc3f62e4a98b37bb7ac7cc5e646cba34dac7dc8", size = 620324, upload-time = "2025-09-12T07:15:21.83Z" }
-wheels = [
-    { url = "https://files.pythonhosted.org/packages/be/31/33c518dc71d3bb1cec1c66d2107cee9fb94fba9ccc9b011949dc9dbe9bcc/zope_i18n-6.0-py3-none-any.whl", hash = "sha256:d5ccf2a1eade00fd9b7fc272540f34dec88594f76e0265b1bd98287c79ee6285", size = 798667, upload-time = "2025-09-12T07:15:20.105Z" },
-]
-
-[[package]]
-name = "zope-i18nmessageid"
-version = "8.3"
-source = { registry = "https://pypi.org/simple" }
-dependencies = [
-    { name = "zope-interface" },
-]
-sdist = { url = "https://files.pythonhosted.org/packages/03/56/05e43d7a86e8b10ef79c05ef3eb6b0e593219b3977ee85a72d4f5dcb3469/zope_i18nmessageid-8.3.tar.gz", hash = "sha256:7f7243a114fdb06a2a97dcf6b16c7b1f99168827a5e7ee09ebcd210c76745dee", size = 26850, upload-time = "2026-08-20T11:18:36.9Z" }
-wheels = [
-    { url = "https://files.pythonhosted.org/packages/ae/aa/d63cdf2a13f02f2bc80ae830826002ed1eb8483c48a3dcfe7aed4e92f080/zope_i18nmessageid-8.3-cp310-cp310-manylinux1_i686.manylinux2014_i686.manylinux_2_17_i686.manylinux_2_5_i686.whl", hash = "sha256:1ab36a8c29d2dab6c7c5c0afb3637eecdc5cacece15d24cc26314cf348b83ebd", size = 30076, upload-time = "2026-08-20T11:17:48.508Z" },
-    { url = "https://files.pythonhosted.org/packages/6f/7a/31473fdb75064bd17faf3464c9d3118a605c2bafacb1df91aeabb4df7194/zope_i18nmessageid-8.3-cp310-cp310-manylinux1_x86_64.manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_5_x86_64.whl", hash = "sha256:8968bc0d0f3d034cbe26bb20e94898a1c32f64f0da354193ae659406110c0b16", size = 30939, upload-time = "2026-08-20T11:17:50.244Z" },
-    { url = "https://files.pythonhosted.org/packages/30/a4/cf6ee2a2dc3f6f1a1fcc50a759cbb22406570a6f228077019b51234c626a/zope_i18nmessageid-8.3-cp310-cp310-manylinux2014_aarch64.manylinux_2_17_aarch64.whl", hash = "sha256:e5ad95c4ab0c5bdd659b3fc3e69bcff04b36a65fe422e312a2ef04e11bf1f83f", size = 31505, upload-time = "2026-08-20T11:17:51.663Z" },
-]
-
-[[package]]
 name = "zope-interface"
 version = "8.6"
 source = { registry = "https://pypi.org/simple" }
@@ -5174,97 +4986,4 @@ wheels = [
     { url = "https://files.pythonhosted.org/packages/65/7a/80fa8eb011bf78b72438a0ea0f672efe97ac5c9e9ff07d3304143ef5d611/zope_interface-8.6-cp310-cp310-manylinux1_i686.manylinux2014_i686.manylinux_2_17_i686.manylinux_2_5_i686.whl", hash = "sha256:3e0383361da2793ea332e2d12b753a32ac57b3b89c8c3a9c6dd04374ae142c0f", size = 254894, upload-time = "2026-08-20T11:16:56.063Z" },
     { url = "https://files.pythonhosted.org/packages/2e/02/c82afe287924ddcbc78fd2f4646f16e3ba9d03bf3f5e1ea4bedce711de3c/zope_interface-8.6-cp310-cp310-manylinux1_x86_64.manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_5_x86_64.whl", hash = "sha256:6df4bd16923d247c34e12dc394dab20d99d96aa2e15a6b163c2dda1dd582fff6", size = 259828, upload-time = "2026-08-20T11:16:57.979Z" },
     { url = "https://files.pythonhosted.org/packages/00/9c/53361a3cbf7ae2529d69a252547b129afa44f75d7019a76b15cecad44c91/zope_interface-8.6-cp310-cp310-manylinux2014_aarch64.manylinux_2_17_aarch64.whl", hash = "sha256:6246f7a4b196bd054469f4fd4ffdac307974061f0d2b1ef4da87ddff13a7f885", size = 260368, upload-time = "2026-08-20T11:16:59.727Z" },
-]
-
-[[package]]
-name = "zope-location"
-version = "6.0"
-source = { registry = "https://pypi.org/simple" }
-dependencies = [
-    { name = "setuptools" },
-    { name = "zope-interface" },
-    { name = "zope-proxy" },
-    { name = "zope-schema" },
-]
-sdist = { url = "https://files.pythonhosted.org/packages/b8/42/8b5708c03d55a4224772c7725df9975da79bc4ac5ee012dccdb53b4d5cf3/zope_location-6.0.tar.gz", hash = "sha256:baa3e0e8eab734ff908ffd9860185c8de458025d49eae62f11ba3b16579ee6ce", size = 30606, upload-time = "2025-09-12T07:19:53.041Z" }
-wheels = [
-    { url = "https://files.pythonhosted.org/packages/6f/24/6ed6f797c614d1976e5fed6348910b4016d1265dc5469c93e75a50a044ad/zope_location-6.0-py3-none-any.whl", hash = "sha256:ae2cdfe7c4de03577f55218672dfdcdcf8068666b59d45532408506cdd774e1d", size = 19064, upload-time = "2025-09-12T07:19:51.771Z" },
-]
-
-[[package]]
-name = "zope-proxy"
-version = "7.3"
-source = { registry = "https://pypi.org/simple" }
-dependencies = [
-    { name = "zope-interface" },
-]
-sdist = { url = "https://files.pythonhosted.org/packages/6f/1f/8069631c83895d694dce611425b6c801381ef2d2e1d0eb6174ec059c8f4d/zope_proxy-7.3.tar.gz", hash = "sha256:a2c00ff84d416b5008bbcdd7337eb800ade8bc083312e8b5e0ecd7d0c0d11cf6", size = 40966, upload-time = "2026-08-20T11:25:02.266Z" }
-wheels = [
-    { url = "https://files.pythonhosted.org/packages/12/6d/df7ac4fd9b6314e74fb15c605641e18468c3be215b1a8d54642521b812f5/zope_proxy-7.3-cp310-cp310-manylinux1_i686.manylinux2014_i686.manylinux_2_17_i686.manylinux_2_5_i686.whl", hash = "sha256:7355bb4a23e52ea6033922f13848ddb83835f2351da73ae2672956184feef3f2", size = 64886, upload-time = "2026-08-20T11:24:22.665Z" },
-    { url = "https://files.pythonhosted.org/packages/da/c5/0e4940078c0d4db911d29ddce84f0eef27c40ade15dc2d87d7cc43489825/zope_proxy-7.3-cp310-cp310-manylinux1_x86_64.manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_5_x86_64.whl", hash = "sha256:52c5ee7792b4e2f86a7216193d29ad416b2020ec861c12f5f6fa574e989a8345", size = 69957, upload-time = "2026-08-20T11:24:24.203Z" },
-    { url = "https://files.pythonhosted.org/packages/a3/6c/610bcf3055f5df5885a1a4baebf4c77be6238b35120e30c6166543352f1c/zope_proxy-7.3-cp310-cp310-manylinux2014_aarch64.manylinux_2_17_aarch64.whl", hash = "sha256:92c80d26e0c7930b4b3257c624c5e0c7e92552014d45791afc6aaafebce22135", size = 69978, upload-time = "2026-08-20T11:24:25.37Z" },
-]
-
-[[package]]
-name = "zope-publisher"
-version = "8.1"
-source = { registry = "https://pypi.org/simple" }
-dependencies = [
-    { name = "multipart" },
-    { name = "zope-browser" },
-    { name = "zope-component" },
-    { name = "zope-configuration" },
-    { name = "zope-contenttype" },
-    { name = "zope-event" },
-    { name = "zope-exceptions" },
-    { name = "zope-i18n" },
-    { name = "zope-interface" },
-    { name = "zope-location" },
-    { name = "zope-proxy" },
-    { name = "zope-security" },
-]
-sdist = { url = "https://files.pythonhosted.org/packages/3a/3e/ea225b184bf8ad2fb4783d0647e5099028b87f2f3c2243365481fa7c63ec/zope_publisher-8.1.tar.gz", hash = "sha256:87a354a029afa3f8fcde802e6323ed9e53b6b96b6e17e94323e945a19194d192", size = 111296, upload-time = "2026-06-24T08:53:55.417Z" }
-wheels = [
-    { url = "https://files.pythonhosted.org/packages/28/3d/214d2ff33b1b0c0df2def58e930cf503bda327d8fbcb45293a93f497def1/zope_publisher-8.1-py3-none-any.whl", hash = "sha256:04f037cccccb0f7aa6bb2aa1926e9afba72237ab7dc10cf18104fbb207036e04", size = 119333, upload-time = "2026-06-24T08:53:53.317Z" },
-]
-
-[[package]]
-name = "zope-schema"
-version = "8.1"
-source = { registry = "https://pypi.org/simple" }
-dependencies = [
-    { name = "zope-event" },
-    { name = "zope-interface" },
-]
-sdist = { url = "https://files.pythonhosted.org/packages/17/25/2f1bdf78a8b94460db53972253b455a3b2576e6822dccb3e402d9179fad3/zope_schema-8.1.tar.gz", hash = "sha256:2d9faa7f91a7bf09fcab2c039d9182fcc9ce7042dc77e18d3df277904aee0948", size = 109902, upload-time = "2025-10-26T16:03:59.609Z" }
-wheels = [
-    { url = "https://files.pythonhosted.org/packages/4f/bd/be14d41f6fbd66dec7b95889ae65bdf0ad54d4b2eca0ed5e5ab1ac576a91/zope_schema-8.1-py3-none-any.whl", hash = "sha256:e5313ef0f20b0e5b6ecf9a75fd7bd59bc772244351144097e086a5822fe8b0bb", size = 85009, upload-time = "2025-10-26T16:03:57.655Z" },
-]
-
-[[package]]
-name = "zope-security"
-version = "8.4"
-source = { registry = "https://pypi.org/simple" }
-dependencies = [
-    { name = "zope-component" },
-    { name = "zope-i18nmessageid" },
-    { name = "zope-interface" },
-    { name = "zope-location" },
-    { name = "zope-proxy" },
-    { name = "zope-schema" },
-]
-sdist = { url = "https://files.pythonhosted.org/packages/1b/40/a28257c6cb524c85dcfe67b817d0b4c105fa127451fa272ee108e176de66/zope_security-8.4.tar.gz", hash = "sha256:917b33a868bd63f57f6edbb63d73dec71b5ae5ce528976ac10e3df2bde92da0d", size = 126517, upload-time = "2026-08-20T11:26:08.827Z" }
-wheels = [
-    { url = "https://files.pythonhosted.org/packages/80/a3/87c4ca137e0a86814b44fce1ce55edebe02751b36faeabf049912f16f6ea/zope_security-8.4-cp310-cp310-manylinux1_i686.manylinux2014_i686.manylinux_2_17_i686.manylinux_2_5_i686.whl", hash = "sha256:f9e2004b753798cc6b380aff216ba0f84b6fe63ae00b96111a6e119285057eef", size = 174595, upload-time = "2026-08-20T11:25:14.038Z" },
-    { url = "https://files.pythonhosted.org/packages/ec/7a/98702673c3f173f03669a08e6412a75c9bd0bc82c84cc27c4fc804a2c38e/zope_security-8.4-cp310-cp310-manylinux1_x86_64.manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_5_x86_64.whl", hash = "sha256:157564c802097d53cd472aceaad612f793385e7591512ffd824e5fb05d2fed0b", size = 181434, upload-time = "2026-08-20T11:25:15.487Z" },
-    { url = "https://files.pythonhosted.org/packages/aa/31/f7385105cd8b4d21b0da0323092e98ee5d9a61f11e8298e7b59de2803230/zope_security-8.4-cp310-cp310-manylinux2014_aarch64.manylinux_2_17_aarch64.whl", hash = "sha256:d8e57a7a7680944f191460c0b5b114ff7688c9eec8e3520a2e8f54faff1e5745", size = 181733, upload-time = "2026-08-20T11:25:17.04Z" },
-]
-
-[[package]]
-name = "zope-testing"
-version = "6.2"
-source = { registry = "https://pypi.org/simple" }
-sdist = { url = "https://files.pythonhosted.org/packages/ee/81/3a610e969c44b47851a69329e5780172a8c94a1105029a7ef17d9be0d358/zope_testing-6.2.tar.gz", hash = "sha256:0de47f3c1a96cbec15ae7a1607d5a142ec39e501728055434358c2f4cf0f21a9", size = 48303, upload-time = "2026-07-03T06:31:41.021Z" }
-wheels = [
-    { url = "https://files.pythonhosted.org/packages/21/1b/754e3979c2f4bd6afd9e7f965d161d64053c32936c0e232ba215f1d39606/zope_testing-6.2-py3-none-any.whl", hash = "sha256:3bd449580e7ff033835d6b59833f05f87df6fa5c250baa487d9c68ae6133b873", size = 37414, upload-time = "2026-07-03T06:31:39.67Z" },
 ]

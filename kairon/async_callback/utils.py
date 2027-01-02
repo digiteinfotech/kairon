@@ -2,34 +2,31 @@ from datetime import datetime, date
 from blacksheep import JSONContent, TextContent, Response as BSResponse
 from kairon.exceptions import AppException
 from kairon.shared.actions.models import ActionParameterType
-from requests import Response
-from functools import partial
+from httpx import Response
+import httpx2
 from types import ModuleType
 from typing import Text, Dict, Callable
-import requests
-from AccessControl.SecurityInfo import allow_module
-from RestrictedPython.Guards import safer_getattr
 import json
 from loguru import logger
 from kairon.api.app.routers.bot.data import CognitionDataProcessor
 from kairon.shared.callback.data_objects import CallbackResponseType
+from kairon.shared.concurrency.actors.pyscript_runner import HOST_HELPERS
 from kairon.shared.concurrency.orchestrator import ActorOrchestrator
 from kairon.shared.constants import ActorType
 from urllib.parse import urlparse
 
 
 from kairon.shared.pyscript.callback_pyscript_utils import CallbackScriptUtility
+from kairon.shared.pyscript.script_bind import bind_script_args as _bind, limit_calls, max_script_emails
 from kairon.shared.pyscript.shared_pyscript_utils import PyscriptSharedUtility
 
-allow_module("datetime")
-allow_module("time")
-allow_module("requests")
-allow_module("googlemaps")
-allow_module("_strptime")
-allow_module("orjson")
 cognition_processor = CognitionDataProcessor()
 
 
+
+
+# Callback scripts have always had the `datetime` class in scope.
+_DATETIME_PRELUDE = "from datetime import datetime\n"
 
 
 class CallbackUtility:
@@ -45,7 +42,7 @@ class CallbackUtility:
                         value = value.strftime("%m/%d/%Y, %H:%M:%S")
                     elif isinstance(value, date):
                         value = value.strftime("%Y-%m-%d")
-                    elif isinstance(value, Response):
+                    elif isinstance(value, (Response, httpx2.Response)):
                         value = value.text
                     filtered_locals[key] = value
         logger.info(f"filtered_vars: {filtered_locals}")
@@ -53,55 +50,55 @@ class CallbackUtility:
 
     @staticmethod
     def execute_script(source_code: Text, predefined_objects: Dict = None):
-        logger.info(source_code)
-        logger.info(predefined_objects)
-
         if not predefined_objects:
             predefined_objects = {}
+        # Not logging source or objects: they carry tokens and customer data.
+        logger.info("Executing callback script for bot: {}", predefined_objects.get("bot"))
 
         bot = predefined_objects.get("bot")
         channel = predefined_objects.get("channel")
         sender_id = predefined_objects.get("sender_id")
 
-        predefined_objects['_getattr_'] = safer_getattr
-        predefined_objects['requests']=requests
-        predefined_objects['json'] = json
-        predefined_objects['datetime']= datetime
-        predefined_objects['add_schedule_job'] = partial(CallbackScriptUtility.add_schedule_job, bot=bot)
-        predefined_objects['delete_schedule_job'] = partial(PyscriptSharedUtility.delete_schedule_job, bot=bot)
-        predefined_objects['send_email'] = partial(CallbackScriptUtility.send_email, bot=bot)
-        predefined_objects['add_data'] = partial(PyscriptSharedUtility.add_data, bot=bot)
-        predefined_objects['get_data'] = partial(PyscriptSharedUtility.get_data, bot=bot)
-        predefined_objects['get_crud_metadata'] = partial(PyscriptSharedUtility.get_crud_metadata, bot=bot)
-        predefined_objects['delete_data'] = partial(PyscriptSharedUtility.delete_data, bot=bot)
-        predefined_objects['update_data'] = partial(PyscriptSharedUtility.update_data, bot=bot)
+        predefined_objects['add_schedule_job'] = _bind(CallbackScriptUtility.add_schedule_job, bot=bot,
+                                                       sender_id=sender_id, channel=channel)
+        predefined_objects['delete_schedule_job'] = _bind(PyscriptSharedUtility.delete_schedule_job, bot=bot)
+        predefined_objects['send_email'] = limit_calls(_bind(CallbackScriptUtility.send_email, bot=bot),
+                                                       max_script_emails(), "emails")
+        predefined_objects['add_data'] = _bind(PyscriptSharedUtility.add_data, bot=bot)
+        predefined_objects['get_data'] = _bind(PyscriptSharedUtility.get_data, bot=bot)
+        predefined_objects['get_crud_metadata'] = _bind(PyscriptSharedUtility.get_crud_metadata, bot=bot)
+        predefined_objects['delete_data'] = _bind(PyscriptSharedUtility.delete_data, bot=bot)
+        predefined_objects['update_data'] = _bind(PyscriptSharedUtility.update_data, bot=bot)
         predefined_objects["generate_id"] = CallbackScriptUtility.generate_id
         predefined_objects["datetime_to_utc_timestamp"]=CallbackScriptUtility.datetime_to_utc_timestamp
         predefined_objects['decrypt_request'] = CallbackScriptUtility.decrypt_request
         predefined_objects['encrypt_response'] = CallbackScriptUtility.encrypt_response
-        predefined_objects['create_callback'] = partial(CallbackScriptUtility.create_callback,
+        predefined_objects['create_callback'] = _bind(CallbackScriptUtility.create_callback,
                                                             bot=bot,
                                                             sender_id=sender_id,
                                                            channel=channel)
-        predefined_objects['save_as_pdf'] = partial(CallbackScriptUtility.save_as_pdf,
+        predefined_objects['save_as_pdf'] = _bind(CallbackScriptUtility.save_as_pdf,
                                                             bot=bot, sender_id=sender_id)
-        predefined_objects['add_data_analytics'] = partial(CallbackScriptUtility.add_data_analytics, bot=bot)
-        predefined_objects['get_data_analytics'] = partial(CallbackScriptUtility.get_data_analytics, bot=bot)
-        predefined_objects['mark_as_processed'] = partial(CallbackScriptUtility.mark_as_processed, bot=bot)
-        predefined_objects['delete_data_analytics'] = partial(CallbackScriptUtility.delete_data_analytics, bot=bot)
-        predefined_objects['update_data_analytics'] = partial(CallbackScriptUtility.update_data_analytics, bot=bot)
+        predefined_objects['add_data_analytics'] = _bind(CallbackScriptUtility.add_data_analytics, bot=bot)
+        predefined_objects['get_data_analytics'] = _bind(CallbackScriptUtility.get_data_analytics, bot=bot)
+        predefined_objects['mark_as_processed'] = _bind(CallbackScriptUtility.mark_as_processed, bot=bot)
+        predefined_objects['delete_data_analytics'] = _bind(CallbackScriptUtility.delete_data_analytics, bot=bot)
+        predefined_objects['update_data_analytics'] = _bind(CallbackScriptUtility.update_data_analytics, bot=bot)
         predefined_objects['get_decision'] = _bind(CallbackScriptUtility.get_decision, bot=bot)
         predefined_objects['get_completion'] = _bind(CallbackScriptUtility.get_completion, bot=bot)
         predefined_objects['get_transcription'] = _bind(CallbackScriptUtility.get_transcription, bot=bot)
+        predefined_objects['get_embedding'] = _bind(CallbackScriptUtility.get_embedding, bot=bot)
+        predefined_objects['upsert_embedding'] = _bind(CallbackScriptUtility.upsert_embedding, bot=bot)
         predefined_objects['set_store_branch_status'] = _bind(CallbackScriptUtility.set_store_branch_status, bot=bot)
-        predefined_objects["invoke_agentic_flow"] = partial(CallbackScriptUtility.invoke_agentic_flow,
+        predefined_objects["invoke_agentic_flow"] = _bind(CallbackScriptUtility.invoke_agentic_flow,
                                                             bot=bot,
                                                             sender_id=sender_id,
                                                             channel=channel
                                                             )
         script_variables = ActorOrchestrator.run(
             ActorType.pyscript_runner.value, source_code=source_code, timeout=60,
-            predefined_objects=predefined_objects
+            predefined_objects=predefined_objects, host_helpers=HOST_HELPERS,
+            prelude=_DATETIME_PRELUDE,
         )
         return script_variables
 
@@ -132,22 +129,25 @@ class CallbackUtility:
         return output
 
     @staticmethod
-    def execute_main_pyscript(source_code: Text, predefined_objects: Dict = None):
-        logger.info(source_code)
-        logger.info(predefined_objects)
-
+    def execute_main_pyscript(source_code: Text, predefined_objects: Dict = None, bind_host_helpers: bool = True):
         if not predefined_objects:
             predefined_objects = {}
+        # Not logging source or objects: they carry tokens and customer data.
+        logger.info("Executing callback script for bot: {}", predefined_objects.get("bot"))
 
-
-        script_variables = ActorOrchestrator.run(
-            ActorType.pyscript_runner.value, source_code=source_code, timeout=60,
-            predefined_objects=predefined_objects
-        )
+        run_kwargs = {
+            "source_code": source_code,
+            "timeout": 60,
+            "predefined_objects": predefined_objects,
+        }
+        # The HTTP route binds helpers only after verifying a bot-bound purpose=pyscript token.
+        if bind_host_helpers:
+            run_kwargs["host_helpers"] = HOST_HELPERS
+        script_variables = ActorOrchestrator.run(ActorType.pyscript_runner.value, **run_kwargs)
         return script_variables
 
     @staticmethod
-    def main_pyscript_handler(event, context):
+    def main_pyscript_handler(event, context, bind_host_helpers: bool = True):
         output={
             "statusCode":200
         }
@@ -155,7 +155,9 @@ class CallbackUtility:
         if isinstance(data, list):
             data = {item['name'].lower(): item['value'] for item in data}
         try:
-            response = CallbackUtility.execute_main_pyscript(data['source_code'], data.get('predefined_objects'))
+            response = CallbackUtility.execute_main_pyscript(
+                data['source_code'], data.get('predefined_objects'), bind_host_helpers=bind_host_helpers
+            )
             output["body"] = response
         except Exception as e:
             logger.exception(e)
@@ -243,13 +245,3 @@ class CallbackUtility:
 
         )
 
-def _bind(fn, **bound):
-    """Bind bot/sender_id/channel so a script can't override them."""
-
-    def wrapper(*args, **kwargs):
-        for key, value in bound.items():
-            if kwargs.pop(key, value) != value:
-                raise AppException(f"'{key}' cannot be overridden in callback scripts")
-        return fn(*args, **bound, **kwargs)
-
-    return wrapper

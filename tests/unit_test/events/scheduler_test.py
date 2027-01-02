@@ -823,3 +823,22 @@ class TestSchedulerWatchdog:
         with patch.dict(Utility.environment["events"]["scheduler"], {"watchdog_interval_seconds": 13}):
             _, mock_sleep = self._run_watchdog(scheduler, sleeps=1)
         mock_sleep.assert_called_with(13)
+
+
+class TestReleaseOwnerOnRetirement:
+    def test_drops_owner_when_job_gone(self):
+        from kairon.events.scheduler.kscheduler import KScheduler
+
+        with patch.object(KScheduler._KScheduler__scheduler, "get_job", return_value=None), \
+             patch("kairon.events.scheduler.kscheduler.drop_job_owner") as drop:
+            KScheduler._release_owner_if_retired("one-shot-job")
+        drop.assert_called_once()
+        assert drop.call_args.args[1] == "one-shot-job"
+
+    def test_keeps_owner_when_job_still_scheduled(self):
+        from kairon.events.scheduler.kscheduler import KScheduler
+
+        with patch.object(KScheduler._KScheduler__scheduler, "get_job", return_value=MagicMock()), \
+             patch("kairon.events.scheduler.kscheduler.drop_job_owner") as drop:
+            KScheduler._release_owner_if_retired("recurring-job")
+        drop.assert_not_called()

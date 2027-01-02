@@ -6,7 +6,9 @@ from http import HTTPStatus
 from typing import Text, List, Union, Dict
 from urllib import parse
 
-import requests
+import httpx2
+
+from kairon.shared.pyscript import safe_httpx
 from loguru import logger
 from orjson import orjson
 from tiktoken import get_encoding
@@ -16,12 +18,65 @@ from kairon import Utility
 from kairon.exceptions import AppException
 from kairon.shared.actions.data_objects import DatabaseAction, HttpActionConfig
 from kairon.shared.actions.utils import ActionUtility
+from kairon.shared.pyscript.script_http import guard_prepared_action_url
 from kairon.shared.admin.processor import Sysadmin
 from kairon.shared.channels.whatsapp.bsp.dialog360 import BSP360Dialog
 from kairon.shared.constants import ChannelTypes
 from kairon.shared.data.constant import DEFAULT_LLM, QDRANT_SUFFIX
 from kairon.shared.data.data_objects import UserMediaData
 from kairon.shared.models import UserMediaUploadStatus, UserMediaUploadType
+
+_ACTION_REDIRECTS = frozenset({301, 302, 303, 307, 308})
+_MAX_ACTION_REDIRECTS = 5
+
+
+def _redirect_method(method, status):
+    """Match requests: 302 and 303 become GET, and 301 does so for POST."""
+    if status == 303 and method != "HEAD":
+        return "GET"
+    if status == 302 and method != "HEAD":
+        return "GET"
+    if status == 301 and method == "POST":
+        return "GET"
+    return method
+
+
+def _request_guarded_action(method, url, saved_url, headers, body):
+    """Request an action URL and follow only same-host redirects.
+
+    Each next Location is checked before the hop. A different host or a cloud
+    URL raises. 301, 302, and 303 drop the body. 307 and 308 keep it.
+    """
+    method = (method or "GET").upper()
+    followed = 0
+    jar = httpx2.Cookies()
+    while True:
+        extra = {"cookies": jar} if jar else {}
+        response = safe_httpx.request(
+            method, url, headers=headers, json=body, follow_redirects=False, **extra
+        )
+        # Same-host hops only (guarded below), so carrying cookies is safe.
+        # extract_cookies (not update) applies Set-Cookie's own semantics, so Max-Age=0 deletions remove
+        # the cookie instead of leaving it alongside whatever update() would have merged in.
+        jar.extract_cookies(response)
+        status = response.status_code
+        if status not in _ACTION_REDIRECTS:
+            return response
+        location = ""
+        response_headers = getattr(response, "headers", None)
+        if response_headers is not None:
+            location = response_headers.get("Location") or ""
+        location = location.strip() if isinstance(location, str) else ""
+        if not location:
+            return response
+        if status not in (307, 308):
+            body = None
+        method = _redirect_method(method, status)
+        url = urljoin(str(getattr(response, "url", None) or url), location)
+        guard_prepared_action_url(saved_url, url)
+        if followed >= _MAX_ACTION_REDIRECTS:
+            raise AppException("HTTP action redirect limit exceeded")
+        followed += 1
 
 
 class PyscriptUtility:
@@ -79,16 +134,19 @@ class PyscriptUtility:
 
         timeout = Utility.environment["llm"].get("request_timeout", 30)
         url = f"{Utility.environment['llm']['url']}/{parse.quote(bot)}/aembedding/{DEFAULT_LLM}"
-        response = requests.request(
+        response = safe_httpx.request(
             method="POST",
             url=url,
             json=body,
-            timeout=timeout
+            timeout=timeout,
+            _kairon_internal=safe_httpx.ALLOW_INTERNAL,
         )
         logger.info(f"LLM request completed with status {response.status_code} for bot: {bot}")
         if response.status_code not in [200, 201, 202, 203, 204]:
             raise Exception(HTTPStatus(response.status_code).phrase)
-        http_response = response.json()
+        from kairon.shared.pyscript.callback_pyscript_utils import strip_platform_secrets
+
+        http_response = strip_platform_secrets(response.json())
         if is_single_text and isinstance(http_response, list):
             return http_response[0]
         return http_response
@@ -113,7 +171,9 @@ class PyscriptUtility:
             request.update(**{'with_payload': True})
             if 'limit' not in request:
                 request['limit'] = 10
-            response = requests.post(url, json=request)
+            response = safe_httpx.post(
+                url, json=request, _kairon_internal=safe_httpx.ALLOW_INTERNAL,
+            )
             result = response.json()
         else:
             raise Exception('No Operation to perform')
@@ -157,15 +217,11 @@ class PyscriptUtility:
 
     @staticmethod
     def get_db_action_data(action_name: str, user: str, payload_dict: dict, bot: str, predefined_objects: dict):
-        print(action_name, user, payload_dict, bot)
         database_action_config = DatabaseAction.objects(bot=bot, name=action_name,
                                                         status=True).get().to_mongo().to_dict()
-        print(database_action_config)
-
         collection_name = f"{bot}_{database_action_config['collection']}{QDRANT_SUFFIX}"
         payload = database_action_config["payload"]
         query_type = payload[0]["query_type"]
-        print(payload, query_type)
         data = {query_type: payload_dict} if payload_dict else PyscriptUtility.get_payload(payload, predefined_objects)
         response = PyscriptUtility.perform_operation(data, user=user, bot=bot, collection_name=collection_name)
         return response
@@ -175,14 +231,15 @@ class PyscriptUtility:
         http_action_config = HttpActionConfig.objects.get(bot=bot,
                                                           action_name=action_name, status=True).to_mongo().to_dict()
         request_method = http_action_config['request_method']
-        http_url = http_action_config['http_url']
+        saved_url = http_action_config['http_url']
         request_body = payload
-        http_url = ActionUtility.prepare_url(http_url=http_url, tracker_data=predefined_objects)
+        http_url = ActionUtility.prepare_url(http_url=saved_url, tracker_data=predefined_objects)
+        guard_prepared_action_url(saved_url, http_url)
         headers = headers if headers else ActionUtility.prepare_request(predefined_objects,
                                                                         http_action_config.get('headers'), bot)
 
-        http_response = requests.request(
-            request_method.upper(), http_url, headers=headers, json=request_body
+        http_response = _request_guarded_action(
+            request_method, http_url, saved_url, headers, request_body
         )
         if http_response.status_code != 200:
             response = http_response.text
@@ -190,14 +247,14 @@ class PyscriptUtility:
         else:
             response = http_response.json()
             logger.info(response)
-        print(http_response)
+
         return response
 
     @staticmethod
     def send_waba_message(payload: dict, key: Text, bot: str, predefined_objects: dict):
         waba_url = "https://waba-v2.360dialog.io/messages"
         headers = {"D360-API-KEY": key, "Content-TYpe": "application/json"}
-        return requests.post(url=waba_url, headers=headers, data=orjson.dumps(payload)).json
+        return safe_httpx.post(url=waba_url, headers=headers, data=orjson.dumps(payload)).json
 
     @staticmethod
     def send_waba_message_bsp(payload: dict, bot: str, predefined_objects: dict):
@@ -237,7 +294,7 @@ class PyscriptUtility:
 
         connector_type = "whatsapp"
         try:
-             UserMediaData.objects.get(media_id=media_id)
+            UserMediaData.objects.get(media_id=media_id, bot=bot)
         except DoesNotExist:
             raise AppException(f"UserMediaData not found for media_id: {media_id}")
 
@@ -253,7 +310,7 @@ class PyscriptUtility:
             raise AppException("API key (access token) not found in channel config")
 
         try:
-            file_stream, _, _ = await UserMedia.get_media_content_buffer(media_id)
+            file_stream, _, _ = await UserMedia.get_media_content_buffer(media_id, bot=bot)
 
             if not file_stream:
                 raise AppException("File stream not found")

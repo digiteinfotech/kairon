@@ -17,12 +17,16 @@ class MailScheduler:
             raise AppException("Failed to validate imap connection, please revise mail channel configuration")
 
         event_server_url = Utility.get_event_server_url()
+        from kairon.shared.pyscript.script_auth import event_auth_headers
+
         resp = Utility.execute_http_request(
             "GET",
             urljoin(
                 event_server_url,
                 f"/api/mail/schedule/{bot}",
             ),
+            None,
+            event_auth_headers(),
             err_msg="Failed to request epoch",
         )
         if not resp['success']:
@@ -32,12 +36,16 @@ class MailScheduler:
     def request_stop(bot: str):
         event_server_url = Utility.get_event_server_url()
         if Utility.is_exist(Channels, raise_error=False, bot=bot, connector_type=ChannelTypes.MAIL.value):
+            from kairon.shared.pyscript.script_auth import event_auth_headers
+
             resp = Utility.execute_http_request(
                 "GET",
                 urljoin(
                     event_server_url,
                     f"/api/mail/stop/{bot}",
                 ),
+                None,
+                event_auth_headers(),
                 err_msg="Failed to request epoch",
             )
             if not resp['success']:

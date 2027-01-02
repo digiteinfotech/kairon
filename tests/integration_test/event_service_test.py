@@ -31,9 +31,21 @@ with patch("pymongo.collection.Collection.create_index"):
         from kairon.events.server import app
 
         Utility.load_environment()
-        client = TestClient(app)
+        Utility.environment["security"]["secret_key"] = "test-secret"
+        from kairon.shared.pyscript.script_auth import EVENT_AUTH_HEADER, event_auth_token
+
+        client = TestClient(
+            app,
+            headers={EVENT_AUTH_HEADER: event_auth_token("test-secret")},
+        )
 
 broker = StubBroker()
+
+
+@pytest.fixture(autouse=True)
+def event_secret(monkeypatch):
+    """Other test modules reload the environment; keep the secret the client header was signed with."""
+    monkeypatch.setitem(Utility.environment["security"], "secret_key", "test-secret")
 
 
 @pytest.fixture(autouse=True, scope="module")

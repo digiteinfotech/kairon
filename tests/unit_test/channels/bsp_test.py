@@ -1085,6 +1085,29 @@ class TestBusinessServiceProvider:
         assert str(exc_info.value) == f"UserMediaData not found for media_id: {media_id}"
 
     @pytest.mark.asyncio
+    async def test_upload_media_rejects_other_bot(self):
+        media_id = "other-tenant-upload-media"
+        UserMediaData(
+            media_id=media_id,
+            filename="secret.pdf",
+            extension=".pdf",
+            upload_status="Completed",
+            upload_type="user",
+            filesize=12,
+            sender_id="victim@example.com",
+            bot="victim-bot",
+            timestamp=datetime.utcnow(),
+        ).save()
+        try:
+            with patch("kairon.shared.channels.whatsapp.bsp.dialog360.UserMedia.get_media_content_buffer") as mock_buffer:
+                with pytest.raises(AppException) as exc_info:
+                    await BSP360Dialog.upload_media("attacker-bot", "360dialog", media_id)
+                mock_buffer.assert_not_called()
+            assert str(exc_info.value) == f"UserMediaData not found for media_id: {media_id}"
+        finally:
+            UserMediaData.objects(media_id=media_id).delete()
+
+    @pytest.mark.asyncio
     async def test_upload_media_channel_not_configured(self):
         media_id = "non_existing_media_id"
         bsp_type = "360dialog"
@@ -1363,12 +1386,17 @@ class TestBusinessServiceProvider:
         extension = "application/pdf"
         expected_media_id = "ext123"
 
-        content_dir = tmp_path / "media_upload_records" / bot
-        content_dir.mkdir(parents=True)
-        file_path = content_dir / filename
-        file_path.write_bytes(b"%PDF-1.4 dummy content")
-        os.makedirs(f"media_upload_records/{bot}", exist_ok=True)
-        os.replace(file_path, f"media_upload_records/{bot}/{filename}")
+        dest_dir = f"media_upload_records/{bot}"
+        os.makedirs(dest_dir, exist_ok=True)
+        with open(f"{dest_dir}/{filename}", "wb") as media_file:
+            media_file.write(b"%PDF-1.4 dummy content")
+
+        settings = BotSettings.objects(bot=bot).first()
+        if settings:
+            settings.whatsapp = "360dialog"
+            settings.save()
+        else:
+            BotSettings(bot=bot, user="test@example.com", whatsapp="360dialog").save()
 
         Channels(
             bot=bot,
@@ -1456,12 +1484,17 @@ class TestBusinessServiceProvider:
         extension = "application/pdf"
         Channels.objects().delete()
 
-        content_dir = tmp_path / "media_upload_records" / bot
-        content_dir.mkdir(parents=True)
-        file_path = content_dir / filename
-        file_path.write_bytes(b"%PDF dummy")
-        os.makedirs(f"media_upload_records/{bot}", exist_ok=True)
-        os.replace(file_path, f"media_upload_records/{bot}/{filename}")
+        dest_dir = f"media_upload_records/{bot}"
+        os.makedirs(dest_dir, exist_ok=True)
+        with open(f"{dest_dir}/{filename}", "wb") as media_file:
+            media_file.write(b"%PDF dummy")
+
+        settings = BotSettings.objects(bot=bot).first()
+        if settings:
+            settings.whatsapp = "360dialog"
+            settings.save()
+        else:
+            BotSettings(bot=bot, user="test@example.com", whatsapp="360dialog").save()
 
         Channels(
             bot=bot,
@@ -2589,6 +2622,22 @@ class TestBSPGupshup:
     async def test_gupshup_upload_media_doc_not_found(self):
         with pytest.raises(AppException, match="UserMediaData not found"):
             await BSPGupshup.upload_media("no_bot", "bsp_gupshup", "nonexistent_media_id_xyz")
+
+    @pytest.mark.asyncio
+    async def test_gupshup_upload_media_rejects_other_bot(self):
+        media_id = "other-tenant-gupshup-media"
+        UserMediaData(
+            bot="victim-bot", media_id=media_id, filename="secret.pdf", extension=".pdf",
+            upload_status="Completed", upload_type="user", filesize=12,
+            sender_id="victim@example.com", timestamp=datetime.utcnow()
+        ).save()
+        try:
+            with patch("kairon.shared.channels.whatsapp.bsp.gupshup.UserMedia.get_media_content_buffer") as mock_buffer:
+                with pytest.raises(AppException, match=f"UserMediaData not found for media_id: {media_id}"):
+                    await BSPGupshup.upload_media("attacker-bot", "gupshup", media_id)
+                mock_buffer.assert_not_called()
+        finally:
+            UserMediaData.objects(media_id=media_id).delete()
 
     @pytest.mark.asyncio
     async def test_gupshup_upload_media_channel_not_configured(self):

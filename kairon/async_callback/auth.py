@@ -35,3 +35,4 @@ class CallbackAuthenticator:
             raise AuthError("Token expired")
         except Exception as e:
             raise AuthError(f"Token error: {e}")
+        return claims

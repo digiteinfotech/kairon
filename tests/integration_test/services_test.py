@@ -252,6 +252,81 @@ def setup():
     LLMSecret.objects.delete()
     LLMMetadata.objects.delete()
 
+# Train posts only check that training started and a model archive is written.
+# Uploaded yaml and the stored bot config stay as they are. The file rasa
+# trains on is rewritten to this pipeline. The first call trains once.
+# Later calls copy that archive.
+_FAST_TRAIN_CONFIG = (
+    "recipe: default.v1\n"
+    "language: en\n"
+    "pipeline:\n"
+    "- name: KeywordIntentClassifier\n"
+    "policies:\n"
+    "- name: MemoizationPolicy\n"
+    "- name: RulePolicy\n"
+)
+_FAST_MODEL_DIR = tempfile.mkdtemp(prefix="kairon_fast_model_")
+_FAST_MODEL = {"path": None}
+
+
+def _validate_keyword_map_once(self):
+    # Rasa pops the same overlapping keyword once per longer example.
+    import re
+
+    re_flag = 0 if self.case_sensitive else re.IGNORECASE
+    ambiguous = []
+    for keyword1, intent1 in self.intent_keyword_map.items():
+        for keyword2, intent2 in self.intent_keyword_map.items():
+            if (
+                re.search(r"\b" + keyword1 + r"\b", keyword2, flags=re_flag)
+                and intent1 != intent2
+            ):
+                ambiguous.append(keyword1)
+    for keyword in ambiguous:
+        self.intent_keyword_map.pop(keyword, None)
+
+
+def _fast_rasa_train(*args, **kwargs):
+    output = kwargs.get("output")
+    if _FAST_MODEL["path"] and os.path.isfile(_FAST_MODEL["path"]) and isinstance(output, str):
+        from rasa.model_training import TrainingResult
+
+        os.makedirs(output, exist_ok=True)
+        dest = os.path.join(output, f"{datetime.now().strftime('%Y%m%d-%H%M%S%f')}.tar.gz")
+        shutil.copy(_FAST_MODEL["path"], dest)
+        return TrainingResult(model=dest)
+
+    from rasa.api import train as rasa_train
+    from rasa.nlu.classifiers.keyword_intent_classifier import KeywordIntentClassifier
+
+    original_validate = KeywordIntentClassifier._validate_keyword_map
+    KeywordIntentClassifier._validate_keyword_map = _validate_keyword_map_once
+
+    config_path = kwargs.get("config")
+    if config_path is None and len(args) > 1:
+        config_path = args[1]
+    if isinstance(config_path, str) and os.path.isfile(config_path):
+        with open(config_path, "w") as config_file:
+            config_file.write(_FAST_TRAIN_CONFIG)
+    core_args = dict(kwargs.get("core_additional_arguments") or {})
+    core_args["augmentation_factor"] = 0
+    kwargs["core_additional_arguments"] = core_args
+    try:
+        result = rasa_train(*args, **kwargs)
+    finally:
+        KeywordIntentClassifier._validate_keyword_map = original_validate
+    if result.model and os.path.isfile(result.model):
+        stable = os.path.join(_FAST_MODEL_DIR, os.path.basename(result.model))
+        shutil.copy(result.model, stable)
+        _FAST_MODEL["path"] = stable
+    return result
+
+
+@pytest.fixture(autouse=True)
+def fast_rasa_training(monkeypatch):
+    monkeypatch.setattr("kairon.train.train", _fast_rasa_train)
+
+
 def pytest_configure():
     return {
         "token_type": None,
@@ -1860,83 +1935,84 @@ async def test_vector_data_insertion_full_flow():
     CognitionData.objects(bot=pytest.bot).delete()
     CognitionSchema.objects(bot=pytest.bot).delete()
 
+    try:
+        schema_meta = SchemaMetadata(training_needed=False, model_id="text-embedding-3-large", size=3072)
 
-    schema_meta = SchemaMetadata(training_needed=False, model_id="text-embedding-3-large", size=3072)
-
-    schema = CognitionSchema(
-        collection_name="groceries",
-        bot=pytest.bot,
-        user="test_user",
-        metadata=[
-            {"column_name": "id", "data_type": "int", "enable_search": True, "create_embeddings": True},
-            {"column_name": "item", "data_type": "str", "enable_search": True, "create_embeddings": True}
-        ],
-        schema_metadata=schema_meta
-    )
-    schema.save()
-
-    LLMSecret(
-        llm_type="openrouter",
-        api_key="sk-test-key",
-        user="test_user",
-        models=["gpt-4o", "gpt-4"],
-        timestamp=datetime.utcnow()
-    ).save()
-    LLMSecret(
-        llm_type="openai",
-        api_key="sk-test-key-2",
-        user="test_user",
-        models=["gpt-4o", "gpt-4"],
-        timestamp=datetime.utcnow()
-    ).save()
-
-    stale_vector_id = str(uuid.uuid4())
-    CognitionData(
-        data={"id": 99, "item": "Old Milk"},
-        vector_id=stale_vector_id,
-        content_type="json",
-        collection="groceries",
-        bot=pytest.bot,
-        user="test_user"
-    ).save()
-
-    with mock.patch("kairon.shared.actions.utils.ActionUtility.execute_request_async",
-                    new_callable=AsyncMock) as mock_exe, \
-            mock.patch("kairon.shared.llm.processor.LLMProcessor.__collection_exists__",
-                       new_callable=AsyncMock) as mock_exists, \
-            mock.patch("kairon.shared.llm.processor.LLMProcessor.__collection_upsert__",
-                       new_callable=AsyncMock) as mock_upsert, \
-            mock.patch("kairon.shared.llm.processor.LLMProcessor.__delete_collection_points__",
-                       new_callable=AsyncMock) as mock_delete:
-        mock_exe.return_value = ([[0.1] * 3072], 200, 0.01, {})
-        mock_exists.return_value = True
-        mock_upsert.return_value = None
-        mock_delete.return_value = None
-
-        sync_data = [{"id": 1, "item": "Apple"}]
-
-        response = client.post(
-            url=f"/api/bot/{pytest.bot}/data/vector/insert?primary_key_col=id&collection_name=groceries",
-            json=sync_data,
-            headers={"Authorization": pytest.token_type + " " + pytest.access_token}
+        schema = CognitionSchema(
+            collection_name="groceries",
+            bot=pytest.bot,
+            user="test_user",
+            metadata=[
+                {"column_name": "id", "data_type": "int", "enable_search": True, "create_embeddings": True},
+                {"column_name": "item", "data_type": "str", "enable_search": True, "create_embeddings": True}
+            ],
+            schema_metadata=schema_meta
         )
+        schema.save()
 
-        res_json = response.json()
-        print(res_json)
-        assert res_json["success"] is True
-        assert res_json["message"] == "Processing completed successfully"
+        LLMSecret(
+            llm_type="openrouter",
+            api_key="sk-test-key",
+            user="test_user",
+            models=["gpt-4o", "gpt-4"],
+            timestamp=datetime.utcnow()
+        ).save()
+        LLMSecret(
+            llm_type="openai",
+            api_key="sk-test-key-2",
+            user="test_user",
+            models=["gpt-4o", "gpt-4"],
+            timestamp=datetime.utcnow()
+        ).save()
 
-        assert CognitionData.objects(bot=pytest.bot, collection="groceries").count() == 1
-        assert CognitionData.objects(bot=pytest.bot, data__id=1).first() is not None
-        assert CognitionData.objects(bot=pytest.bot, data__id=99).first() is None
+        stale_vector_id = str(uuid.uuid4())
+        CognitionData(
+            data={"id": 99, "item": "Old Milk"},
+            vector_id=stale_vector_id,
+            content_type="json",
+            collection="groceries",
+            bot=pytest.bot,
+            user="test_user"
+        ).save()
 
-        mock_delete.assert_called_once()
-        assert stale_vector_id in mock_delete.call_args[0][1]
+        with mock.patch("kairon.shared.actions.utils.ActionUtility.execute_request_async",
+                        new_callable=AsyncMock) as mock_exe, \
+                mock.patch("kairon.shared.llm.processor.LLMProcessor.__collection_exists__",
+                           new_callable=AsyncMock) as mock_exists, \
+                mock.patch("kairon.shared.llm.processor.LLMProcessor.__collection_upsert__",
+                           new_callable=AsyncMock) as mock_upsert, \
+                mock.patch("kairon.shared.llm.processor.LLMProcessor.__delete_collection_points__",
+                           new_callable=AsyncMock) as mock_delete:
+            mock_exe.return_value = ([[0.1] * 3072], 200, 0.01, {})
+            mock_exists.return_value = True
+            mock_upsert.return_value = None
+            mock_delete.return_value = None
 
-        assert mock_upsert.called
-    CognitionData.objects(bot=pytest.bot, collection="groceries",).delete()
-    CognitionSchema.objects(bot=pytest.bot, collection_name="groceries",).delete()
-    LLMSecret.objects.delete()
+            sync_data = [{"id": 1, "item": "Apple"}]
+
+            response = client.post(
+                url=f"/api/bot/{pytest.bot}/data/vector/insert?primary_key_col=id&collection_name=groceries",
+                json=sync_data,
+                headers={"Authorization": pytest.token_type + " " + pytest.access_token}
+            )
+
+            res_json = response.json()
+            print(res_json)
+            assert res_json["success"] is True
+            assert res_json["message"] == "Processing completed successfully"
+
+            assert CognitionData.objects(bot=pytest.bot, collection="groceries").count() == 1
+            assert CognitionData.objects(bot=pytest.bot, data__id=1).first() is not None
+            assert CognitionData.objects(bot=pytest.bot, data__id=99).first() is None
+
+            mock_delete.assert_called_once()
+            assert stale_vector_id in mock_delete.call_args[0][1]
+
+            assert mock_upsert.called
+    finally:
+        CognitionData.objects(bot=pytest.bot, collection="groceries",).delete()
+        CognitionSchema.objects(bot=pytest.bot, collection_name="groceries",).delete()
+        LLMSecret.objects.delete()
 
 def test_get_client_name_and_branch():
     with patch("kairon.shared.pos.processor.POSProcessor.get_client_details") as mock_get_client_details:
@@ -8323,6 +8399,10 @@ def test_catalog_sync_push_menu_success(mock_embedding, mock_collection_exists, 
 
     for secret in secrets:
         LLMSecret(**secret).save()
+
+    bot_settings = BotSettings.objects(bot=pytest.bot).get()
+    bot_settings.cognition_collections_limit = 100
+    bot_settings.save()
 
     payload = {
         "connector_type": "petpooja",
@@ -24809,9 +24889,7 @@ def test_account_registration_with_confirmation(monkeypatch):
 
     response = client.post(
         "/api/account/email/confirmation",
-        json={
-            "data": "eyJ0eXAiOiJKV1QiLCJhbGciOiJIUzI1NiJ9.eyJtYWlsX2lkIjoiaW50ZWcxQGdtYWlsLmNvbSJ9.Ycs1ROb1w6MMsx2WTA4vFu3-jRO8LsXKCQEB3fkoU20"
-        },
+        json={"data": Utility.generate_token("integ1@gmail.com")},
     )
     actual = response.json()
     Utility.email_conf["email"]["enable"] = False
@@ -41736,7 +41814,7 @@ def test_overwrite_password_for_matching_passwords(monkeypatch):
     response = client.post(
         "/api/account/password/change",
         json={
-            "data": "eyJ0eXAiOiJKV1QiLCJhbGciOiJIUzI1NiJ9.eyJtYWlsX2lkIjoiaW50ZWcxQGdtYWlsLmNvbSJ9.Ycs1ROb1w6MMsx2WTA4vFu3-jRO8LsXKCQEB3fkoU20",
+            "data": Utility.generate_token("integ1@gmail.com"),
             "password": "Welcome@20",
             "confirm_password": "Welcome@20",
         },

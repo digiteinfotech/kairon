@@ -2,12 +2,16 @@ from datetime import date, datetime
 from typing import Text
 
 import pytz
+from pymongo import MongoClient
 from dateutil.parser import isoparse
 from loguru import logger
 from kairon import Utility
 from kairon.exceptions import AppException
 from kairon.shared.actions.utils import ActionUtility
 from kairon.shared.cognition.data_objects import CollectionData
+from kairon.events.job_owner import job_owned_by, drop_job_owner, adopt_legacy_job
+from kairon.shared.pyscript.script_auth import event_auth_headers
+from kairon.shared.pyscript.script_bind import QUERY_MAX_MS, reject_dollar_keys, reject_script_filter, reject_unsafe_event_id
 from kairon.api.app.routers.bot.data import CognitionDataProcessor
 from kairon.shared.data.collection_processor import DataProcessor
 
@@ -19,6 +23,9 @@ class PyscriptSharedUtility:
     def fetch_collection_data(query: dict):
 
         collection_data = CollectionData.objects(__raw__= query)
+        # Cap server-side run time so a pathological $regex cannot hold Mongo; test doubles return plain lists.
+        if hasattr(collection_data, "max_time_ms"):
+            collection_data = collection_data.max_time_ms(QUERY_MAX_MS)
 
         for value in collection_data:
             final_data = {}
@@ -66,8 +73,13 @@ class PyscriptSharedUtility:
         if end_time:
             query.setdefault("timestamp", {})["$lte"] = end_time
         if data_filter.get("raw_query"):
-            query.update(data_filter.get("raw_query"))
+            raw_query = data_filter.get("raw_query")
+            reject_script_filter(raw_query, ("bot", "collection_name"))
+            query.update(raw_query)
+            query["bot"] = bot
+            query["collection_name"] = collection_name
         else:
+            reject_script_filter(data_filter, ())
             attr_filters = [
                 {"filterable_attrs": {"$elemMatch": {"k": key, "v": value}}}
                 for key, value in data_filter.items() if key and value
@@ -96,6 +108,7 @@ class PyscriptSharedUtility:
         if not bot:
             raise Exception("Missing bot id")
 
+        reject_dollar_keys(payload)
         collection_id = DataProcessor.save_collection_data(payload, user, bot)
         return {
             "message": "Record saved!",
@@ -108,6 +121,7 @@ class PyscriptSharedUtility:
         if not bot:
             raise Exception("Missing bot id")
 
+        reject_dollar_keys(payload)
         collection_id = DataProcessor.update_collection_data(collection_id, payload, user, bot)
         return {
             "message": "Record updated!",
@@ -170,16 +184,27 @@ class PyscriptSharedUtility:
 
         if not event_id:
             raise AppException("Missing event id")
+        reject_unsafe_event_id(event_id)
 
         logger.info(f"event: {event_id}, bot: {bot}")
+        client = MongoClient(Utility.environment['database']['url'])
+        try:
+            database = client.get_database(Utility.environment["events"]["queue"]["name"])
+            if not job_owned_by(database, event_id, bot) and not adopt_legacy_job(
+                    database, Utility.environment["events"]["scheduler"]["collection"], event_id, bot):
+                raise AppException("Scheduled event not found")
 
-        event_server = Utility.environment['events']['server_url']
+            event_server = Utility.environment['events']['server_url']
 
-        http_response = ActionUtility.execute_http_request(
-            f"{event_server}/api/events/{event_id}",
-            "DELETE")
+            http_response = ActionUtility.execute_http_request(
+                f"{event_server}/api/events/{event_id}",
+                "DELETE",
+                headers=event_auth_headers())
 
-        if not http_response.get("success"):
-            raise AppException(http_response)
-        else:
-            logger.info(http_response)
+            if not http_response.get("success"):
+                raise AppException(http_response)
+            else:
+                logger.info(http_response)
+                drop_job_owner(database, event_id)
+        finally:
+            client.close()
