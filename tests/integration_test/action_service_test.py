@@ -16144,8 +16144,9 @@ def test_schedule_action_invalid_callback():
                    'exception': 'Callback Configuration with name \'invalid_callback\' does not exist!'}
 
 
+@mock.patch("kairon.actions.definitions.schedule.record_job_owner")
 @mock.patch("pymongo.collection.Collection.insert_one", autospec=True)
-def test_schedule_action_execution(mock_add_job, aioresponses):
+def test_schedule_action_execution(mock_add_job, _record_owner, aioresponses):
     mock_env = Utility.environment.copy()
     mock_env['events']['executor']['type'] = 'aws_lambda'
 
@@ -16246,8 +16247,9 @@ def test_schedule_action_execution(mock_add_job, aioresponses):
         assert 'event' in job_state['args'][2]['predefined_objects']
 
 
+@mock.patch("kairon.actions.definitions.schedule.record_job_owner")
 @mock.patch("pymongo.collection.Collection.insert_one", autospec=True)
-def test_schedule_action_execution_schedule_empty_data(mock_add_job, aioresponses):
+def test_schedule_action_execution_schedule_empty_data(mock_add_job, _record_owner, aioresponses):
     mock_env = Utility.environment.copy()
     mock_env['events']['executor']['type'] = 'aws_lambda'
 
@@ -16354,8 +16356,9 @@ def test_schedule_action_execution_schedule_empty_data(mock_add_job, aioresponse
         assert 'event' in job_state['args'][2]['predefined_objects']
 
 
+@mock.patch("kairon.actions.definitions.schedule.record_job_owner")
 @mock.patch("pymongo.collection.Collection.insert_one", autospec=True)
-def test_schedule_action_execution_schedule_time_from_slot(mock_add_job, aioresponses):
+def test_schedule_action_execution_schedule_time_from_slot(mock_add_job, _record_owner, aioresponses):
     mock_env = Utility.environment.copy()
     mock_env['events']['executor']['type'] = 'aws_lambda'
 
@@ -16459,8 +16462,9 @@ def test_schedule_action_execution_schedule_time_from_slot(mock_add_job, aioresp
         assert 'event' in job_state['args'][2]['predefined_objects']
 
 
+@mock.patch("kairon.actions.definitions.schedule.record_job_owner")
 @mock.patch("pymongo.collection.Collection.insert_one", autospec=True)
-def test_schedule_action_execution_flow(mock_add_job, aioresponses):
+def test_schedule_action_execution_flow(mock_add_job, _record_owner, aioresponses):
     mock_env = Utility.environment.copy()
     mock_env['events']['executor']['type'] = 'aws_lambda'
 

@@ -1285,6 +1285,10 @@ class TestEventExecution:
         assert len(collection_data) == 3
         print(logs)
         assert len(logs[0]) == logs[1] == 3
+        # Two send logs share a millisecond under load. -timestamp does not
+        # break that tie, so pin them by recipient before the index asserts.
+        sends = sorted(logs[0][:2], key=lambda row: row["recipient"], reverse=True)
+        logs[0][0], logs[0][1] = sends
         logs[0][1].pop("timestamp")
         reference_id = logs[0][2].pop("reference_id")
         logged_config = logs[0][2].pop("config")

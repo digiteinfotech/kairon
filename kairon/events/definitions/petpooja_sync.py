@@ -35,12 +35,14 @@ class PetpoojaSync(CatalogSyncBase):
         checks if the event trigger limit has been exceeded.
         Then, preprocesses the received request
         """
+        logged = False
         try:
             request = kwargs.get("request_body")
             CatalogSyncLogProcessor.is_limit_exceeded(self.bot)
             CatalogSyncLogProcessor.is_sync_in_progress(self.bot)
             CatalogSyncLogProcessor.add_log(self.bot, self.user, self.provider, self.sync_type,
                                             sync_status=SYNC_STATUS.INITIATED.value, raw_payload=request)
+            logged = True
 
             CatalogSyncLogProcessor.is_sync_type_allowed(self.bot, self.sync_type)
             if not CatalogSyncLogProcessor.is_catalog_collection_exists(self.bot):
@@ -53,7 +55,14 @@ class PetpoojaSync(CatalogSyncBase):
             else:
                 CatalogSyncLogProcessor.validate_item_toggle_request(request)
             return True
-        except AppException:
+        except AppException as exc:
+            if logged:
+                CatalogSyncLogProcessor.add_log(
+                    self.bot, self.user,
+                    sync_status=SYNC_STATUS.FAILED.value,
+                    exception=str(exc),
+                    status=STATUSES.FAIL.value,
+                )
             raise
         except Exception as e:
             execution_id = CatalogSyncLogProcessor.get_execution_id_for_bot(self.bot)

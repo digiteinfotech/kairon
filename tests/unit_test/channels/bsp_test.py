@@ -1386,12 +1386,17 @@ class TestBusinessServiceProvider:
         extension = "application/pdf"
         expected_media_id = "ext123"
 
-        content_dir = tmp_path / "media_upload_records" / bot
-        content_dir.mkdir(parents=True)
-        file_path = content_dir / filename
-        file_path.write_bytes(b"%PDF-1.4 dummy content")
-        os.makedirs(f"media_upload_records/{bot}", exist_ok=True)
-        os.replace(file_path, f"media_upload_records/{bot}/{filename}")
+        dest_dir = f"media_upload_records/{bot}"
+        os.makedirs(dest_dir, exist_ok=True)
+        with open(f"{dest_dir}/{filename}", "wb") as media_file:
+            media_file.write(b"%PDF-1.4 dummy content")
+
+        settings = BotSettings.objects(bot=bot).first()
+        if settings:
+            settings.whatsapp = "360dialog"
+            settings.save()
+        else:
+            BotSettings(bot=bot, user="test@example.com", whatsapp="360dialog").save()
 
         Channels(
             bot=bot,
@@ -1479,12 +1484,17 @@ class TestBusinessServiceProvider:
         extension = "application/pdf"
         Channels.objects().delete()
 
-        content_dir = tmp_path / "media_upload_records" / bot
-        content_dir.mkdir(parents=True)
-        file_path = content_dir / filename
-        file_path.write_bytes(b"%PDF dummy")
-        os.makedirs(f"media_upload_records/{bot}", exist_ok=True)
-        os.replace(file_path, f"media_upload_records/{bot}/{filename}")
+        dest_dir = f"media_upload_records/{bot}"
+        os.makedirs(dest_dir, exist_ok=True)
+        with open(f"{dest_dir}/{filename}", "wb") as media_file:
+            media_file.write(b"%PDF dummy")
+
+        settings = BotSettings.objects(bot=bot).first()
+        if settings:
+            settings.whatsapp = "360dialog"
+            settings.save()
+        else:
+            BotSettings(bot=bot, user="test@example.com", whatsapp="360dialog").save()
 
         Channels(
             bot=bot,

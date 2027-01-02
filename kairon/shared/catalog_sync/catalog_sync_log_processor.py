@@ -71,19 +71,15 @@ class CatalogSyncLogProcessor:
         @param raise_exception: Raise exception if event is in progress.
         @return: boolean flag.
         """
-        in_progress = False
-        try:
-            CatalogSyncLogs.objects(bot=bot).filter(
-                Q(sync_status__ne=SYNC_STATUS.COMPLETED.value) &
-                Q(sync_status__ne=SYNC_STATUS.FAILED.value) &
-                Q(sync_status__ne=SYNC_STATUS.ABORTED.value)).get()
-
-            if raise_exception:
-                raise AppException("Sync already in progress! Check logs.")
-            in_progress = True
-        except DoesNotExist as e:
-            logger.error(e)
-        return in_progress
+        open_log = CatalogSyncLogs.objects(bot=bot).filter(
+            Q(sync_status__ne=SYNC_STATUS.COMPLETED.value) &
+            Q(sync_status__ne=SYNC_STATUS.FAILED.value) &
+            Q(sync_status__ne=SYNC_STATUS.ABORTED.value)).first()
+        if not open_log:
+            return False
+        if raise_exception:
+            raise AppException("Sync already in progress! Check logs.")
+        return True
 
     @staticmethod
     def is_limit_exceeded(bot: str, raise_exception=True):

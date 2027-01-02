@@ -28,13 +28,16 @@ class TestQdrant:
         connect(**Utility.mongoengine_connection(Utility.environment['database']["url"]))
 
     @pytest.mark.asyncio
-    @mock.patch.dict(Utility.environment, {'vector': {"key": "TEST", 'db': 'http://localhost:6333'}})
     @mock.patch(
         "kairon.shared.actions.utils.ActionUtility.execute_request_async",
         new_callable=AsyncMock
     )
     @mock.patch.object(ActionUtility, "execute_http_request", autospec=True)
     async def test_embedding_search_valid_request_body(self, mock_http_request, mock_embedding):
+        with mock.patch.dict(Utility.environment, {'vector': {"key": "TEST", 'db': 'http://localhost:6333'}}):
+            await self._embedding_search_valid_request_body(mock_http_request, mock_embedding)
+
+    async def _embedding_search_valid_request_body(self, mock_http_request, mock_embedding):
         embedding = list(np.random.random(LLMProcessor.__embedding__))
         user = "test"
         Utility.load_environment()

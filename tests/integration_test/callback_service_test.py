@@ -663,7 +663,8 @@ def _script_token(bot):
     from kairon.shared.data.constant import TOKEN_TYPE
     now = datetime.utcnow()
     return Authentication.create_access_token(
-        data={"bot": bot, "iat": now, "exp": now + timedelta(minutes=5)}, token_type=TOKEN_TYPE.DYNAMIC.value)
+        data={"bot": bot, "iat": now, "exp": now + timedelta(minutes=5), "purpose": "pyscript"},
+        token_type=TOKEN_TYPE.DYNAMIC.value)
 
 
 @pytest.mark.asyncio
