@@ -2383,12 +2383,54 @@ class TestEventExecution:
     def test_trigger_model_training_event(self, load_data, create_model):
         bot = 'test_events_bot'
         user = 'test_user'
-        config_path = 'tests/testing_data/model_tester/config.yml'
+        # This test only checks that training writes a model archive.
+        # tests/testing_data/model_tester/config.yml stays on DIET and TED at 100 epochs.
+        config_path = os.path.join(pytest.tmp_dir, 'fast_train_config.yml')
+        with open(config_path, 'w') as target:
+            target.write(
+                "language: en\n"
+                "pipeline:\n"
+                "- name: KeywordIntentClassifier\n"
+                "policies:\n"
+                "- name: MemoizationPolicy\n"
+                "- name: RulePolicy\n"
+            )
         domain_path = 'tests/testing_data/model_tester/domain.yml'
         nlu_path = 'tests/testing_data/model_tester/nlu_with_entities/nlu.yml'
         stories_path = 'tests/testing_data/model_tester/training_stories_success/stories.yml'
         asyncio.run(load_data(config_path, domain_path, nlu_path, stories_path, bot, user))
-        pytest.model_path = ModelTrainingEvent(bot, user).execute()
+        # train_model_for_bot always passes augmentation_factor 100. This call trains with 0.
+        import kairon.train as train_module
+        from rasa.nlu.classifiers.keyword_intent_classifier import KeywordIntentClassifier
+        original_train = train_module.train
+        original_validate = KeywordIntentClassifier._validate_keyword_map
+
+        def _tolerant_keyword_map(self):
+            import re
+            re_flag = 0 if self.case_sensitive else re.IGNORECASE
+            ambiguous = []
+            for keyword1, intent1 in self.intent_keyword_map.items():
+                for keyword2, intent2 in self.intent_keyword_map.items():
+                    if (
+                        re.search(r"\b" + keyword1 + r"\b", keyword2, flags=re_flag)
+                        and intent1 != intent2
+                    ):
+                        ambiguous.append(keyword1)
+            for keyword in ambiguous:
+                self.intent_keyword_map.pop(keyword, None)
+
+        def _train_without_augmentation(*args, **kwargs):
+            core = dict(kwargs.get("core_additional_arguments") or {})
+            core["augmentation_factor"] = 0
+            kwargs["core_additional_arguments"] = core
+            return original_train(*args, **kwargs)
+
+        KeywordIntentClassifier._validate_keyword_map = _tolerant_keyword_map
+        try:
+            with patch("kairon.train.train", _train_without_augmentation):
+                pytest.model_path = ModelTrainingEvent(bot, user).execute()
+        finally:
+            KeywordIntentClassifier._validate_keyword_map = original_validate
         assert not Utility.check_empty_string(pytest.model_path)
 
     @mock.patch("kairon.test.test_models.ModelTester.run_test_on_stories")

@@ -50,6 +50,59 @@ from kairon.shared.metering.constants import MetricType
 from kairon.shared.metering.metering_processor import MeteringProcessor
 from kairon.train import start_training
 from deepdiff import DeepDiff
+
+# The use-case yaml and the stored bot config keep their epochs.
+# This is only the file rasa trains for these chat tests.
+# Each bot trains on its own. The two archives are not shared.
+_FAST_CHAT_CONFIG = (
+    "recipe: default.v1\n"
+    "language: en\n"
+    "pipeline:\n"
+    "- name: KeywordIntentClassifier\n"
+    "- name: FallbackClassifier\n"
+    "  threshold: 0.3\n"
+    "policies:\n"
+    "- name: MemoizationPolicy\n"
+    "- name: RulePolicy\n"
+)
+
+
+def _tolerant_keyword_map(self):
+    # Rasa pops the same overlapping keyword once per longer example.
+    import re
+
+    re_flag = 0 if self.case_sensitive else re.IGNORECASE
+    ambiguous = []
+    for keyword1, intent1 in self.intent_keyword_map.items():
+        for keyword2, intent2 in self.intent_keyword_map.items():
+            if (
+                re.search(r"\b" + keyword1 + r"\b", keyword2, flags=re_flag)
+                and intent1 != intent2
+            ):
+                ambiguous.append(keyword1)
+    for keyword in ambiguous:
+        self.intent_keyword_map.pop(keyword, None)
+
+
+def _fast_chat_train(*args, **kwargs):
+    from rasa.api import train as rasa_train
+    from rasa.nlu.classifiers.keyword_intent_classifier import KeywordIntentClassifier
+
+    original_validate = KeywordIntentClassifier._validate_keyword_map
+    KeywordIntentClassifier._validate_keyword_map = _tolerant_keyword_map
+    config_path = kwargs.get("config")
+    if config_path is None and len(args) > 1:
+        config_path = args[1]
+    if isinstance(config_path, str) and os.path.isfile(config_path):
+        with open(config_path, "w") as config_file:
+            config_file.write(_FAST_CHAT_CONFIG)
+    core_args = dict(kwargs.get("core_additional_arguments") or {})
+    core_args["augmentation_factor"] = 0
+    kwargs["core_additional_arguments"] = core_args
+    try:
+        return rasa_train(*args, **kwargs)
+    finally:
+        KeywordIntentClassifier._validate_keyword_map = original_validate
 from kairon.shared.concurrency.actors.factory import ActorFactory
 
 connect(**Utility.mongoengine_connection())
@@ -126,7 +179,8 @@ bot_account = user["account"]
 chat_client_config = (
     MongoProcessor().get_chat_client_config(bot, "test@chat.com").to_mongo().to_dict()
 )
-start_training(bot, "test@chat.com")
+with patch("kairon.train.train", _fast_chat_train):
+    start_training(bot, "test@chat.com")
 bot2 = AccountProcessor.add_bot("testChat2", user["account"], "test@chat.com")[
     "_id"
 ].__str__()
@@ -135,7 +189,8 @@ loop.run_until_complete(
         "./tests/testing_data/use-cases/Hi-Hello", bot2, user="test@chat.com"
     )
 )
-start_training(bot2, "test@chat.com")
+with patch("kairon.train.train", _fast_chat_train):
+    start_training(bot2, "test@chat.com")
 bot3 = AccountProcessor.add_bot("testChat3", user["account"], "test@chat.com")[
     "_id"
 ].__str__()
